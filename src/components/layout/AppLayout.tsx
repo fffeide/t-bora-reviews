@@ -42,11 +42,12 @@ import { useToast } from '../ui/Toast';
 import { ToqueChatWidget } from '../../features/chat/ToqueChatWidget';
 
 export const AppLayout: React.FC = () => {
-  const { user, tenant, logout, switchRole } = useAuth();
+  const { user, tenant, tenantOptions, switchTenant, logout, switchRole } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
+  const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
 
@@ -61,6 +62,20 @@ export const AppLayout: React.FC = () => {
       navigate('/admin');
     } finally {
       setIsSwitchingRole(false);
+    }
+  };
+
+  const handleTenantChange = async (tenantId: string) => {
+    if (!tenantId || tenantId === tenant?.id) return;
+    setIsSwitchingTenant(true);
+    try {
+      await switchTenant(tenantId);
+      success('Comercio cambiado', 'Ahora estás trabajando en el espacio seleccionado.');
+      navigate('/panel');
+    } catch (err) {
+      toastError('No se pudo cambiar de comercio', err instanceof Error ? err.message : 'Intentá nuevamente.');
+    } finally {
+      setIsSwitchingTenant(false);
     }
   };
 
@@ -332,6 +347,24 @@ export const AppLayout: React.FC = () => {
 
             {/* Perfil y Avatar (La selección de acento de marca se encuentra en /cuenta según especificación) */}
             <div className="flex items-center gap-2.5">
+              {tenantOptions.length > 1 && (
+                <label className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sr-only">Comercio activo</span>
+                  <select
+                    aria-label="Cambiar comercio activo"
+                    value={tenant?.id || ''}
+                    disabled={isSwitchingTenant}
+                    onChange={(event) => void handleTenantChange(event.target.value)}
+                    className="max-w-[170px] bg-transparent text-xs text-white outline-none disabled:opacity-50 [&>option]:bg-slate-900"
+                  >
+                    {tenantOptions.map((option) => (
+                      <option key={option.id} value={option.id}>{option.name}</option>
+                    ))}
+                  </select>
+                  {isSwitchingTenant && <span className="text-[10px] text-white/50">Cambiando…</span>}
+                </label>
+              )}
               <NavLink
                 to="/cuenta"
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white/80 transition"
