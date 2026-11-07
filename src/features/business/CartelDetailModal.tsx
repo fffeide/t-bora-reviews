@@ -42,6 +42,7 @@ interface CartelDetailModalProps {
   cartel: Cartel | null;
   onCartelUpdated?: () => void;
   onRequestReplacement?: (cartel: Cartel) => void;
+  canManageCartels?: boolean;
 }
 
 export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
@@ -50,6 +51,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
   cartel,
   onCartelUpdated,
   onRequestReplacement,
+  canManageCartels = false,
 }) => {
   const { success, error: toastError } = useToast();
   const [detailStats, setDetailStats] = useState<CartelDetailStats | null>(null);
@@ -154,7 +156,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onRequestReplacement && (
+            {canManageCartels && onRequestReplacement && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -177,7 +179,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               <Sparkles className="w-4 h-4 text-[var(--estrella)]" />
               <span>Destino de reseñas en Google Maps</span>
             </h4>
-            {!isEditingUrl ? (
+            {canManageCartels && !isEditingUrl ? (
               <button
                 type="button"
                 onClick={() => setIsEditingUrl(true)}
@@ -185,7 +187,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               >
                 Cambiar enlace
               </button>
-            ) : (
+            ) : canManageCartels ? (
               <button
                 type="button"
                 onClick={() => {
@@ -199,7 +201,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
             )}
           </div>
 
-          {!isEditingUrl ? (
+          {!canManageCartels || !isEditingUrl ? (
             <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-black/5 dark:bg-white/5">
               <span className="text-micro font-mono text-[var(--text-main)] truncate" title={cartel.targetUrl}>
                 {cartel.targetUrl}
@@ -265,13 +267,9 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               </div>
 
               <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border-subtle)]">
-                <p className="text-micro text-[var(--text-muted)]">Opiniones estimadas</p>
-                <p className="font-display text-title-3 font-bold text-amber-300 mt-0.5">
-                  ~{Math.round(detailStats.totalScans * 0.28)}
-                </p>
-                <p className="text-micro text-[var(--text-muted)]">
-                  ~28% conversión típica
-                </p>
+                <p className="text-micro text-[var(--text-muted)]">Reseñas verificadas</p>
+                <p className="font-display text-title-3 font-bold text-[var(--text-main)] mt-0.5">No disponible</p>
+                <p className="text-micro text-[var(--text-muted)]">No tenemos conexión oficial con Google para medirlas.</p>
               </div>
 
               <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border-subtle)]">
