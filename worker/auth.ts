@@ -120,7 +120,7 @@ async function rateAllowed(env: AuthBindings, email: string, action: string): Pr
         ELSE auth_rate_limits.window_start
       END
     RETURNING attempts
-  `).bind(keyHash, action).first<{ attempts: number }>();
+  `).bind(keyHash, action).first() as Promise<{ attempts: number } | null>;
 
   if ((result?.attempts || 0) > 5) {
     const alertKey = `security:auth-alert:${keyHash}`;
@@ -177,7 +177,7 @@ async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserR
     WHERE lower(u.email) = lower(?) AND u.status = 'active' AND t.status = 'active'
     ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
     LIMIT 1
-  `).bind(email).first<AuthUserRow>();
+  `).bind(email).first() as Promise<AuthUserRow | null>;
 }
 
 function publicIdentity(user: AuthUserRow) {
@@ -350,7 +350,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
       ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
       LIMIT 1
-    `).bind(hash).first<AuthUserRow>();
+    `).bind(hash).first() as Promise<AuthUserRow | null>;
     if (!row) return jsonError(c, 401, 'SESSION_EXPIRED', 'La sesión venció. Volvé a ingresar.');
     return c.json(publicIdentity(row));
   });
