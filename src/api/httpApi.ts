@@ -382,13 +382,8 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async getTenant(id: string): Promise<Tenant> {
-    try {
-      const res = await this.request<any>(`/manufacturer/businesses/${encodeURIComponent(id)}`);
-      return this.normalizeTenant(res);
-    } catch {
-      const brand = await this.request<any>('/manufacturer/brand');
-      return this.normalizeTenant({ id, type: 'manufacturer', ...brand });
-    }
+    const res = await this.request<any>(`/manufacturer/businesses/${encodeURIComponent(id)}`);
+    return this.normalizeTenant(res);
   }
 
   async updateTenantBrand(
@@ -558,9 +553,8 @@ class HttpApiImpl implements ToqueApi {
     }
   }
 
-  async getBusinessesAtRisk(_manufacturerId: string): Promise<BusinessAtRisk[]> {
-    // No se inventan comercios en riesgo: requiere el endpoint de analítica del fabricante.
-    return [];
+  async getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]> {
+    return this.request(`/manufacturer/businesses/at-risk?manufacturerId=${encodeURIComponent(manufacturerId)}`);
   }
 
   // --- 3. Negocio (Anexo A) ---
@@ -800,7 +794,7 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async listStaff(businessId: string): Promise<StaffMember[]> {
-    return [];
+    return this.request(`/business/staff?businessId=${encodeURIComponent(businessId)}`);
   }
 
   // --- 4. Plataforma / Admin Interno (Anexo A) ---
