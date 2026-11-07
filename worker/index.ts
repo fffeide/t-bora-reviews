@@ -336,6 +336,28 @@ app.post('/api/manufacturer/businesses', async (c) => {
   }, 201);
 });
 
+
+app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para invitar a este comercio.' } }, 403);
+  const business = await c.env.DB.prepare(`
+    SELECT t.id, t.contact_email, u.id AS user_id
+    FROM tenants t
+    JOIN memberships m ON m.tenant_id = t.id AND m.role = 'business_owner'
+    JOIN users u ON u.id = m.user_id
+    WHERE t.id = ? AND t.type = 'business' AND t.manufacturer_id = ?
+    ORDER BY m.created_at ASC LIMIT 1
+  `).bind(c.req.param('id'), user.tenant_id).first<any>();
+  if (!business) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos un titular de ese comercio dentro de tu red.' } }, 404);
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
+    .bind(tokenHash, business.user_id, business.contact_email).run();
+  return c.json({ success: true, inviteToken: token, expiresInSeconds: 900 });
+});
+
 app.get('/api/manufacturer/businesses', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver los comercios de este fabricante.' } }, 403);
