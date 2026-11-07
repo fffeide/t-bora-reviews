@@ -201,6 +201,47 @@ try {
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer', 'Redirect must not leak referrers.');
   }
 
+  let firstScanAlert;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const alertsResponse = await fetch(baseUrl + '/api/business/alerts', {
+      headers: sessionHeaders(ownerToken),
+    });
+    assert.equal(alertsResponse.status, 200, 'Owner must be able to list business alerts.');
+    const alerts = await alertsResponse.json();
+    firstScanAlert = alerts.find((alert) => alert.type === 'first_scan');
+    if (firstScanAlert) break;
+    await delay(100);
+  }
+  assert.ok(firstScanAlert, 'The first real scan must create a persisted first-scan alert.');
+  assert.equal(firstScanAlert.tenantId, 'qa-smoke-tenant', 'Alert must belong to the authenticated business tenant.');
+  assert.equal(firstScanAlert.read, false, 'New alert must be unread.');
+
+  const otherAlerts = await fetch(baseUrl + '/api/business/alerts', {
+    headers: sessionHeaders(otherToken),
+  });
+  assert.equal(otherAlerts.status, 200, 'Other tenant may read its own alert inbox.');
+  assert.deepEqual(await otherAlerts.json(), [], 'Alerts must not leak across tenants.');
+
+  const markRead = await fetch(baseUrl + '/api/business/alerts', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ alertId: firstScanAlert.id, read: true }),
+  });
+  assert.equal(markRead.status, 204, 'Owner must be able to mark their own alert as read.');
+
+  const alertsAfterRead = await fetch(baseUrl + '/api/business/alerts', {
+    headers: sessionHeaders(ownerToken),
+  });
+  const updatedAlerts = await alertsAfterRead.json();
+  assert.equal(updatedAlerts.find((alert) => alert.id === firstScanAlert.id)?.read, true, 'Read state must persist.');
+
+  const crossTenantMarkRead = await fetch(baseUrl + '/api/business/alerts', {
+    method: 'PATCH',
+    headers: sessionHeaders(otherToken, true),
+    body: JSON.stringify({ alertId: firstScanAlert.id, read: true }),
+  });
+  assert.equal(crossTenantMarkRead.status, 404, 'A tenant must not mark another tenant alert as read.');
+
   queryHasPass("UPDATE cartels SET nfc_enabled = 0 WHERE id = 'qa-smoke-cartel'; " +
     "SELECT CASE WHEN (SELECT nfc_enabled FROM cartels WHERE id = 'qa-smoke-cartel') = 0 THEN 'PASS' ELSE 'FAIL' END;");
   const disabledNfc = await fetch(baseUrl + '/r/' + shortCode + '?via=nfc', { redirect: 'manual' });
@@ -211,7 +252,7 @@ try {
   const unsafeDestination = await fetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
-  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, metrics, QR/NFC redirects and destination validation.');
+  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, business alerts, metrics, QR/NFC redirects and destination validation.');
 } finally {
   worker.kill('SIGTERM');
   await delay(300);
