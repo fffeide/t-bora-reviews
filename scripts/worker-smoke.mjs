@@ -215,6 +215,7 @@ try {
   assert.ok(firstScanAlert, 'The first real scan must create a persisted first-scan alert.');
   assert.equal(firstScanAlert.tenantId, 'qa-smoke-tenant', 'Alert must belong to the authenticated business tenant.');
   assert.equal(firstScanAlert.read, false, 'New alert must be unread.');
+  assert.equal((await (await fetch(baseUrl + '/api/business/alerts', { headers: sessionHeaders(ownerToken) })).json()).filter((alert) => alert.type === 'first_scan').length, 1, 'Repeated real scans must not duplicate the first-scan alert.');
 
   const otherAlerts = await fetch(baseUrl + '/api/business/alerts', {
     headers: sessionHeaders(otherToken),
