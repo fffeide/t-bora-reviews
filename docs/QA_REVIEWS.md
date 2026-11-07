@@ -91,3 +91,12 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] Un reemplazo solo se considera confirmado si el servidor devuelve el cartel anterior y el nuevo con sus identificadores reales.
 - [ ] Las métricas se rechazan si faltan campos obligatorios; un error de respuesta no debe convertirse en cero actividad.
 - [ ] La bandeja de facturas, reposiciones y usuarios del fabricante debe distinguir entre «sin registros» y «módulo no disponible».
+
+## Alertas de actividad
+
+- [ ] La primera interacción real de un cartel genera una única alerta informativa.
+- [ ] Las pruebas manuales con `is_test=1` no generan alertas de primera interacción.
+- [ ] Los reemplazos conservan el linaje: el primer escaneo del cartel nuevo no vuelve a disparar la alerta inicial si el linaje ya tuvo actividad.
+- [ ] La tarea diaria genera alertas de inactividad tras 14 días sin escaneos reales y las deduplica por linaje y mes.
+- [ ] Cada comercio solo puede listar y marcar como leídas sus propias alertas.
+- [ ] Marcar una alerta ajena devuelve 404 sin revelar su existencia.
