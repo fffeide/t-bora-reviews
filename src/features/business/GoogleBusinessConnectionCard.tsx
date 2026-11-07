@@ -24,7 +24,7 @@ export const GoogleBusinessConnectionCard:React.FC=()=>{
    setAccountName(current.accountName||'');setLocationName(current.locationName||'');
    setAccounts(current.isConnected&&api.listGoogleBusinessAccounts?await api.listGoogleBusinessAccounts():[]);
    setLocations(current.isConnected&&current.accountName&&api.listGoogleBusinessLocations?await api.listGoogleBusinessLocations():[]);
-   setProfile(current.isConnected&&current.locationName&&api.getGoogleReviewsProfile?await api.getGoogleReviewsProfile(''):null);
+   setProfile(current.isConnected&&current.locationName&&api.getGoogleReviewsProfile?await api.getGoogleReviewsProfile():null);
   }catch(e){setProblem(e instanceof Error?e.message:'No pudimos consultar Google.');}
   finally{setLoading(false);}
  },[]);

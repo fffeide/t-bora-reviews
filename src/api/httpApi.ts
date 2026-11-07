@@ -865,7 +865,7 @@ class HttpApiImpl implements ToqueApi {
   async selectGoogleBusinessLocation(locationName:string):Promise<{success:boolean;locationName:string;locationTitle:string}>{return this.request('/business/google/location',{method:'POST',body:JSON.stringify({locationName})});}
   async disconnectGoogleBusiness():Promise<void>{await this.request('/business/google/connection',{method:'DELETE'});}
 
-  async getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile> {
+  async getGoogleReviewsProfile(): Promise<GoogleReviewsProfile> {
     return this.request('/business/reviews');
   }
 
