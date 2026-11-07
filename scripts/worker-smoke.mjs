@@ -9,6 +9,7 @@ const shortCode = 'qaQR01';
 const ownerToken = randomBytes(32).toString('base64url');
 const staffToken = randomBytes(32).toString('base64url');
 const otherToken = randomBytes(32).toString('base64url');
+const adminToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
 function wrangler(args) {
@@ -67,6 +68,14 @@ wrangler([
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
 ]);
 
+wrangler([
+  'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
+  "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES ('qa-platform-tenant', 'platform', 'QA Platform', 'qa-platform', 'admin@example.test', 'active'); " +
+  "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES ('qa-platform-admin', 'admin@example.test', 'QA Platform Admin', NULL, datetime('now'), 'active'); " +
+  "INSERT INTO memberships (user_id, tenant_id, role) VALUES ('qa-platform-admin', 'qa-platform-tenant', 'platform_admin'); " +
+  "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES ('" + hash(adminToken) + "', 'qa-platform-admin', datetime('now', '+1 hour'));",
+]);
+
 const worker = spawn('npx', [
   'wrangler', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
   '--ip', '127.0.0.1', '--port', '8787',
@@ -101,6 +110,37 @@ try {
     body: JSON.stringify({ email: 'owner@example.test', role: 'business_owner' }),
   });
   assert.equal(directLogin.status, 403, 'Demo direct login must remain disabled.');
+
+
+  const adminDenied = await fetch(baseUrl + '/api/admin/tenants', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(adminDenied.status, 403, 'Business owner must not access platform administration.');
+
+  const adminTenants = await fetch(baseUrl + '/api/admin/tenants', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminTenants.status, 200, 'Platform admin may list tenants.');
+  const tenants = await adminTenants.json();
+  assert.ok(tenants.some((tenant) => tenant.id === 'qa-smoke-tenant'), 'Admin list must include tenant records.');
+
+  const suspendTenant = await fetch(baseUrl + '/api/admin/tenants/qa-other-tenant/suspend', {
+    method: 'POST',
+    headers: sessionHeaders(adminToken, true),
+  });
+  assert.equal(suspendTenant.status, 200, 'Platform admin may suspend a business tenant.');
+
+  const restoreTenant = await fetch(baseUrl + '/api/admin/tenants/qa-other-tenant/restore', {
+    method: 'POST',
+    headers: sessionHeaders(adminToken, true),
+  });
+  assert.equal(restoreTenant.status, 200, 'Platform admin may restore a suspended tenant.');
+
+  const cannotSuspendPlatform = await fetch(baseUrl + '/api/admin/tenants/qa-platform-tenant/suspend', {
+    method: 'POST',
+    headers: sessionHeaders(adminToken, true),
+  });
+  assert.equal(cannotSuspendPlatform.status, 404, 'Platform tenant itself must never be suspendable.');
 
   const ownerList = await fetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(ownerToken),
@@ -299,7 +339,7 @@ try {
   const unsafeDestination = await fetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
-  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
+  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
 } finally {
   worker.kill('SIGTERM');
   await delay(300);
