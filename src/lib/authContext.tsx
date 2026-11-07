@@ -39,6 +39,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [tenantOptions, setTenantOptions] = useState<TenantMembershipOption[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const refreshTenantOptions = useCallback(async () => {
