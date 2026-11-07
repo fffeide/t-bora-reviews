@@ -723,10 +723,9 @@ export const CartelesView: React.FC = () => {
             e.preventDefault();
             setIsSubmittingRequest(true);
             try {
-              const text = `Hola! Desde ${tenant?.name || 'mi negocio'} queremos solicitar ${requestCount} cartel(es) físico(s) para: ${requestLocation || 'Salón'}. Link de reseñas: ${requestTargetUrl || 'Mismo del perfil'}.`;
-              const phone = '5491152638900';
-              window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
-              success('Solicitud enviada', `Se envió el pedido de ${requestCount} cartel(es) a ${manufacturerName}.`);
+              const message = `Hola! Desde ${tenant?.name || 'mi negocio'} queremos solicitar ${requestCount} cartel(es) físico(s) para: ${requestLocation || 'Salón'}. Link de reseñas: ${requestTargetUrl || 'Mismo del perfil'}.`;
+              await navigator.clipboard.writeText(message);
+              success('Solicitud copiada', 'Pegá el mensaje en el canal habitual de contacto de tu fabricante y confirmá el envío desde ahí.');
               setIsRequestModalOpen(false);
               setRequestLocation('');
               setRequestTargetUrl('');
