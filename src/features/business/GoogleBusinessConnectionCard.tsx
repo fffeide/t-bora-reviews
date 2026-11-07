@@ -3,6 +3,7 @@ import {api,GoogleBusinessAccount,GoogleBusinessConnection,GoogleBusinessLocatio
 import {Card} from '../../components/ui/Card';
 import {Button} from '../../components/ui/Button';
 import {useToast} from '../../components/ui/Toast';
+import {useAuth} from '../../lib/authContext';
 import {Link2,RefreshCw,ShieldCheck,Unplug,Building2,MapPin} from 'lucide-react';
 
 export const GoogleBusinessConnectionCard:React.FC=()=>{
@@ -16,6 +17,7 @@ export const GoogleBusinessConnectionCard:React.FC=()=>{
  const [busy,setBusy]=useState(false);
  const [problem,setProblem]=useState('');
  const {success,error:toastError}=useToast();
+ const {tenant}=useAuth();
  const load=useCallback(async()=>{
   if(!api.getGoogleBusinessConnection){setProblem('La conexión con Google no está disponible en este modo.');setLoading(false);return;}
   setLoading(true);setProblem('');
@@ -24,10 +26,10 @@ export const GoogleBusinessConnectionCard:React.FC=()=>{
    setAccountName(current.accountName||'');setLocationName(current.locationName||'');
    setAccounts(current.isConnected&&api.listGoogleBusinessAccounts?await api.listGoogleBusinessAccounts():[]);
    setLocations(current.isConnected&&current.accountName&&api.listGoogleBusinessLocations?await api.listGoogleBusinessLocations():[]);
-   setProfile(current.isConnected&&current.locationName&&api.getGoogleReviewsProfile?await api.getGoogleReviewsProfile():null);
+   setProfile(current.isConnected&&current.locationName&&tenant?.id?await api.getGoogleReviewsProfile(tenant.id):null);
   }catch(e){setProblem(e instanceof Error?e.message:'No pudimos consultar Google.');}
   finally{setLoading(false);}
- },[]);
+ },[tenant?.id]);
  useEffect(()=>{void load();},[load]);
  const connect=async()=>{if(!api.startGoogleBusinessOAuth)return;setBusy(true);setProblem('');try{const r=await api.startGoogleBusinessOAuth();window.location.assign(r.authorizationUrl);}catch(e){setProblem(e instanceof Error?e.message:'No pudimos iniciar OAuth.');setBusy(false);}};
  const saveAccount=async()=>{if(!accountName||!api.selectGoogleBusinessAccount)return;setBusy(true);try{await api.selectGoogleBusinessAccount(accountName);success('Cuenta seleccionada','Ahora elegí la ubicación.');setLocationName('');await load();}catch(e){toastError('No pudimos seleccionar la cuenta',e instanceof Error?e.message:'Intentá nuevamente.');}finally{setBusy(false);}};
