@@ -232,7 +232,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (name.length < 2 || name.length > 100 || !EMAIL_RE.test(email) || email.length > 254 ||
         password.length < 15 || password.length > 128 || phone.length < 8 || phone.length > 32 ||
         !['fabricante', 'negocio'].includes(activity)) {
-      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 10 caracteres.');
+      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 15 caracteres.');
     }
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');

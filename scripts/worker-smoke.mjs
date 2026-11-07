@@ -130,6 +130,19 @@ try {
   });
   assert.equal(csrf.status, 403, 'Write APIs must reject requests without a same-origin Origin header.');
 
+  const weakPasswordRegistration = await fetch(baseUrl + '/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+    body: JSON.stringify({
+      name: 'QA Weak Password',
+      email: 'weak-password@example.test',
+      password: '12345678901234',
+      whatsapp: '1155555555',
+      activity: 'negocio',
+    }),
+  });
+  assert.equal(weakPasswordRegistration.status, 400, 'Registration must reject passwords shorter than 15 characters.');
+
   const invalidRegistration = await fetch(baseUrl + '/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: baseUrl },
