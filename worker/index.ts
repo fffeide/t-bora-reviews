@@ -94,8 +94,8 @@ async function redirectCartel(c: any, shortCode: string) {
     return c.text('Cartel no encontrado', 404);
   }
   const cartel = await (c.env.DB.prepare(
-    "SELECT id, business_id, name, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
-  ).bind(shortCode).first() as Promise<{ id: string; business_id: string; name: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>);
+    "SELECT id, business_id, lineage_id, name, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
+  ).bind(shortCode).first() as Promise<{ id: string; business_id: string; lineage_id: string | null; name: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>);
   const requestedChannel = c.req.query('via');
   const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
   if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
@@ -113,13 +113,21 @@ async function redirectCartel(c: any, shortCode: string) {
           (id, tenant_id, type, title, message, severity, dedupe_key, created_at)
         SELECT ?, ?, 'first_scan', 'Primera interacción recibida',
           ?, 'info', ?, datetime('now')
-        WHERE (SELECT COUNT(*) FROM scans WHERE cartel_id = ? AND is_test = 0) = 1
+        WHERE (
+          SELECT COUNT(*)
+          FROM scans s
+          JOIN cartels related ON related.id = s.cartel_id
+          WHERE related.business_id = ?
+            AND COALESCE(related.lineage_id, related.id) = ?
+            AND s.is_test = 0
+        ) = 1
       `).bind(
         crypto.randomUUID(),
         cartel.business_id,
         `El cartel "${cartel.name}" recibió su primera interacción real.`,
-        `first-scan:${cartel.id}`,
-        cartel.id,
+        `first-scan:${cartel.lineage_id || cartel.id}`,
+        cartel.business_id,
+        cartel.lineage_id || cartel.id,
       ),
     ]).catch(() =>
       securityAlertOnce(
@@ -564,9 +572,21 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
         datetime('now')
       FROM cartels c
       WHERE c.status = 'active'
-        AND EXISTS (SELECT 1 FROM scans s WHERE s.cartel_id = c.id AND s.is_test = 0)
-        AND (SELECT MAX(s.created_at) FROM scans s WHERE s.cartel_id = c.id AND s.is_test = 0)
-          <= datetime('now', '-14 days')
+        AND EXISTS (
+          SELECT 1 FROM scans s
+          JOIN cartels related ON related.id = s.cartel_id
+          WHERE related.business_id = c.business_id
+            AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id)
+            AND s.is_test = 0
+        )
+        AND (
+          SELECT MAX(s.created_at)
+          FROM scans s
+          JOIN cartels related ON related.id = s.cartel_id
+          WHERE related.business_id = c.business_id
+            AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id)
+            AND s.is_test = 0
+        ) <= datetime('now', '-14 days')
     `),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM magic_link_tokens WHERE expires_at <= datetime('now') OR used_at IS NOT NULL"),
