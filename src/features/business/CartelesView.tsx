@@ -719,7 +719,7 @@ export const CartelesView: React.FC = () => {
         size="md"
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             setIsSubmittingRequest(true);
             try {
