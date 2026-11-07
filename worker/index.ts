@@ -478,9 +478,14 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
         SELECT 1 FROM cartels member
         WHERE COALESCE(member.lineage_id, member.id) = COALESCE(t.lineage_id, t.id)
           AND (
-            member.status <> 'trash'
-            OR member.deleted_at IS NULL
-            OR member.deleted_at > datetime('now', '-30 days')
+            member.status NOT IN ('trash', 'replaced')
+            OR (
+              member.status = 'trash'
+              AND (
+                member.deleted_at IS NULL
+                OR member.deleted_at > datetime('now', '-30 days')
+              )
+            )
           )
       )
   `;
