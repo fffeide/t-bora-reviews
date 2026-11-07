@@ -34,7 +34,7 @@ export const LoginView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistered = searchParams.get('registered') === '1';
 
-  const { user, isAuthenticated, verifyToken, loginWithCredentials } = useAuth();
+  const { user, isAuthenticated, verifyToken, loginWithCredentials, loginWithMagicLink } = useAuth();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
 
@@ -73,10 +73,10 @@ export const LoginView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanId = identifier.trim();
-    const cleanPass = password.trim();
+    const cleanPass = password;
 
     if (!cleanId || !cleanPass) {
-      toastError('Datos incompletos', 'Ingresá tu correo o usuario y tu contraseña.');
+      toastError('Datos incompletos', 'Ingresá tu correo electrónico y tu contraseña.');
       return;
     }
 
@@ -94,6 +94,23 @@ export const LoginView: React.FC = () => {
       }
     } catch (err) {
       toastError('No pudimos iniciar sesión', err instanceof Error ? err.message : 'Verificá los datos ingresados');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleMagicLink = async () => {
+    const email = identifier.trim();
+    if (!email) {
+      toastError('Falta el correo', 'Ingresá tu correo electrónico para enviarte un enlace de acceso.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const result = await loginWithMagicLink(email);
+      success('Revisá tu correo', result.message || 'Si el correo corresponde a una cuenta activa, recibirás un enlace de acceso.');
+    } catch (err) {
+      toastError('No pudimos enviar el enlace', err instanceof Error ? err.message : 'Intentá más tarde.');
     } finally {
       setIsSubmitting(false);
     }
@@ -167,6 +184,15 @@ export const LoginView: React.FC = () => {
                 />
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleMagicLink}
+              disabled={isSubmitting}
+              className="w-full text-xs text-white/70 hover:text-white underline underline-offset-4 disabled:opacity-50"
+            >
+              Enviarme un enlace de acceso por correo
+            </button>
 
             <Button
               type="submit"
