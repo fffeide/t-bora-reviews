@@ -53,8 +53,10 @@ La prioridad operativa actual es Tábora Reviews. Mercado Tábora permanece dent
 - Los reemplazos físicos crean un código nuevo y conservan el historial mediante `lineage_id`; el código anterior deja de redirigir. Las pruebas manuales se guardan con `is_test=1` y nunca contaminan las métricas reales. Los carteles enviados a papelera registran `deleted_at`; la tarea diaria elimina el linaje completo solo cuando todos sus carteles llevan al menos 30 días en papelera.
 - Los escaneos guardan solo cartel, canal y fecha. No registrar IP, User-Agent, fingerprint ni ubicación. Las pruebas del panel se guardan separadas con `is_test=1` y no cuentan como visitas reales.
 
-### Funciones aún no habilitadas
-Los endpoints de fabricantes, reportes, alertas de panel, administración y Google OAuth real todavía no están completos. No sustituirlos con datos demo ni habilitarlos hasta implementar autorización y pruebas. El acceso demo y el OAuth simulado se retiraron del flujo de producción.
+### Fabricantes — primera entrega parcial
+El Worker ya expone consultas autenticadas para resumen, comercios vinculados, carteles producidos y actividad en riesgo. También permite alta rápida de un comercio con su titular, cartel inicial y magic link de un solo uso, además de regenerar invitaciones dentro de la red del fabricante. El ámbito se deriva siempre de la membership autenticada. El MRR permanece no disponible porque todavía no existe un ledger de facturación.
+
+Siguen pendientes importación CSV, marca blanca persistida, edición de estado de comercios, kit de impresión, equipo de fabricante, plan/facturación, facturas y reposiciones. No sustituir esas operaciones con datos demo ni habilitarlas hasta implementar autorización y pruebas. El acceso demo y el OAuth simulado se retiraron del flujo de producción.
 
 ### Condición de despliegue
 No desplegar el Worker ni publicar el frontend hasta completar pruebas automatizadas de autenticación, aislamiento entre comercios, CRUD de carteles, QR/NFC, correos y revisión de configuración/secretos. El secreto `RESEND_API_KEY` aún debe configurarse en el Worker antes de habilitar envíos.
