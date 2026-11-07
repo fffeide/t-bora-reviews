@@ -1,7 +1,7 @@
 /**
  * Toque — Detalle Completo de Cartel (CartelDetailModal)
  * Muestra:
- * - Estadísticas avanzadas: hora pico, día pico, dispositivos (Android/iOS), ciudad aproximada
+ * - Estadísticas de actividad y aviso claro sobre los datos mínimos que se recopilan
  * - Línea de tiempo de eventos (primer escaneo, avisos, reemplazos)
  * - Enlace de reseñas editable en línea con botón "Probar" y validación de dominios de Google
  * - Código corto visible y copiable
@@ -295,27 +295,11 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               </div>
             </div>
 
-            {/* Dispositivos y Ciudad */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span className="text-small text-[var(--text-main)] font-medium">Dispositivos</span>
-                </div>
-                <div className="text-micro text-[var(--text-muted)]">
-                  Android <strong className="text-[var(--text-main)]">{detailStats.devices.androidPercentage}%</strong> • iOS <strong className="text-[var(--text-main)]">{detailStats.devices.iosPercentage}%</strong>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span className="text-small text-[var(--text-main)] font-medium">Ubicación aprox.</span>
-                </div>
-                <span className="text-micro font-medium text-[var(--text-main)]">
-                  {detailStats.approximateCity}
-                </span>
-              </div>
+            <div className="p-3 rounded-xl border border-[var(--border-subtle)]">
+              <p className="text-small text-[var(--text-main)] font-medium">Privacidad de los visitantes</p>
+              <p className="text-micro text-[var(--text-muted)] mt-1">
+                No registramos dispositivo ni ubicación. Solo guardamos el cartel, el canal de acceso y la fecha de cada interacción.
+              </p>
             </div>
           </div>
         )}
