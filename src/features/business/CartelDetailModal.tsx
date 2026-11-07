@@ -92,8 +92,13 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
     success('Enlace copiado', shortUrl);
   };
 
-  const handleTestLink = async () => {
-    if (!urlValidation.isValid) return;
+  const handleTestLink = async (urlToTest = cartel.targetUrl) => {
+    if (!validateGoogleReviewUrl(urlToTest).isValid) return;
+    if (urlToTest !== cartel.targetUrl) {
+      window.open(urlToTest, '_blank', 'noopener,noreferrer');
+      success('Enlace abierto', 'Se abrió el nuevo destino para que puedas comprobarlo antes de guardarlo.');
+      return;
+    }
     try {
       const result = await api.testCartelLink(cartel.id);
       if (!result.valid || !result.finalUrl) {
@@ -240,7 +245,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={handleTestLink}
+                  onClick={() => handleTestLink(targetUrl)}
                   disabled={!urlValidation.isValid}
                   icon={<ExternalLink className="w-3.5 h-3.5" />}
                 >
