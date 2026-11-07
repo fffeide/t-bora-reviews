@@ -6,9 +6,9 @@ Tábora Reviews y Mercado Tábora forman una única plataforma: una cuenta, un a
 Los módulos comparten usuarios y tenants, pero aplican permisos por rol y mantienen límites claros en sus servicios. No son dos productos separados ni se deben crear cuentas duplicadas.
 
 ## Infraestructura
-- Aplicación: `reviews.tabora.ar` (pendiente de vincular al Worker una vez validado el build).
+- Aplicación: `reviews.tabora.ar`, ya asociada al Worker `taborareviews`; el código nuevo todavía no está desplegado.
 - Redirecciones impresas QR/NFC: `r.tabora.ar/:shortCode`; el dominio y el código impreso son permanentes. La URL de destino puede cambiar.
-- Worker: `tabora-reviews`.
+- Worker existente: `taborareviews`.
 - D1: `tabora-reviews-db`.
 - KV: `tabora-reviews-kv`.
 - Resend: usar el dominio remitente ya verificado en la cuenta; configurar la API key como secreto del Worker, nunca en Vite ni en Git.
@@ -28,7 +28,7 @@ Fabricantes y distribuidores publican productos mayoristas, mínimos, tramos por
 - No usar Firebase como backend activo; el adaptador HTTP se habilitará solo cuando los endpoints estén implementados y probados.
 - No ejecutar migraciones sobre la base del Tábora principal.
 - No reutilizar sus Workers, D1 ni KV.
-- No desplegar producción ni cambiar DNS hasta validar build, migración, redirect y autenticación.
+- Los dominios ya están asociados al Worker existente. No desplegar código nuevo ni cambiar DNS hasta validar build, migración, redirect y autenticación.
 - Los secretos se cargan en Cloudflare como secrets; nunca se guardan en el repositorio.
 
 ## Identidades de correo
@@ -46,12 +46,12 @@ La prioridad operativa actual es Tábora Reviews. Mercado Tábora permanece dent
 - El frontend usa la API HTTP por defecto; el adaptador Firestore no forma parte del bundle activo.
 - Las reglas legacy de Firestore deniegan acceso directo desde clientes. No habilitar escrituras directas desde el navegador.
 - Registro con contraseña PBKDF2, verificación por enlace de un solo uso (token almacenado como hash y expiración de 15 minutos), sesiones opacas con hash en D1 y cookie HttpOnly/Secure/SameSite=Lax.
-- Límite de intentos atómico en D1 por combinación de identidad/IP y por IP; KV se usa solo para deduplicar alertas. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
+- Límite de intentos atómico en D1 mediante hash de identidad y acción; no se almacena IP ni correo en texto claro. KV se usa para deduplicar alertas. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
 - Correo transaccional de Reviews usa `reviews@tabora.ar`; alertas de seguridad usan `acceso@tabora.ar`.
 - La autorización multi-tenant se realiza en el Worker y filtra carteles por `business_id`; D1 no dispone de RLS nativa.
 - Los enlaces permanentes son `https://r.tabora.ar/<shortCode>`. El destino puede actualizarse sin cambiar el código. Los QR se generan con `?via=qr` y los chips NFC se programan con `?via=nfc`.
-- Los reemplazos físicos crean un código nuevo y conservan el historial mediante `lineage_id`; el código anterior deja de redirigir. Las pruebas manuales se guardan con `is_test=1` y nunca contaminan las métricas reales. Los carteles enviados a papelera registran `deleted_at` y una tarea diaria elimina el linaje completo después de 30 días, siempre que no exista un reemplazo activo.
-- Los escaneos guardan solo cartel, canal y fecha. No registrar IP, User-Agent, fingerprint ni ubicación.
+- Los reemplazos físicos crean un código nuevo y conservan el historial mediante `lineage_id`; el código anterior deja de redirigir. Las pruebas manuales se guardan con `is_test=1` y nunca contaminan las métricas reales. Los carteles enviados a papelera registran `deleted_at`; la tarea diaria elimina el linaje completo solo cuando todos sus carteles llevan al menos 30 días en papelera.
+- Los escaneos guardan solo cartel, canal y fecha. No registrar IP, User-Agent, fingerprint ni ubicación. Las pruebas del panel se guardan separadas con `is_test=1` y no cuentan como visitas reales.
 
 ### Funciones aún no habilitadas
 Los endpoints de fabricantes, reportes, alertas de panel, administración y Google OAuth real todavía no están completos. No sustituirlos con datos demo ni habilitarlos hasta implementar autorización y pruebas. El acceso demo y el OAuth simulado se retiraron del flujo de producción.
