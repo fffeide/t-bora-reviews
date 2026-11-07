@@ -249,18 +249,12 @@ class HttpApiImpl implements ToqueApi {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }): Promise<{ user: User; tenant: Tenant }> {
-    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/register', {
+  }): Promise<{ pendingVerification: true }> {
+    await this.request<{ success: boolean; pendingVerification: boolean }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
-    }).catch(() => {
-      // Fallback a login direct
-      return this.loginDirect(data.email, data.activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner');
     });
-    return {
-      user: this.normalizeUser(res.user),
-      tenant: this.normalizeTenant(res.tenant, (res as any).marca),
-    };
+    return { pendingVerification: true };
   }
 
   async updateTenant(id: string, patch: Partial<Tenant>): Promise<Tenant> {
