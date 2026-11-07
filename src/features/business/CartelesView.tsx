@@ -25,7 +25,7 @@ import { OneTimeInfoModal } from '../../components/ui/OneTimeInfoModal';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatDateTime, formatRelativeTime, formatNumber } from '../../lib/formatters';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 import { CartelDetailModal } from './CartelDetailModal';
 import { ReplaceCartelSheet } from './ReplaceCartelSheet';
 import { TestCartelModal } from './TestCartelModal';
@@ -561,7 +561,7 @@ export const CartelesView: React.FC = () => {
         >
           <div className="space-y-4 text-center py-2">
             <div className="p-4 bg-white rounded-xl shadow-xs border border-slate-200 inline-block">
-              <QRPreview url={getShortUrl(quickQrCartel.shortCode)} size={160} />
+              <QRPreview url={getQrUrl(quickQrCartel.shortCode)} size={160} />
             </div>
 
             <div className="text-micro text-[var(--text-muted)] space-y-1">
