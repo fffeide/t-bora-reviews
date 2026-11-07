@@ -77,7 +77,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
     if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 500000 || !saltText || !expectedText) return false;
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText), iterations },
+      { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText) as unknown as BufferSource, iterations },
       key,
       256,
     );
@@ -163,7 +163,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
       AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
     ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
     LIMIT 1
-  `).bind(hash).first<AuthUserRow>();
+  `).bind(hash).first() as Promise<AuthUserRow | null>;
 }
 
 async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserRow | null> {
@@ -233,7 +233,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first<{ id: string }>();
+    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string } | null>;
     if (existing) {
       const token = await createMagicToken(c.env, existing.id, email);
       const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
@@ -304,7 +304,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tokenHash = await sha256(token);
     const consumed = await c.env.DB.prepare(
       "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email",
-    ).bind(tokenHash).first<{ user_id: string | null; email: string }>();
+    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string } | null>;
     if (!consumed?.user_id) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
       .bind(consumed.user_id).run();
