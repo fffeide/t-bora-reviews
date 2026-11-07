@@ -305,7 +305,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
 
   const inviteToken = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   const tokenHashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
   const tokenHash = [...new Uint8Array(tokenHashBytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const statements = [
@@ -350,7 +350,7 @@ app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
   `).bind(c.req.param('id'), user.tenant_id).first<any>();
   if (!business) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos un titular de ese comercio dentro de tu red.' } }, 404);
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
