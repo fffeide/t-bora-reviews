@@ -449,6 +449,8 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
       )
   `;
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
+    env.DB.prepare("DELETE FROM magic_link_tokens WHERE expires_at <= datetime('now') OR used_at IS NOT NULL"),
     env.DB.prepare(`DELETE FROM scans WHERE cartel_id IN (
       SELECT id FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})
     )`),
