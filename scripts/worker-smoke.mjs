@@ -11,6 +11,21 @@ assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login mus
 assert.equal(loginSource.includes("searchParams.has('pass')"), true, 'Legacy URLs containing passwords must be sanitized.');
 
 const baseUrl = 'http://127.0.0.1:8787';
+async function smokeFetch(url, options = {}) {
+  const method = options.method || 'GET';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  console.log(`[smoke] ${method} ${url}`);
+  try {
+    const response = await smokeFetch(url, { ...options, signal: controller.signal });
+    console.log(`[smoke] ${response.status} ${url}`);
+    return response;
+  } catch (error) {
+    throw new Error(`Smoke request ${method} ${url} failed: ${error instanceof Error ? error.message : String(error)}`);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 const targetUrl = 'https://search.google.com/local/writereview?placeid=QA_SMOKE_TEST';
 const shortCode = 'qaQR01';
 const ownerToken = randomBytes(32).toString('base64url');
