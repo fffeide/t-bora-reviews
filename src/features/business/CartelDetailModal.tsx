@@ -18,7 +18,7 @@ import { api } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatNumber, formatDateTime } from '../../lib/formatters';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 import {
   Smartphone,
   QrCode,
