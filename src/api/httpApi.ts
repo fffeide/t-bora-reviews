@@ -21,6 +21,9 @@ import {
   Report,
   StatsSummary,
   GoogleReviewsProfile,
+  GoogleBusinessConnection,
+  GoogleBusinessAccount,
+  GoogleBusinessLocation,
   CartelDetailStats,
   ChannelMetric,
   StaffMember,
@@ -853,6 +856,14 @@ class HttpApiImpl implements ToqueApi {
       body: JSON.stringify(config),
     });
   }
+
+  async startGoogleBusinessOAuth(): Promise<{ authorizationUrl: string }> { return this.request('/business/google/oauth/start', { method:'POST', body:JSON.stringify({}) }); }
+  async getGoogleBusinessConnection(): Promise<GoogleBusinessConnection> { return this.request('/business/google/connection'); }
+  async listGoogleBusinessAccounts(): Promise<GoogleBusinessAccount[]> { const r=await this.request<{accounts:GoogleBusinessAccount[]}>('/business/google/accounts'); return r.accounts||[]; }
+  async selectGoogleBusinessAccount(accountName:string):Promise<{success:boolean}>{return this.request('/business/google/account',{method:'POST',body:JSON.stringify({accountName})});}
+  async listGoogleBusinessLocations():Promise<GoogleBusinessLocation[]>{const r=await this.request<{locations:GoogleBusinessLocation[]}>('/business/google/locations');return r.locations||[];}
+  async selectGoogleBusinessLocation(locationName:string):Promise<{success:boolean;locationName:string;locationTitle:string}>{return this.request('/business/google/location',{method:'POST',body:JSON.stringify({locationName})});}
+  async disconnectGoogleBusiness():Promise<void>{await this.request('/business/google/connection',{method:'DELETE'});}
 
   async getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile> {
     return this.request('/business/reviews');

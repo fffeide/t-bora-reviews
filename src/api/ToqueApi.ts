@@ -15,6 +15,9 @@ import {
   Report,
   StatsSummary,
   GoogleReviewsProfile,
+  GoogleBusinessConnection,
+  GoogleBusinessAccount,
+  GoogleBusinessLocation,
   CartelDetailStats,
   ChannelMetric,
   StaffMember,
@@ -123,6 +126,13 @@ export interface ToqueApi {
   getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile>;
   connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile>;
   calibrateReviews?(placeId?: string): Promise<GoogleReviewsProfile>;
+  startGoogleBusinessOAuth?(): Promise<{ authorizationUrl: string }>;
+  getGoogleBusinessConnection?(): Promise<GoogleBusinessConnection>;
+  listGoogleBusinessAccounts?(): Promise<GoogleBusinessAccount[]>;
+  selectGoogleBusinessAccount?(accountName: string): Promise<{ success: boolean }>;
+  listGoogleBusinessLocations?(): Promise<GoogleBusinessLocation[]>;
+  selectGoogleBusinessLocation?(locationName: string): Promise<{ success: boolean; locationName: string; locationTitle: string }>;
+  disconnectGoogleBusiness?(): Promise<void>;
 
   // --- Detalle Extendido de Cartel ---
   getCartelDetail(cartelId: string): Promise<CartelDetailStats | null>;

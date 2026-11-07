@@ -187,6 +187,10 @@ export interface Invoice {
   pdfUrl?: string;
 }
 
+export interface GoogleBusinessAccount { name:string; accountName?:string; type?:string; }
+export interface GoogleBusinessLocation { name:string; title?:string; websiteUri?:string; }
+export interface GoogleBusinessConnection { isConnected:boolean; accountName?:string; locationName?:string; locationTitle?:string; connectedAt?:string; }
+
 export interface GoogleReviewsProfile {
   isConnected: boolean;
   businessName?: string;

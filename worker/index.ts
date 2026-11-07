@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { authenticateRequest, registerAuthRoutes } from './auth';
 import { sendSecurityAlert } from './email';
+import { registerGoogleBusinessRoutes } from './google-business';
 
 type Env = {
   DB: D1Database;
@@ -10,6 +11,10 @@ type Env = {
   MAIL_FROM_REVIEWS?: string;
   MAIL_FROM_SECURITY?: string;
   APP_BASE_URL?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_TOKEN_ENCRYPTION_KEY?: string;
+  GOOGLE_REDIRECT_URI?: string;
 };
 
 const app = new Hono<{ Bindings: Env }>();
@@ -45,6 +50,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 registerAuthRoutes(app);
+registerGoogleBusinessRoutes(app);
 
 app.onError(async (_error, c) => {
   c.executionCtx.waitUntil(securityAlertOnce(
