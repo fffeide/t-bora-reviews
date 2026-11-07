@@ -798,10 +798,17 @@ export const ManufacturerDashboard: React.FC = () => {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => {
-                          const inviteMsg = `Hola! Tu panel de Toque está listo para que veas tus reseñas de Google: https://toque.ar/login?biz=${biz.id}`;
-                          navigator.clipboard.writeText(inviteMsg);
-                          success('Invitación copiada', 'Pegala en WhatsApp o enviásela por email.');
+                        onClick={async () => {
+                          try {
+                            if (!api.inviteBusiness) throw new Error('La invitación no está disponible.');
+                            const invitation = await api.inviteBusiness(biz.id);
+                            if (!invitation?.inviteToken) throw new Error('El servidor no generó un enlace de invitación válido.');
+                            const inviteUrl = `${window.location.origin}/login?token=${encodeURIComponent(invitation.inviteToken)}`;
+                            await navigator.clipboard.writeText(`Hola! Tu panel de Tábora Reviews está listo: ${inviteUrl}`);
+                            success('Invitación copiada', 'El enlace es personal y vence en 15 minutos.');
+                          } catch (err) {
+                            toastError('No se pudo generar la invitación', err instanceof Error ? err.message : 'Error');
+                          }
                         }}
                         icon={<Share2 className="w-3.5 h-3.5 text-white" />}
                       >
