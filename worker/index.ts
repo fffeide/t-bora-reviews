@@ -583,11 +583,19 @@ app.patch('/api/business/reports/settings', async (c) => {
     return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede cambiar la configuración de reportes.' } }, 403);
   }
   const body = await c.req.json().catch(() => null) as any;
-  const day = body?.deliveryDay;
-  const hour = body?.deliveryHour;
-  const channel = body?.channel;
-  const email = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : '';
-  const phone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'La configuración enviada no es válida.' } }, 400);
+  }
+  const existing = await c.env.DB.prepare(
+    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
+  ).bind(user.tenant_id).first<any>();
+  const day = body.deliveryDay ?? existing?.delivery_day ?? 'monday';
+  const hour = body.deliveryHour ?? existing?.delivery_hour ?? '09:00';
+  const channel = body.channel ?? existing?.channel ?? 'email';
+  const emailValue = body.emailRecipient ?? existing?.email_recipient ?? user.email;
+  const phoneValue = body.whatsappPhone ?? existing?.whatsapp_phone ?? '';
+  const email = typeof emailValue === 'string' ? emailValue.trim() : '';
+  const phone = typeof phoneValue === 'string' ? phoneValue.trim() : '';
   if (!['monday', 'friday', 'sunday'].includes(day) ||
       typeof hour !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(hour) ||
       !['email', 'whatsapp', 'both'].includes(channel) ||
