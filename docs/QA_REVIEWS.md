@@ -111,3 +111,12 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] Solo `business_owner` puede guardar preferencias de entrega; el personal recibe 403.
 - [ ] Horario, día, email y teléfono se validan; los cambios parciales conservan valores ya guardados.
 - [ ] Las preferencias quedan almacenadas, pero el envío automático programado todavía no está habilitado. No comunicar al comercio que ya recibirá emails o WhatsApp.
+
+## Administración de plataforma
+
+- [ ] Solo una sesión con rol `platform_admin` dentro de un tenant `platform` puede listar o cambiar el estado de tenants.
+- [ ] Los titulares de comercios y el personal reciben 403 en rutas administrativas.
+- [ ] Suspender y restaurar son operaciones auditadas con actor, acción, tenant objetivo y fecha.
+- [ ] Un tenant de tipo `platform` nunca puede suspenderse ni restaurarse desde estas rutas.
+- [ ] Suspender un tenant impide autenticar sus membresías mientras dure la suspensión; restaurarlo vuelve a habilitarlas.
+- [ ] Los cambios de estado no eliminan datos.
