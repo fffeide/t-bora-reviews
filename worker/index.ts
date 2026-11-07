@@ -192,6 +192,43 @@ app.patch('/api/business/stands/:id', async (c) => {
   return c.json(mapCartel(updated));
 });
 
+
+app.get('/api/business/stands/:id/detail', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver este cartel.' } }, 403);
+  const row = await c.env.DB.prepare(
+    'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
+  if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
+  const [all, month, peakHour, peakDay] = await Promise.all([
+    c.env.DB.prepare('SELECT COUNT(*) AS total FROM scans WHERE cartel_id = ?').bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id = ? AND created_at >= datetime('now', 'start of month')").bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id = ? GROUP BY hour ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id = ? GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
+  ]);
+  const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
+  const createdAt = row.created_at;
+  return c.json({
+    cartel: mapCartel(row),
+    totalScans: Number(all?.total || 0),
+    monthScans: Number(month?.total || 0),
+    nfcScans: Number(month?.nfc || 0),
+    qrScans: Number(month?.qr || 0),
+    peakHour: peakHour?.hour ? `${peakHour.hour}:00 h` : 'Sin datos suficientes',
+    peakDay: peakDay?.weekday !== undefined ? weekdays[Number(peakDay.weekday)] : 'Sin datos suficientes',
+    devices: { androidPercentage: 0, iosPercentage: 0 },
+    approximateCity: 'No recopilamos ubicación de los visitantes',
+    timeline: [{
+      id: `created-${row.id}`,
+      cartelId: row.id,
+      type: 'created',
+      title: 'Cartel creado',
+      description: 'Enlace permanente de redirección asignado',
+      timestamp: createdAt,
+    }],
+  });
+});
+
 app.get('/api/business/summary', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas métricas.' } }, 403);
