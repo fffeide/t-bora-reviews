@@ -38,18 +38,26 @@ export const LoginView: React.FC = () => {
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
 
-  // El enlace de verificación inicia sesión una sola vez y luego limpia la URL.
+  // No consumimos el enlace al abrirlo: algunos proveedores de correo lo previsualizan automáticamente.
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
   useEffect(() => {
     const token = searchParams.get('token');
-    if (!token) return;
-    let active = true;
+    if (token) setVerificationToken(token);
+  }, [searchParams]);
+
+  const handleVerifyEmail = async () => {
+    if (!verificationToken) return;
     setIsSubmitting(true);
-    verifyToken(token)
-      .then(() => { if (active) navigate('/panel', { replace: true }); })
-      .catch((err) => { if (active) toastError('Enlace inválido o vencido', err instanceof Error ? err.message : 'Solicitá uno nuevo.'); })
-      .finally(() => { if (active) setIsSubmitting(false); });
-    return () => { active = false; };
-  }, [searchParams, navigate]);
+    try {
+      await verifyToken(verificationToken);
+      setVerificationToken(null);
+      navigate('/panel', { replace: true });
+    } catch (err) {
+      toastError('Enlace inválido o vencido', err instanceof Error ? err.message : 'Solicitá uno nuevo.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Redirección si ya está autenticado
   useEffect(() => {
@@ -134,6 +142,17 @@ export const LoginView: React.FC = () => {
         </div>
 
         <Card className="p-6 sm:p-7 space-y-5 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl">
+          {verificationToken && (
+            <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-100 space-y-3">
+              <div>
+                <strong className="block text-white">Confirmá tu correo</strong>
+                <span className="text-xs text-emerald-100/80">El enlace está listo. Tocá el botón para verificar tu cuenta e ingresar.</span>
+              </div>
+              <Button type="button" onClick={handleVerifyEmail} disabled={isSubmitting} className="w-full">
+                {isSubmitting ? 'Verificando…' : 'Confirmar correo y entrar'}
+              </Button>
+            </div>
+          )}
           {isRegistered && (
             <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs text-emerald-200 flex items-start gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1 shrink-0 animate-pulse" />
