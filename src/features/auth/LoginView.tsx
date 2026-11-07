@@ -227,7 +227,7 @@ export const LoginView: React.FC = () => {
           {/* Enlace claro para registrarse si es nuevo */}
           <div className="pt-3 border-t border-white/10 text-center space-y-2">
             <p className="text-xs text-white/60">
-              ¿No tenés una cuenta en Toque?
+              ¿Todavía no tenés una cuenta en Tábora Reviews?
             </p>
             <Link
               to="/registro"
@@ -241,7 +241,7 @@ export const LoginView: React.FC = () => {
         </Card>
 
         <p className="text-center text-xs text-white/50">
-          Toque™ • Más opiniones reales en tu local.
+          Tábora Reviews • Más opiniones reales para tu negocio.
         </p>
       </div>
     </div>
