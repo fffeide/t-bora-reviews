@@ -267,7 +267,7 @@ export const ManufacturerDashboard: React.FC = () => {
 
   const totalCartelesCount = carteles?.filter((s) => s.status !== 'trash').length || 0;
   const cartelesLimit = plan?.cartelesLimit ?? 0;
-  const totalScansMonth = carteles?.reduce((acc, c) => acc + (c.scansCount || 0), 0) || 0;
+  const totalScansRegistered = carteles?.reduce((acc, c) => acc + (c.scansCount || 0), 0) || 0;
 
   return (
     <div className="space-y-6 text-white">
@@ -394,7 +394,7 @@ export const ManufacturerDashboard: React.FC = () => {
 
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{formatNumber(totalScansMonth)} Toques en tu red</span>
+                  <span>{formatNumber(totalScansRegistered)} Toques registrados en tu red</span>
                 </div>
 
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
