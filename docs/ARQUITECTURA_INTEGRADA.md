@@ -36,3 +36,24 @@ Fabricantes y distribuidores publican productos mayoristas, mínimos, tramos por
 - Notificaciones y alertas de seguridad: `Tábora Seguridad <acceso@tabora.ar>` (`MAIL_FROM_SECURITY`).
 - Ambos remitentes requieren que el dominio `tabora.ar` esté verificado en Resend. La configuración de estos valores no significa que el envío esté activo: el Worker también necesita el secreto `RESEND_API_KEY` y una implementación de envío con validación, límites y registro seguro.
 - Nunca incluir tokens, contraseñas, códigos mágicos ni secretos en correos de alerta. En seguridad, enviar un resumen mínimo y un enlace autenticado al incidente cuando exista.
+
+
+## Prioridad de implementación (noviembre de 2026)
+
+La prioridad operativa actual es Tábora Reviews. Mercado Tábora permanece dentro del mismo ecosistema y comparte identidad/infraestructura, pero sus pantallas y operaciones mayoristas quedan en pausa hasta cerrar Reviews.
+
+### Estado de seguridad y autenticación
+- El frontend usa la API HTTP por defecto; el adaptador Firestore no forma parte del bundle activo.
+- Las reglas legacy de Firestore deniegan acceso directo desde clientes. No habilitar escrituras directas desde el navegador.
+- Registro con contraseña PBKDF2, verificación por enlace de un solo uso (token almacenado como hash y expiración de 15 minutos), sesiones opacas con hash en D1 y cookie HttpOnly/Secure/SameSite=Lax.
+- Límite de intentos por combinación de identidad/IP y por IP mediante KV. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
+- Correo transaccional de Reviews usa `reviews@tabora.ar`; alertas de seguridad usan `acceso@tabora.ar`.
+- La autorización multi-tenant se realiza en el Worker y filtra carteles por `business_id`; D1 no dispone de RLS nativa.
+- Los enlaces permanentes son `https://r.tabora.ar/<shortCode>`. El destino puede actualizarse sin cambiar el código. Para diferenciar el origen, usar `?via=qr` en el QR y `?via=nfc` en el chip NFC.
+- Los escaneos guardan solo cartel, canal y fecha. No registrar IP, User-Agent, fingerprint ni ubicación.
+
+### Funciones aún no habilitadas
+Los endpoints de fabricantes, reportes, alertas de panel, administración y Google OAuth real todavía no están completos. No sustituirlos con datos demo ni habilitarlos hasta implementar autorización y pruebas. El acceso demo y el OAuth simulado se retiraron del flujo de producción.
+
+### Condición de despliegue
+No desplegar el Worker ni publicar el frontend hasta completar pruebas automatizadas de autenticación, aislamiento entre comercios, CRUD de carteles, QR/NFC, correos y revisión de configuración/secretos. El secreto `RESEND_API_KEY` aún debe configurarse en el Worker antes de habilitar envíos.
