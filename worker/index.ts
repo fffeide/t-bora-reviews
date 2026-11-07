@@ -95,7 +95,7 @@ async function redirectCartel(c: any, shortCode: string) {
   }
   const cartel = await c.env.DB.prepare(
     "SELECT id, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
-  ).bind(shortCode).first<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number }>();
+  ).bind(shortCode).first() as Promise<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>;
   const requestedChannel = c.req.query('via');
   const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
   if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
