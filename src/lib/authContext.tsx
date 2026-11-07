@@ -12,7 +12,7 @@ interface AuthContextType {
   tenant: Tenant | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  loginWithMagicLink: (email: string) => Promise<{ simulatedLink?: string }>;
+  loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
   verifyToken: (token: string) => Promise<void>;
   loginDirect: (email: string, role?: UserRole) => Promise<{ user: User; tenant: Tenant }>;
   loginWithCredentials: (username: string, pass: string) => Promise<{ user: User; tenant: Tenant }>;
@@ -60,7 +60,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const loginWithMagicLink = async (email: string) => {
     const res = await api.requestMagicLink(email);
-    return { simulatedLink: res.simulatedLink };
+    return { message: res.message, simulatedLink: res.simulatedLink };
   };
 
   const verifyToken = async (token: string) => {
