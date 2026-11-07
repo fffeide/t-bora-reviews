@@ -317,7 +317,7 @@ app.get('/api/business/stands/:id', async (c) => {
 
 app.patch('/api/business/stands/:id', async (c) => {
   const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para modificar carteles.' } }, 403);
+  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede modificar carteles.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const row = await c.env.DB.prepare(
     'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
