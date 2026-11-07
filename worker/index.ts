@@ -127,8 +127,20 @@ async function redirectCartel(c: any, shortCode: string) {
 
 function makeShortCode(): string {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(7));
-  return [...bytes].map((value) => alphabet[value % alphabet.length]).join('');
+  const limit = Math.floor(256 / alphabet.length) * alphabet.length;
+  let code = '';
+
+  // Rejection sampling avoids modulo bias while keeping the code cryptographically random.
+  while (code.length < 7) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    for (const value of bytes) {
+      if (value >= limit) continue;
+      code += alphabet[value % alphabet.length];
+      if (code.length === 7) break;
+    }
+  }
+
+  return code;
 }
 
 function mapCartel(row: any) {
