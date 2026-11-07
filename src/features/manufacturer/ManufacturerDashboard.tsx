@@ -96,7 +96,7 @@ export const ManufacturerDashboard: React.FC = () => {
   const { brandColor, setBrandColor, contrastInfo } = useTheme();
   const { success, error: toastError } = useToast();
 
-  const manufacturerId = tenant?.type === 'manufacturer' ? tenant.id : 'tenant-mfg-demo';
+  const manufacturerId = tenant?.type === 'manufacturer' ? tenant.id : '';
 
   // Pestaña activa sincronizada con la barra lateral izquierda
   const [searchParams, setSearchParams] = useSearchParams();
@@ -152,7 +152,7 @@ export const ManufacturerDashboard: React.FC = () => {
     data: rawCarteles,
     refetch: refetchCarteles,
   } = useDataQuery<Cartel[]>({
-    queryFn: () => api.listCarteles(),
+    queryFn: () => api.listManufacturerCarteles ? api.listManufacturerCarteles() : Promise.reject(new Error('El backend de carteles del fabricante no está disponible.')),
   });
 
   // Solo carteles producidos por este taller
