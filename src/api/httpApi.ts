@@ -161,28 +161,45 @@ class HttpApiImpl implements ToqueApi {
 
   private normalizeTenant(raw: any, rawBrand?: any): Tenant {
     const brand = rawBrand || raw?.marca_json || raw?.marca || {};
+    const id = raw?.id || raw?.tenantId;
+    const type = raw?.type || raw?.tipo;
+    const name = raw?.name || raw?.nombre;
+    const allowedTypes = ['platform', 'manufacturer', 'distributor', 'seller', 'business'];
+    if (typeof id !== 'string' || !id || !allowedTypes.includes(type) || typeof name !== 'string' || !name) {
+      throw new HttpApiError('El servidor devolvió una organización incompleta o inválida.', 502, 'INVALID_TENANT_RESPONSE');
+    }
     return {
-      id: String(raw.id || raw.tenantId || ''),
-      type: raw.type || raw.tipo || 'business',
-      name: String(raw.name || raw.nombre || 'Negocio'),
-      slug: String(raw.slug || raw.id || ''),
+      id,
+      type,
+      name,
+      slug: String(raw.slug || id),
       brandColor: brand.brandColor || brand.color || raw.brandColor || '#3A3FE0',
       brandLogo: brand.brandLogo || brand.logo || raw.brandLogo,
       contactEmail: String(raw.contactEmail || raw.email || ''),
       manufacturerId: raw.manufacturerId || raw.padre,
       isDemo: Boolean(raw.isDemo),
-      features: raw.features || { channels: true, staff: true },
-      createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
+      features: raw.features || { channels: false, staff: false },
+      createdAt: raw.createdAt || raw.created_at || '',
     };
   }
 
   private normalizeUser(raw: any): User {
+    const role = raw?.role || raw?.rol;
+    const allowedRoles = ['platform_admin', 'manufacturer_admin', 'distributor_admin', 'seller_admin', 'business_owner', 'business_staff'];
+    if (
+      typeof raw?.id !== 'string' || !raw.id ||
+      typeof raw?.tenantId !== 'string' || !raw.tenantId ||
+      typeof raw?.email !== 'string' || !raw.email ||
+      typeof role !== 'string' || !allowedRoles.includes(role)
+    ) {
+      throw new HttpApiError('El servidor devolvió una identidad incompleta o un rol no válido.', 502, 'INVALID_USER_RESPONSE');
+    }
     return {
-      id: String(raw.id || ''),
-      tenantId: String(raw.tenantId || ''),
-      email: String(raw.email || ''),
+      id: raw.id,
+      tenantId: raw.tenantId,
+      email: raw.email,
       name: String(raw.name || 'Usuario'),
-      role: raw.role || raw.rol || 'business_owner',
+      role,
       avatarUrl: raw.avatarUrl,
     };
   }
