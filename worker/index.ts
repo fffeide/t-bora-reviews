@@ -272,6 +272,70 @@ app.get('/api/manufacturer/summary', async (c) => {
   });
 });
 
+
+app.post('/api/manufacturer/businesses', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede dar de alta comercios.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+  const category = typeof body?.category === 'string' ? body.category.trim() : '';
+  const reviewUrl = typeof body?.reviewUrl === 'string' ? body.reviewUrl.trim() : '';
+  if (name.length < 2 || name.length > 100 ||
+      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+      phone.length < 8 || phone.length > 32 || category.length < 2 || category.length > 80 ||
+      !isAllowedReviewDestination(reviewUrl)) {
+    return c.json({ error: { code: 'INVALID_BUSINESS', message: 'Revisá nombre, email, teléfono, rubro y enlace HTTPS de Google Reseñas.' } }, 400);
+  }
+  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first();
+  if (existing) return c.json({ error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Ese correo ya tiene una cuenta. El comercio deberá vincularse desde su acceso existente.' } }, 409);
+
+  const businessId = crypto.randomUUID();
+  const userId = crypto.randomUUID();
+  const cartelId = crypto.randomUUID();
+  const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
+  const slug = `${slugBase}-${businessId.slice(0, 8)}`;
+  let shortCode = '';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = makeShortCode();
+    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
+    if (!exists) { shortCode = candidate; break; }
+  }
+  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
+
+  const inviteToken = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+    .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const tokenHashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
+  const tokenHash = [...new Uint8Array(tokenHashBytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const statements = [
+    c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
+      .bind(businessId, name, slug, email, phone, user.tenant_id),
+    c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+      .bind(userId, email, name),
+    c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
+      .bind(userId, businessId),
+    c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
+      .bind(tokenHash, userId, email),
+    c.env.DB.prepare(`
+      INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, 1, ?)
+    `).bind(cartelId, businessId, businessId, user.tenant_id, shortCode, `Cartel inicial · ${name}`, category, reviewUrl, cartelId),
+  ];
+  await c.env.DB.batch(statements);
+  const cartel = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
+  return c.json({
+    business: {
+      id: businessId, type: 'business', name, slug, contactEmail: email, phone,
+      status: 'active', isPaused: false, createdAt: new Date().toISOString(),
+      manufacturerId: user.tenant_id,
+    },
+    cartel: mapCartel(cartel),
+    shortCode,
+    inviteToken,
+  }, 201);
+});
+
 app.get('/api/manufacturer/businesses', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver los comercios de este fabricante.' } }, 403);
