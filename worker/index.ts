@@ -59,7 +59,8 @@ function isAllowedReviewDestination(value: string): boolean {
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
     const host = url.hostname.toLowerCase();
     return host === 'google.com' || host.endsWith('.google.com') ||
-      host === 'maps.app.goo.gl' || host === 'g.page';
+      host === 'google.com.ar' || host.endsWith('.google.com.ar') ||
+      host === 'maps.app.goo.gl' || host === 'g.page' || host === 'goo.gl';
   } catch {
     return false;
   }
