@@ -459,18 +459,40 @@ class HttpApiImpl implements ToqueApi {
     return this.request(`/manufacturer/kit/${encodeURIComponent(businessId)}`);
   }
 
-  async getManufacturerPlan(manufacturerId: string): Promise<ManufacturerPlan> {
+  async getManufacturerPlan(_manufacturerId: string): Promise<ManufacturerPlan> {
     const res = await this.request<any>('/manufacturer/billing');
+    const planName = res?.planName ?? res?.plan;
+    const cartelesUsed = res?.cartelesUsed ?? res?.cupo_usado;
+    const cartelesLimit = res?.cartelesLimit ?? res?.cupo;
+    const pricePerMonth = res?.pricePerMonth ?? res?.precio_mensual;
+    const status = res?.status ?? (res?.estado === 'gracia' ? 'grace_period' : undefined);
+    const paymentMethod = res?.paymentMethod;
+    if (
+      typeof planName !== 'string' ||
+      typeof cartelesUsed !== 'number' ||
+      typeof cartelesLimit !== 'number' ||
+      typeof pricePerMonth !== 'number' ||
+      typeof res?.currency !== 'string' ||
+      !['active', 'grace_period', 'past_due'].includes(status) ||
+      typeof res?.graceDaysRemaining !== 'number' ||
+      typeof res?.nextBillingDate !== 'string' ||
+      !paymentMethod ||
+      typeof paymentMethod.brand !== 'string' ||
+      typeof paymentMethod.last4 !== 'string' ||
+      typeof paymentMethod.expiry !== 'string'
+    ) {
+      throw new HttpApiError('La información del plan está incompleta; no se mostrarán valores estimados.', 502, 'INVALID_PLAN_RESPONSE');
+    }
     return {
-      planName: res.planName || res.plan || 'Plan Taller',
-      cartelesUsed: res.cartelesUsed || res.cupo_usado || 28,
-      cartelesLimit: res.cartelesLimit || res.cupo || 50,
-      pricePerMonth: res.pricePerMonth || res.precio_mensual || 24899,
-      currency: res.currency || 'ARS',
-      status: res.status || (res.estado === 'gracia' ? 'grace_period' : 'active'),
-      graceDaysRemaining: res.graceDaysRemaining || 15,
-      nextBillingDate: res.nextBillingDate || new Date(Date.now() + 25 * 86400000).toISOString(),
-      paymentMethod: res.paymentMethod || { brand: 'Mercado Pago', last4: 'preapproval', expiry: 'Autodébito' },
+      planName,
+      cartelesUsed,
+      cartelesLimit,
+      pricePerMonth,
+      currency: res.currency,
+      status,
+      graceDaysRemaining: res.graceDaysRemaining,
+      nextBillingDate: res.nextBillingDate,
+      paymentMethod,
     };
   }
 
