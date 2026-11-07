@@ -3,7 +3,7 @@
  * Modelo multi-tenant de 3 niveles: Plataforma, Fabricante, Negocio.
  */
 
-export type TenantType = 'platform' | 'manufacturer' | 'business';
+export type TenantType = 'platform' | 'manufacturer' | 'distributor' | 'seller' | 'business';
 
 export interface TenantFeatures {
   channels?: boolean;
@@ -56,6 +56,8 @@ export interface Tenant {
 export type UserRole = 
   | 'platform_admin' 
   | 'manufacturer_admin' 
+  | 'distributor_admin'
+  | 'seller_admin'
   | 'business_owner' 
   | 'business_staff';
 
@@ -414,3 +416,40 @@ export interface PlatformStats {
   }>;
 }
 
+
+/** Mercado Tábora — catálogo mayorista integrado al mismo ecosistema. */
+export interface MarketplaceListing {
+  id: string;
+  publisherTenantId: string;
+  productName: string;
+  description: string;
+  category: string;
+  unitPriceArs: number;
+  minQuantity: number;
+  stockQuantity?: number | null;
+  leadTimeDays?: number | null;
+  status: 'draft' | 'published' | 'paused' | 'archived';
+  priceTiers: Array<{ minQuantity: number; unitPriceArs: number }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WholesaleOrder {
+  id: string;
+  buyerTenantId: string;
+  sellerTenantId: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'processing' | 'shipped' | 'completed' | 'cancelled';
+  currency: 'ARS';
+  subtotalArs: number;
+  notes?: string;
+  items: Array<{
+    id: string;
+    listingId: string;
+    productName: string;
+    quantity: number;
+    unitPriceArs: number;
+    lineTotalArs: number;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+}
