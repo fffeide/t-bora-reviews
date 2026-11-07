@@ -135,6 +135,30 @@ try {
   const manufacturerBusinessRows = await manufacturerBusinesses.json();
   assert.deepEqual(manufacturerBusinessRows.map((business) => business.id), ['qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
 
+
+  const pauseLinkedBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  assert.equal(pauseLinkedBusiness.status, 200, 'Manufacturer may pause a business in its own network.');
+  assert.equal((await pauseLinkedBusiness.json()).isPaused, true, 'Paused state must be persisted and returned.');
+
+  const restoreLinkedBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ status: 'active' }),
+  });
+  assert.equal(restoreLinkedBusiness.status, 200, 'Manufacturer may reactivate a business in its own network.');
+  assert.equal((await restoreLinkedBusiness.json()).isPaused, false, 'Active state must be persisted and returned.');
+
+  const cannotPauseForeignBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  assert.equal(cannotPauseForeignBusiness.status, 404, 'Manufacturer cannot pause a business outside its network.');
+
   const manufacturerStands = await fetch(baseUrl + '/api/manufacturer/stands', {
     headers: sessionHeaders(manufacturerToken),
   });
