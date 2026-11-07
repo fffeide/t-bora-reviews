@@ -92,10 +92,19 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
     success('Enlace copiado', shortUrl);
   };
 
-  const handleTestLink = () => {
+  const handleTestLink = async () => {
     if (!urlValidation.isValid) return;
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
-    success('Enlace verificado', 'Se abrió la ficha de reseñas en Google.');
+    try {
+      const result = await api.testCartelLink(cartel.id);
+      if (!result.valid || !result.finalUrl) {
+        toastError('El enlace no está disponible', 'El cartel está inactivo o no tiene ningún canal habilitado.');
+        return;
+      }
+      window.open(result.finalUrl, '_blank', 'noopener,noreferrer');
+      success('Enlace verificado', 'El servidor confirmó que el cartel puede redirigir a Google.');
+    } catch (err) {
+      toastError('No se pudo probar el enlace', err instanceof Error ? err.message : 'Error inesperado');
+    }
   };
 
   const handleSaveUrl = async () => {
