@@ -3,6 +3,7 @@
   "name": "taborareviews",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-06",
+  "triggers": { "crons": ["0 4 * * *"] },
   "compatibility_flags": ["nodejs_compat"],
   "routes": [
     { "pattern": "reviews.tabora.ar", "custom_domain": true },
