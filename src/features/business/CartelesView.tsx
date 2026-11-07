@@ -317,7 +317,7 @@ export const CartelesView: React.FC = () => {
             >
               Crear nuevo cartel
             </Button>
-          ) : null)}
+          ))}
         </div>
       </div>
 
