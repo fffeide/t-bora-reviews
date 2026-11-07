@@ -210,12 +210,15 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
   const newId = crypto.randomUUID();
   const lineageId = old.lineage_id || old.id;
-  await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now') WHERE id = ? AND business_id = ? AND status = 'active'")
-      .bind(newId, reason, lineageId, old.id, user.tenant_id),
-    c.env.DB.prepare("INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)")
-      .bind(newId, old.tenant_id, old.business_id, old.manufacturer_id, shortCode, name, location, targetUrl, old.nfc_enabled, old.qr_enabled, lineageId, old.id),
+  const replacementResults = await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id) SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id FROM cartels WHERE id = ? AND business_id = ? AND status = 'active'")
+      .bind(newId, shortCode, name, location, targetUrl, lineageId, old.id, user.tenant_id),
+    c.env.DB.prepare("UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now') WHERE id = ? AND business_id = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)")
+      .bind(newId, reason, lineageId, old.id, user.tenant_id, newId),
   ]);
+  if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1) {
+    return c.json({ error: { code: 'REPLACEMENT_CONFLICT', message: 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.' } }, 409);
+  }
   const [oldUpdated, newCartel] = await Promise.all([
     c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(old.id).first<any>(),
     c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(newId).first<any>(),
