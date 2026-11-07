@@ -94,18 +94,34 @@ async function redirectCartel(c: any, shortCode: string) {
     return c.text('Cartel no encontrado', 404);
   }
   const cartel = await (c.env.DB.prepare(
-    "SELECT id, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
-  ).bind(shortCode).first() as Promise<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>);
+    "SELECT id, business_id, name, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
+  ).bind(shortCode).first() as Promise<{ id: string; business_id: string; name: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>);
   const requestedChannel = c.req.query('via');
   const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
   if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
       (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled) || (channel === 'unknown' && !cartel.nfc_enabled && !cartel.qr_enabled)) {
     return c.text('Cartel no encontrado', 404);
   }
+  const scanId = crypto.randomUUID();
   c.executionCtx.waitUntil(
-    c.env.DB.prepare(
-      "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, ?, datetime('now'))"
-    ).bind(crypto.randomUUID(), cartel.id, channel).run().catch(() =>
+    c.env.DB.batch([
+      c.env.DB.prepare(
+        "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, ?, datetime('now'))"
+      ).bind(scanId, cartel.id, channel),
+      c.env.DB.prepare(`
+        INSERT OR IGNORE INTO business_alerts
+          (id, tenant_id, type, title, message, severity, dedupe_key, created_at)
+        SELECT ?, ?, 'first_scan', 'Primera interacción recibida',
+          ?, 'info', ?, datetime('now')
+        WHERE (SELECT COUNT(*) FROM scans WHERE cartel_id = ? AND is_test = 0) = 1
+      `).bind(
+        crypto.randomUUID(),
+        cartel.business_id,
+        `El cartel "${cartel.name}" recibió su primera interacción real.`,
+        `first-scan:${cartel.id}`,
+        cartel.id,
+      ),
+    ]).catch(() =>
       securityAlertOnce(
         c.env,
         `security:scan-write:${new Date().toISOString().slice(0, 13)}`,
@@ -447,6 +463,41 @@ app.get('/api/business/summary', async (c) => {
   });
 });
 
+app.get('/api/business/alerts', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas alertas.' } }, 403);
+  const rows = await c.env.DB.prepare(
+    'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+  ).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    tenantId: row.tenant_id,
+    type: row.type,
+    title: row.title,
+    message: row.message,
+    severity: row.severity,
+    read: Boolean(row.read_at),
+    createdAt: row.created_at,
+  })));
+});
+
+app.patch('/api/business/alerts', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para actualizar estas alertas.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const alertId = typeof body?.alertId === 'string' ? body.alertId.trim() : '';
+  if (!alertId || body?.read !== true) {
+    return c.json({ error: { code: 'INVALID_ALERT_UPDATE', message: 'La actualización de alerta no es válida.' } }, 400);
+  }
+  const result = await c.env.DB.prepare(
+    "UPDATE business_alerts SET read_at = COALESCE(read_at, datetime('now')) WHERE id = ? AND tenant_id = ?"
+  ).bind(alertId, user.tenant_id).run();
+  if (result.meta.changes !== 1) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Alerta no encontrada.' } }, 404);
+  }
+  return c.body(null, 204);
+});
+
 async function serveAppAssets(c: any): Promise<Response> {
   const response = await c.env.ASSETS.fetch(c.req.raw);
   const headers = new Headers(response.headers);
@@ -502,6 +553,21 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
       )
   `;
   await env.DB.batch([
+    env.DB.prepare(`
+      INSERT OR IGNORE INTO business_alerts
+        (id, tenant_id, type, title, message, severity, dedupe_key, created_at)
+      SELECT lower(hex(randomblob(16))), c.business_id, 'inactivity',
+        'Un cartel lleva 14 días sin actividad',
+        'El cartel "' || c.name || '" no registra interacciones reales desde hace al menos 14 días.',
+        'warning',
+        'inactivity:' || c.id || ':' || strftime('%Y-%m', 'now'),
+        datetime('now')
+      FROM cartels c
+      WHERE c.status = 'active'
+        AND EXISTS (SELECT 1 FROM scans s WHERE s.cartel_id = c.id AND s.is_test = 0)
+        AND (SELECT MAX(s.created_at) FROM scans s WHERE s.cartel_id = c.id AND s.is_test = 0)
+          <= datetime('now', '-14 days')
+    `),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM magic_link_tokens WHERE expires_at <= datetime('now') OR used_at IS NOT NULL"),
     env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_start < datetime('now', '-1 day')"),
