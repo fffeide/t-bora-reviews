@@ -133,6 +133,7 @@ function mapCartel(row: any) {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    deletedAt: row.deleted_at || undefined,
     scansCount: Number(row.scans_count || 0),
     lastScannedAt: row.last_scanned_at || undefined,
     replacedByCartelId: row.replaced_by_cartel_id || undefined,
@@ -310,6 +311,8 @@ app.patch('/api/business/stands/:id', async (c) => {
       body.status === 'inactive' ? 'inactive' : null;
     if (!status) return c.json({ error: { code: 'INVALID_STATUS', message: 'Estado de cartel no válido.' } }, 400);
     updates.push('status = ?'); values.push(status);
+    if (status === 'trash') updates.push("deleted_at = datetime('now')");
+    if (status === 'active') updates.push('deleted_at = NULL');
   }
   if (!updates.length) return c.json(mapCartel(row));
   updates.push("updated_at = datetime('now')");
@@ -400,4 +403,35 @@ app.all('/api/*', (c) => c.json({
 
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
-export default app;
+async function purgeExpiredTrash(env: Env): Promise<void> {
+  const expiredLineages = `
+    SELECT COALESCE(t.lineage_id, t.id)
+    FROM cartels t
+    WHERE t.status = 'trash'
+      AND t.deleted_at IS NOT NULL
+      AND t.deleted_at <= datetime('now', '-30 days')
+      AND NOT EXISTS (
+        SELECT 1 FROM cartels active
+        WHERE COALESCE(active.lineage_id, active.id) = COALESCE(t.lineage_id, t.id)
+          AND active.status = 'active'
+      )
+  `;
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM scans WHERE cartel_id IN (
+      SELECT id FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})
+    )`),
+    env.DB.prepare(`DELETE FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})`),
+  ]);
+}
+
+export default {
+  fetch: app.fetch,
+  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(purgeExpiredTrash(env).catch(() => securityAlertOnce(
+      env,
+      `security:trash-cleanup:${new Date().toISOString().slice(0, 13)}`,
+      'Falló la limpieza programada de carteles',
+      `La tarea diaria de retención de carteles falló. Momento: ${new Date().toISOString()}. No se incluyeron datos de usuarios.`,
+    )));
+  },
+};
