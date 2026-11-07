@@ -89,7 +89,7 @@ export const RegisterView: React.FC = () => {
 
       if ('pendingVerification' in res) {
         success('Revisá tu correo', 'Te enviamos un enlace para confirmar tu dirección y activar la cuenta.');
-        navigate(`/login?registered=1&email=${encodeURIComponent(email.trim())}`, { replace: true });
+        navigate('/login?registered=1', { replace: true });
       } else {
         success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
         navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
@@ -517,7 +517,7 @@ export const RegisterView: React.FC = () => {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => navigate(`/login?registered=1&email=${encodeURIComponent(email)}&pass=${encodeURIComponent(password)}`)}
+                      onClick={() => navigate('/login?registered=1')}
                       className="text-xs"
                       disabled={isSubmitting}
                     >

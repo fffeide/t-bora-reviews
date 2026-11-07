@@ -29,8 +29,8 @@ import { useToast } from '../../components/ui/Toast';
 
 export const LoginView: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [identifier, setIdentifier] = useState(searchParams.get('email') || '');
-  const [password, setPassword] = useState(searchParams.get('pass') || '');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistered = searchParams.get('registered') === '1';
 
@@ -46,6 +46,13 @@ export const LoginView: React.FC = () => {
       setVerificationToken(token);
       // Keep the token in component state, not in browser history or subsequent request referrers.
       navigate('/login', { replace: true });
+    }
+  }, [searchParams, navigate]);
+
+  // Nunca conservar credenciales ni datos personales de registro en la URL.
+  useEffect(() => {
+    if (searchParams.has('pass') || searchParams.has('email')) {
+      navigate('/login?registered=1', { replace: true });
     }
   }, [searchParams, navigate]);
 
