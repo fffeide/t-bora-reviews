@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const baseUrl = 'http://127.0.0.1:8787';
 const targetUrl = 'https://search.google.com/local/writereview?placeid=QA_SMOKE_TEST';
 const shortCode = 'qaQR01';
+const ownerToken = randomBytes(32).toString('base64url');
+const staffToken = randomBytes(32).toString('base64url');
+const otherToken = randomBytes(32).toString('base64url');
+const hash = (value) => createHash('sha256').update(value).digest('hex');
 
 function wrangler(args) {
   return execFileSync('npx', ['wrangler', ...args], {
@@ -33,11 +38,33 @@ function queryHasPass(sql) {
   assert.match(output, /PASS/, 'La consulta D1 no devolvió PASS: ' + output);
 }
 
+function sessionHeaders(token, write = false) {
+  return {
+    Cookie: 'tabora_session=' + token,
+    ...(write ? { Origin: baseUrl, 'Content-Type': 'application/json' } : {}),
+  };
+}
+
 wrangler(['d1', 'migrations', 'apply', 'tabora-reviews-db', '--local']);
 wrangler([
   'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
-  "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES ('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'qa@example.test', 'active'); " +
-  "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, target_url, status, nfc_enabled, qr_enabled, lineage_id) VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
+  "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES " +
+    "('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'owner@example.test', 'active'), " +
+    "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'); " +
+  "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
+    "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
+    "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
+    "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'); " +
+  "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
+    "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
+    "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
+    "('qa-other-owner', 'qa-other-tenant', 'business_owner'); " +
+  "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES " +
+    "('" + hash(ownerToken) + "', 'qa-owner', datetime('now', '+1 hour')), " +
+    "('" + hash(staffToken) + "', 'qa-staff', datetime('now', '+1 hour')), " +
+    "('" + hash(otherToken) + "', 'qa-other-owner', datetime('now', '+1 hour')); " +
+  "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+    "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
 ]);
 
 const worker = spawn('npx', [
@@ -63,23 +90,108 @@ try {
 
   const invalidRegistration = await fetch(baseUrl + '/api/auth/register', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: baseUrl,
-    },
+    headers: { 'Content-Type': 'application/json', Origin: baseUrl },
     body: JSON.stringify({}),
   });
   assert.equal(invalidRegistration.status, 400, 'Registration must validate input before creating an account.');
 
   const directLogin = await fetch(baseUrl + '/api/auth/login-direct', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: baseUrl,
-    },
-    body: JSON.stringify({ email: 'qa@example.test', role: 'business_owner' }),
+    headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+    body: JSON.stringify({ email: 'owner@example.test', role: 'business_owner' }),
   });
   assert.equal(directLogin.status, 403, 'Demo direct login must remain disabled.');
+
+  const ownerList = await fetch(baseUrl + '/api/business/stands', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(ownerList.status, 200, 'Business owner must be able to list their cartels.');
+
+  const staffList = await fetch(baseUrl + '/api/business/stands', {
+    headers: sessionHeaders(staffToken),
+  });
+  assert.equal(staffList.status, 200, 'Business staff must be able to read cartels.');
+
+  const staffCreate = await fetch(baseUrl + '/api/business/stands', {
+    method: 'POST',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ name: 'Forbidden', targetUrl }),
+  });
+  assert.equal(staffCreate.status, 403, 'Staff must not create cartels.');
+
+  const staffEdit = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+    method: 'PATCH',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ name: 'Forbidden edit' }),
+  });
+  assert.equal(staffEdit.status, 403, 'Staff must not edit cartels.');
+
+  const staffTrash = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+    method: 'PATCH',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ status: 'trash' }),
+  });
+  assert.equal(staffTrash.status, 403, 'Staff must not trash or restore cartels.');
+
+  const staffReplace = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/replace', {
+    method: 'POST',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ name: 'Forbidden replacement' }),
+  });
+  assert.equal(staffReplace.status, 403, 'Staff must not replace cartels.');
+
+  const crossTenant = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+    headers: sessionHeaders(otherToken),
+  });
+  assert.equal(crossTenant.status, 404, 'A different tenant must not access this cartel.');
+
+  const ownerCreate = await fetch(baseUrl + '/api/business/stands', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({
+      name: 'Owner-created QA cartel',
+      locationDescription: 'Local test',
+      targetUrl,
+      nfcEnabled: true,
+      qrEnabled: true,
+    }),
+  });
+  assert.equal(ownerCreate.status, 201, 'Business owner must be able to create a cartel.');
+
+  const ownerEdit = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'QA Smoke Cartel Updated' }),
+  });
+  assert.equal(ownerEdit.status, 200, 'Business owner must be able to edit a cartel.');
+
+  const testScan = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-scan', {
+    method: 'POST',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ channel: 'nfc' }),
+  });
+  assert.equal(testScan.status, 200, 'Staff may run a test scan without recording a real visitor.');
+
+  const detail = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/detail', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(detail.status, 200, 'Owner must be able to read cartel metrics and timeline.');
+
+  const summary = await fetch(baseUrl + '/api/business/summary', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(summary.status, 200, 'Owner must be able to read business metrics.');
+
+  const qr = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/qr', {
+    headers: sessionHeaders(staffToken),
+  });
+  assert.equal(qr.status, 200, 'Staff may retrieve the QR destination for printing.');
+
+  const linkTest = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-link', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(linkTest.status, 200, 'Owner must be able to test a cartel link without creating a scan.');
 
   for (const channel of ['qr', 'nfc']) {
     const response = await fetch(baseUrl + '/r/' + shortCode + '?via=' + channel, { redirect: 'manual' });
@@ -99,7 +211,7 @@ try {
   const unsafeDestination = await fetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
-  console.log('Worker smoke tests passed: health, auth guards, CSRF, QR/NFC redirects, channel state and destination validation.');
+  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, metrics, QR/NFC redirects and destination validation.');
 } finally {
   worker.kill('SIGTERM');
   await delay(300);
