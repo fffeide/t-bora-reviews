@@ -568,7 +568,7 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
         'Un cartel lleva 14 días sin actividad',
         'El cartel "' || c.name || '" no registra interacciones reales desde hace al menos 14 días.',
         'warning',
-        'inactivity:' || c.id || ':' || strftime('%Y-%m', 'now'),
+        'inactivity:' || COALESCE(c.lineage_id, c.id) || ':' || strftime('%Y-%m', 'now'),
         datetime('now')
       FROM cartels c
       WHERE c.status = 'active'
