@@ -58,9 +58,12 @@ function isAllowedReviewDestination(value: string): boolean {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
     const host = url.hostname.toLowerCase();
-    return host === 'google.com' || host.endsWith('.google.com') ||
-      host === 'google.com.ar' || host.endsWith('.google.com.ar') ||
-      host === 'maps.app.goo.gl' || host === 'g.page';
+    const path = url.pathname.toLowerCase();
+    if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
+    if (host === 'search.google.com') return path.startsWith('/local/writereview');
+    if (host === 'maps.google.com' || host === 'maps.google.com.ar') return true;
+    if (host === 'google.com' || host === 'google.com.ar') return path === '/maps' || path.startsWith('/maps/');
+    return false;
   } catch {
     return false;
   }
