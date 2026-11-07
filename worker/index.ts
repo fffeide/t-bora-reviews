@@ -660,10 +660,13 @@ app.patch('/api/business/reports/settings', async (c) => {
   const email = typeof emailValue === 'string' ? emailValue.trim() : '';
   const phone = typeof phoneValue === 'string' ? phoneValue.trim() : '';
   if (!['monday', 'friday', 'sunday'].includes(day) ||
-      typeof hour !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(hour) ||
+      typeof hour !== 'string' || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour) ||
       !['email', 'whatsapp', 'both'].includes(channel) ||
-      (['email', 'both'].includes(channel) && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) ||
-      (['whatsapp', 'both'].includes(channel) && !/^\\+[1-9]\\d{7,14}$/.test(phone))) {
+      (['email', 'both'].includes(channel) &&
+        (!email.includes('@') || email.lastIndexOf('@') !== email.indexOf('@') ||
+         !email.slice(email.indexOf('@') + 1).includes('.') || /[ \\t\\r\\n]/.test(email))) ||
+      (['whatsapp', 'both'].includes(channel) &&
+        (!phone.startsWith('+') || !/^[1-9][0-9]{7,14}$/.test(phone.slice(1))))) {
     return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'Revisá el día, horario y los datos del canal elegido. WhatsApp debe incluir código de país.' } }, 400);
   }
   await c.env.DB.prepare(`
