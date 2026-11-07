@@ -132,3 +132,14 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - Las consultas y escrituras quedan limitadas al tenant autenticado; no se confía en un `businessId` enviado por el cliente.
 - La migración `0011_business_staff.sql` agrega el roster y la referencia opcional `scans.staff_id`; no está aplicada a D1 remota.
 - La atribución registra que se usó el QR del colaborador, no identifica al cliente ni condiciona su reseña. No se ofrecen premios a clientes por calificaciones.
+
+## Panel de fabricante — primera entrega real
+
+- [ ] La sesión debe pertenecer a un tenant `manufacturer` con rol `manufacturer_admin`.
+- [ ] El resumen, los comercios, los carteles y la actividad en riesgo se filtran por el fabricante autenticado; ignorar cualquier `manufacturerId` enviado por el navegador.
+- [ ] El alta rápida crea en una única operación D1 el comercio, su titular, la membresía, el cartel inicial y un magic link de 15 minutos.
+- [ ] La invitación permite activar el acceso con el token de un solo uso; no debe enviar contraseñas ni reutilizar tokens.
+- [ ] Un fabricante no puede consultar ni invitar comercios de otro fabricante.
+- [ ] El MRR se muestra como no disponible hasta que exista una fuente real de facturación.
+- [ ] Las rutas de marca blanca, importación CSV, plan/facturación, facturas, reposiciones y equipo de fabricante siguen pendientes; no completar la UI con datos ficticios.
+- [ ] La migración `0012_manufacturer_business_links.sql` agrega la relación explícita entre tenant fabricante y comercio. No está aplicada a D1 remota.
