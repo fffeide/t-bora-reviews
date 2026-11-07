@@ -289,8 +289,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, recibirás un enlace.' });
   });
 
-  app.get('/api/auth/callback', async (c: any) => {
-    const token = c.req.query('token') || '';
+  app.post('/api/auth/callback', async (c: any) => {
+    const body = await c.req.json().catch(() => null) as any;
+    const token = typeof body?.token === 'string' ? body.token : '';
     if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     const tokenHash = await sha256(token);
     const consumed = await c.env.DB.prepare(
