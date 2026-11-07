@@ -352,13 +352,23 @@ class HttpApiImpl implements ToqueApi {
         marca?: any;
       }>('/me');
 
-      if (!res || !res.user) return null;
+      if (!res || !res.user) {
+        throw new HttpApiError(
+          'El servidor devolvió una respuesta de sesión incompleta.',
+          502,
+          'INVALID_SESSION_RESPONSE'
+        );
+      }
       return {
         user: this.normalizeUser(res.user),
         tenant: this.normalizeTenant(res.tenant, res.marca),
       };
-    } catch {
-      return null;
+    } catch (error) {
+      // Solo una sesión realmente ausente o vencida equivale a "no autenticado".
+      // Errores de red, D1 o respuestas inválidas deben propagarse: ocultarlos como
+      // logout hace que una caída temporal parezca un cierre de sesión normal.
+      if (error instanceof HttpApiError && error.status === 401) return null;
+      throw error;
     }
   }
 
