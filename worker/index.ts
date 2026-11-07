@@ -62,7 +62,7 @@ function isAllowedReviewDestination(value: string): boolean {
     if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
     if (host === 'search.google.com') return path.startsWith('/local/writereview');
     if (host === 'maps.google.com' || host === 'maps.google.com.ar') return true;
-    if (host === 'google.com' || host === 'google.com.ar') return path === '/maps' || path.startsWith('/maps/');
+    if (host === 'google.com' || host === 'google.com.ar' || host === 'www.google.com' || host === 'www.google.com.ar') return path === '/maps' || path.startsWith('/maps/');
     return false;
   } catch {
     return false;
