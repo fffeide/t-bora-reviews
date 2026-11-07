@@ -93,9 +93,9 @@ async function redirectCartel(c: any, shortCode: string) {
   if (!/^[a-zA-Z0-9_-]{4,32}$/.test(shortCode)) {
     return c.text('Cartel no encontrado', 404);
   }
-  const cartel = await c.env.DB.prepare(
+  const cartel = await (c.env.DB.prepare(
     "SELECT id, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
-  ).bind(shortCode).first() as Promise<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>;
+  ).bind(shortCode).first() as Promise<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number } | null>);
   const requestedChannel = c.req.query('via');
   const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
   if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
