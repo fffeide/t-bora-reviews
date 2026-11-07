@@ -329,7 +329,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
 
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0">
-              <QRPreview url={getQrUrl(cartel.shortCode) size={130} />
+              <QRPreview url={getQrUrl(cartel.shortCode)} size={130} />
             </div>
 
             <div className="space-y-3 flex-1 text-small">
