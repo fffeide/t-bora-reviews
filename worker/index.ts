@@ -301,6 +301,9 @@ app.patch('/api/business/stands/:id', async (c) => {
     'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
   if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
+  if (row.status === 'replaced') {
+    return c.json({ error: { code: 'CARTEL_REPLACED', message: 'Este cartel fue reemplazado y su enlace anterior ya no se puede reactivar.' } }, 409);
+  }
   const updates: string[] = [];
   const values: unknown[] = [];
   if (typeof body?.name === 'string') {
