@@ -471,6 +471,150 @@ app.get('/api/business/summary', async (c) => {
   });
 });
 
+app.get('/api/business/reports', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estos reportes.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT strftime('%Y-%m', s.created_at) AS month,
+           COUNT(*) AS total_scans,
+           SUM(s.channel = 'nfc') AS nfc_scans,
+           SUM(s.channel = 'qr') AS qr_scans
+    FROM scans s
+    JOIN cartels c ON c.id = s.cartel_id
+    WHERE c.business_id = ? AND s.is_test = 0
+    GROUP BY strftime('%Y-%m', s.created_at)
+    ORDER BY month DESC
+    LIMIT 24
+  `).bind(user.tenant_id).all<any>();
+  const reports = [];
+  for (const row of rows.results || []) {
+    const top = await c.env.DB.prepare(`
+      SELECT c.id AS cartel_id, COUNT(s.id) AS scans
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.business_id = ? AND s.is_test = 0
+        AND strftime('%Y-%m', s.created_at) = ?
+      GROUP BY c.id ORDER BY scans DESC LIMIT 1
+    `).bind(user.tenant_id, row.month).first<any>();
+    reports.push({
+      id: row.month,
+      businessId: user.tenant_id,
+      month: row.month,
+      totalScans: Number(row.total_scans || 0),
+      nfcScans: Number(row.nfc_scans || 0),
+      qrScans: Number(row.qr_scans || 0),
+      ...(top?.cartel_id ? { topCartelId: top.cartel_id } : {}),
+    });
+  }
+  return c.json(reports);
+});
+
+app.get('/api/business/reports/weekly-preview', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver este resumen.' } }, 403);
+  const [current, previous, top, quiet] = await Promise.all([
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-7 days')
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.business_id = ? AND s.is_test = 0
+        AND s.created_at >= datetime('now', '-14 days')
+        AND s.created_at < datetime('now', '-7 days')
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT c.name, COUNT(s.id) AS scans
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-7 days')
+      GROUP BY c.id ORDER BY scans DESC LIMIT 1
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT c.name, COUNT(s.id) AS scans
+      FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id
+        AND s.is_test = 0 AND s.created_at >= datetime('now', '-7 days')
+      WHERE c.business_id = ? AND c.status = 'active'
+      GROUP BY c.id ORDER BY scans ASC LIMIT 1
+    `).bind(user.tenant_id).first<any>(),
+  ]);
+  const total = Number(current?.total || 0);
+  const prior = Number(previous?.total || 0);
+  const delta = prior === 0 ? null : Math.round(((total - prior) / prior) * 100);
+  const now = new Date();
+  const start = new Date(now.getTime() - 7 * 86400000);
+  const format = (date: Date) => date.toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const comparison = delta === null ? (prior === 0 ? 'Todavía no hay una semana anterior con actividad para comparar.' : '') : `${delta >= 0 ? '+' : ''}${delta}% frente a la semana anterior.`;
+  const line1 = `En los últimos 7 días se registraron ${total} interacciones reales (${Number(current?.qr || 0)} QR y ${Number(current?.nfc || 0)} NFC).${comparison ? ' ' + comparison : ''}`;
+  const line2 = top ? `El cartel "${top.name}" fue el más activo con ${Number(top.scans)} interacciones.` : 'Todavía no hay interacciones reales registradas en este período.';
+  const line3 = 'Las reseñas de Google no están conectadas: no calculamos ni inventamos reseñas potenciales.';
+  const suggestedAction = quiet && Number(quiet.scans) === 0
+    ? `El cartel "${quiet.name}" no registró interacciones esta semana. Revisá su ubicación y que el QR/NFC esté visible.`
+    : quiet
+      ? `El cartel "${quiet.name}" fue el de menor actividad esta semana (${Number(quiet.scans)} interacciones). Revisá si está bien ubicado.`
+      : 'Activá tus carteles en los puntos donde tus clientes puedan verlos fácilmente.';
+  return c.json({
+    period: `${format(start)} - ${format(now)}`,
+    line1,
+    line2,
+    line3,
+    suggestedAction,
+  });
+});
+
+app.get('/api/business/reports/settings', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver esta configuración.' } }, 403);
+  const row = await c.env.DB.prepare(
+    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
+  ).bind(user.tenant_id).first<any>();
+  return c.json({
+    deliveryDay: row?.delivery_day || 'monday',
+    deliveryHour: row?.delivery_hour || '09:00',
+    channel: row?.channel || 'email',
+    emailRecipient: row?.email_recipient || user.email,
+    whatsappPhone: row?.whatsapp_phone || '',
+  });
+});
+
+app.patch('/api/business/reports/settings', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user || user.role !== 'business_owner') {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede cambiar la configuración de reportes.' } }, 403);
+  }
+  const body = await c.req.json().catch(() => null) as any;
+  const day = body?.deliveryDay;
+  const hour = body?.deliveryHour;
+  const channel = body?.channel;
+  const email = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : '';
+  const phone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
+  if (!['monday', 'friday', 'sunday'].includes(day) ||
+      typeof hour !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(hour) ||
+      !['email', 'whatsapp', 'both'].includes(channel) ||
+      (['email', 'both'].includes(channel) && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) ||
+      (['whatsapp', 'both'].includes(channel) && !/^\\+[1-9]\\d{7,14}$/.test(phone))) {
+    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'Revisá el día, horario y los datos del canal elegido. WhatsApp debe incluir código de país.' } }, 400);
+  }
+  await c.env.DB.prepare(`
+    INSERT INTO business_report_settings (tenant_id, delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(tenant_id) DO UPDATE SET
+      delivery_day = excluded.delivery_day,
+      delivery_hour = excluded.delivery_hour,
+      channel = excluded.channel,
+      email_recipient = excluded.email_recipient,
+      whatsapp_phone = excluded.whatsapp_phone,
+      updated_at = datetime('now')
+  `).bind(user.tenant_id, day, hour, channel, email, phone).run();
+  return c.json({
+    deliveryDay: day,
+    deliveryHour: hour,
+    channel,
+    emailRecipient: email,
+    whatsappPhone: phone,
+  });
+});
+
 app.get('/api/business/alerts', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas alertas.' } }, 403);
