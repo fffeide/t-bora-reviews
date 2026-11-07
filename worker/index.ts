@@ -346,11 +346,12 @@ app.get('/api/business/stands/:id/detail', async (c) => {
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
   if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
   const lineageId = row.lineage_id || row.id;
-  const [all, month, peakHour, peakDay] = await Promise.all([
+  const [all, month, peakHour, peakDay, recentScans] = await Promise.all([
     c.env.DB.prepare("SELECT COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 AND created_at >= datetime('now', 'start of month')").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
+    c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>(),
   ]);
   const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
   const createdAt = row.created_at;
@@ -362,16 +363,25 @@ app.get('/api/business/stands/:id/detail', async (c) => {
     qrScans: Number(month?.qr || 0),
     peakHour: peakHour?.hour ? `${peakHour.hour}:00 h` : 'Sin datos suficientes',
     peakDay: peakDay?.weekday !== undefined ? weekdays[Number(peakDay.weekday)] : 'Sin datos suficientes',
-    devices: { androidPercentage: 0, iosPercentage: 0 },
-    approximateCity: 'No recopilamos ubicación de los visitantes',
-    timeline: [{
-      id: `created-${row.id}`,
-      cartelId: row.id,
-      type: 'created',
-      title: 'Cartel creado',
-      description: 'Enlace permanente de redirección asignado',
-      timestamp: createdAt,
-    }],
+    privacyMessage: 'No registramos dispositivo ni ubicación. Solo guardamos el cartel, el canal de acceso y la fecha de cada interacción.',
+    timeline: [
+      ...((recentScans.results || []).map((scan: any) => ({
+        id: scan.id,
+        cartelId: row.id,
+        type: 'scan',
+        title: 'Interacción registrada',
+        description: scan.channel === 'nfc' ? 'Acceso mediante chip NFC' : scan.channel === 'qr' ? 'Acceso mediante código QR' : 'Acceso mediante enlace sin canal identificado',
+        timestamp: scan.created_at,
+      }))),
+      {
+        id: `created-${row.id}`,
+        cartelId: row.id,
+        type: 'created',
+        title: 'Cartel creado',
+        description: 'Enlace permanente de redirección asignado',
+        timestamp: createdAt,
+      },
+    ],
   });
 });
 
