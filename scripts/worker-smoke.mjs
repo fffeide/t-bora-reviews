@@ -57,7 +57,8 @@ wrangler([
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
-    "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'); " +
+    "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
+     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
