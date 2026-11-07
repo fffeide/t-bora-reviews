@@ -142,6 +142,8 @@ try {
   });
   assert.equal(cannotSuspendPlatform.status, 404, 'Platform tenant itself must never be suspendable.');
 
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM platform_audit_logs WHERE target_tenant_id = 'qa-other-tenant') = 2 THEN 'PASS' ELSE 'FAIL' END;");
+
   const ownerList = await fetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(ownerToken),
   });
