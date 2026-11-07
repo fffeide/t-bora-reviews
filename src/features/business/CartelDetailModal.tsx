@@ -99,15 +99,22 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
       success('Enlace abierto', 'Se abrió el nuevo destino para que puedas comprobarlo antes de guardarlo.');
       return;
     }
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+      toastError('Ventana bloqueada', 'Permití las ventanas emergentes para probar el enlace.');
+      return;
+    }
     try {
       const result = await api.testCartelLink(cartel.id);
       if (!result.valid || !result.finalUrl) {
+        popup.close();
         toastError('El enlace no está disponible', 'El cartel está inactivo o no tiene ningún canal habilitado.');
         return;
       }
-      window.open(result.finalUrl, '_blank', 'noopener,noreferrer');
+      popup.location.href = result.finalUrl;
       success('Enlace verificado', 'El servidor confirmó que el cartel puede redirigir a Google.');
     } catch (err) {
+      popup.close();
       toastError('No se pudo probar el enlace', err instanceof Error ? err.message : 'Error inesperado');
     }
   };
