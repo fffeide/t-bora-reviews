@@ -30,7 +30,7 @@ export interface AuthUserRow {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const MAGIC_SECONDS = 60 * 15;
-const PBKDF2_ITERATIONS = 120000;
+const PBKDF2_ITERATIONS = 600000;
 const DUMMY_PASSWORD_HASH = 'pbkdf2$120000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 function jsonError(c: any, status: number, code: string, message: string) {
@@ -74,7 +74,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   try {
     const [algorithm, iterationText, saltText, expectedText] = stored.split('$');
     const iterations = Number(iterationText);
-    if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 500000 || !saltText || !expectedText) return false;
+    if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000 || !saltText || !expectedText) return false;
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits(
       { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText) as unknown as BufferSource, iterations },
@@ -327,6 +327,42 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const passwordValid = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
     if (!user || !user.email_verified_at || !user.password_hash || !passwordValid) {
       return jsonError(c, 401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
+    }
+    const storedIterations = Number(user.password_hash.split(', async (c: any) => {
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+    const hash = await sha256(raw);
+    const row = await (c.env.DB.prepare(`
+      SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+             m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+      FROM sessions s JOIN users u ON u.id = s.user_id
+      JOIN memberships m ON m.user_id = u.id
+      JOIN tenants t ON t.id = m.tenant_id
+      WHERE s.id_hash = ? AND s.expires_at > datetime('now')
+        AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
+      ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
+      LIMIT 1
+    `).bind(hash).first() as Promise<AuthUserRow | null>);
+    if (!row) return jsonError(c, 401, 'SESSION_EXPIRED', 'La sesión venció. Volvé a ingresar.');
+    return c.json(publicIdentity(row));
+  });
+
+  app.post('/api/auth/logout', async (c: any) => {
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (raw) await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256(raw)).run();
+    c.header('Set-Cookie', sessionCookie('', 0, c.env.COOKIE_INSECURE === '1'));
+    return c.body(null, 204);
+  });
+
+  app.post('/api/auth/login-direct', async (c: any) =>
+    jsonError(c, 403, 'DEMO_LOGIN_DISABLED', 'El acceso directo de demostración está deshabilitado. Usá una cuenta verificada.'));
+}
+)[1]);
+    if (storedIterations < PBKDF2_ITERATIONS) {
+      const upgradedHash = await hashPassword(password);
+      await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
+        .bind(upgradedHash, user.id, user.password_hash).run();
     }
     await issueSession(c, user.id);
     return c.json(publicIdentity(user));
