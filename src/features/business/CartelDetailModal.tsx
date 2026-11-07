@@ -219,7 +219,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               >
                 Cancelar
               </button>
-            )}
+            ) : null}
           </div>
 
           {!canManageCartels || !isEditingUrl ? (
