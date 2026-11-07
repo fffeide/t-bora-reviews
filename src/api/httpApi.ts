@@ -199,7 +199,7 @@ class HttpApiImpl implements ToqueApi {
       tenantId: raw.tenantId,
       email: raw.email,
       name: String(raw.name || 'Usuario'),
-      role,
+      role: role as UserRole,
       avatarUrl: raw.avatarUrl,
     };
   }
