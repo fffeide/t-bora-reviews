@@ -98,10 +98,13 @@ function sessionCookie(value: string, maxAge: number): string {
 
 async function rateAllowed(env: AuthBindings, request: Request, email: string, action: string): Promise<boolean> {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const key = `auth:${action}:${await sha256(email + ':' + ip)}`;
+  const identityHash = await sha256(email + ':' + ip);
+  const key = `auth:${action}:${identityHash}`;
+  const ipKey = `auth:ip:${action}:${await sha256(ip)}`;
   const current = Number(await env.KV.get(key) || '0');
-  if (current >= 5) {
-    const alertKey = `security:auth-alert:${await sha256(email + ':' + ip)}`;
+  const ipCurrent = Number(await env.KV.get(ipKey) || '0');
+  if (current >= 5 || ipCurrent >= 30) {
+    const alertKey = `security:auth-alert:${identityHash}`;
     const alreadyAlerted = await env.KV.get(alertKey);
     if (!alreadyAlerted) {
       await env.KV.put(alertKey, 'sent', { expirationTtl: 3600 });
@@ -113,7 +116,10 @@ async function rateAllowed(env: AuthBindings, request: Request, email: string, a
     }
     return false;
   }
-  await env.KV.put(key, String(current + 1), { expirationTtl: 900 });
+  await Promise.all([
+    env.KV.put(key, String(current + 1), { expirationTtl: 900 }),
+    env.KV.put(ipKey, String(ipCurrent + 1), { expirationTtl: 900 }),
+  ]);
   return true;
 }
 
@@ -202,8 +208,17 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, c.req.raw, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first();
-    if (existing) return jsonError(c, 409, 'EMAIL_EXISTS', 'Ya existe una cuenta con ese correo.');
+    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first<{ id: string }>();
+    if (existing) {
+      const token = await createMagicToken(c.env, existing.id, email);
+      const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
+      await sendTransactionalEmail(c.env, 'reviews', {
+        to: email,
+        subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
+        text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\\n\\nSi no solicitaste el acceso, ignorá este mensaje.`,
+      });
+      return c.json({ success: true, pendingVerification: true }, 202);
+    }
     const userId = crypto.randomUUID();
     const tenantId = crypto.randomUUID();
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
