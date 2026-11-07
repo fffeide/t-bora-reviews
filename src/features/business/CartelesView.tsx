@@ -290,15 +290,6 @@ export const CartelesView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {canManageCartels && <Button
-            variant="secondary"
-            onClick={() => setIsClaimModalOpen(true)}
-            icon={<QrCode className="w-4 h-4 text-cyan-300" />}
-            className="text-xs bg-white/10 hover:bg-white/20 border-white/20"
-          >
-            Vincular cartel por código
-          </Button>}
-
           {canManageCartels && (isAssociatedWithManufacturer ? (
             <Button
               variant="primary"
