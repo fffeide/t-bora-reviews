@@ -34,32 +34,33 @@ function isAllowedReviewDestination(value: string): boolean {
   }
 }
 
-app.get('/r/:shortCode', async (c) => {
-  const shortCode = c.req.param('shortCode');
+async function redirectCartel(c: any, shortCode: string) {
   if (!/^[a-zA-Z0-9_-]{4,32}$/.test(shortCode)) {
     return c.text('Cartel no encontrado', 404);
   }
-
   const cartel = await c.env.DB.prepare(
     "SELECT id, target_url FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
   ).bind(shortCode).first<{ id: string; target_url: string }>();
-
   if (!cartel || !isAllowedReviewDestination(cartel.target_url)) {
     return c.text('Cartel no encontrado', 404);
   }
-
-  // Registro agregado y sin IP, identificadores persistentes ni datos del dispositivo.
-  // El redirect no espera a la escritura: la experiencia del QR/NFC sigue siendo inmediata.
   c.executionCtx.waitUntil(
     c.env.DB.prepare(
       "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, 'unknown', datetime('now'))"
     ).bind(crypto.randomUUID(), cartel.id).run().catch(() => undefined)
   );
-
   return c.redirect(cartel.target_url, 302, {
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
   });
+}
+
+app.get('/r/:shortCode', (c) => redirectCartel(c, c.req.param('shortCode')));
+
+// El dominio r.tabora.ar usa el código directamente en la raíz: r.tabora.ar/abc123.
+app.get('/:shortCode', (c) => {
+  if (new URL(c.req.url).hostname !== 'r.tabora.ar') return c.env.ASSETS.fetch(c.req.raw);
+  return redirectCartel(c, c.req.param('shortCode'));
 });
 
 app.all('/api/*', (c) => c.json({
