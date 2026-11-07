@@ -215,7 +215,10 @@ class HttpApiImpl implements ToqueApi {
       tenant: any;
       role?: string;
       marca?: any;
-    }>(`/auth/callback?token=${encodeURIComponent(token)}`);
+    }>('/auth/callback', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
 
     return {
       user: this.normalizeUser(res.user),
