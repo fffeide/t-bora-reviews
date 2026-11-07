@@ -90,7 +90,7 @@ Para todos los efectos legales emergentes del presente contrato, las partes se s
   privacidad: {
     id: 'privacidad',
     slug: 'privacidad',
-    title: 'Política de Privacidad y No Tratamiento de Datos Personales',
+    title: 'Política de Privacidad y Protección de Datos Personales',
     subtitle: 'Qué datos de visitantes, comercios, colaboradores e integraciones procesa la plataforma',
     badge: 'Borrador — pendiente de revisión legal',
     markdownContent: `
