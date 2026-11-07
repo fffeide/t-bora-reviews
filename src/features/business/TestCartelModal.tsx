@@ -12,7 +12,7 @@ import { Cartel } from '../../api/types';
 import { api } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { Smartphone, QrCode, ExternalLink, Check, Copy } from 'lucide-react';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 
 interface TestCartelModalProps {
   isOpen: boolean;
@@ -58,7 +58,7 @@ export const TestCartelModal: React.FC<TestCartelModalProps> = ({
 
   const handleCopyLink = () => {
     if (!activeCartel) return;
-    const url = getShortUrl(activeCartel.shortCode);
+    const url = getNfcUrl(activeCartel.shortCode);
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
