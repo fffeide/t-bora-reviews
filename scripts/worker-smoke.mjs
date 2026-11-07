@@ -10,6 +10,7 @@ const ownerToken = randomBytes(32).toString('base64url');
 const staffToken = randomBytes(32).toString('base64url');
 const otherToken = randomBytes(32).toString('base64url');
 const adminToken = randomBytes(32).toString('base64url');
+const manufacturerToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
 function wrangler(args) {
@@ -51,7 +52,8 @@ wrangler([
   'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
   "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES " +
     "('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'owner@example.test', 'active'), " +
-    "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'); " +
+    "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'), " +
+    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
@@ -59,13 +61,17 @@ wrangler([
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
-    "('qa-other-owner', 'qa-other-tenant', 'business_owner'); " +
+    "('qa-other-owner', 'qa-other-tenant', 'business_owner'), " +
+     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'); " +
   "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES " +
     "('" + hash(ownerToken) + "', 'qa-owner', datetime('now', '+1 hour')), " +
     "('" + hash(staffToken) + "', 'qa-staff', datetime('now', '+1 hour')), " +
-    "('" + hash(otherToken) + "', 'qa-other-owner', datetime('now', '+1 hour')); " +
+    "('" + hash(otherToken) + "', 'qa-other-owner', datetime('now', '+1 hour')), " +
+   "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', datetime('now', '+1 hour')); " +
   "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
-    "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
+    "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
+   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel');",
 ]);
 
 wrangler([
@@ -111,6 +117,39 @@ try {
   });
   assert.equal(directLogin.status, 403, 'Demo direct login must remain disabled.');
 
+
+  const manufacturerSummary = await fetch(baseUrl + '/api/manufacturer/summary', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerSummary.status, 200, 'Manufacturer admin may read its summary.');
+  const manufacturerStats = await manufacturerSummary.json();
+  assert.equal(manufacturerStats.businessesCount, 1, 'Manufacturer summary counts only linked businesses.');
+  assert.equal(manufacturerStats.activeCartelesCount, 1, 'Manufacturer summary counts only its active cartels.');
+  assert.equal(manufacturerStats.mrr, null, 'Manufacturer MRR must remain unavailable until billing data exists.');
+
+  const manufacturerBusinesses = await fetch(baseUrl + '/api/manufacturer/businesses?manufacturerId=qa-other-tenant', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerBusinesses.status, 200, 'Manufacturer admin may list linked businesses.');
+  const manufacturerBusinessRows = await manufacturerBusinesses.json();
+  assert.deepEqual(manufacturerBusinessRows.map((business) => business.id), ['qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
+
+  const manufacturerStands = await fetch(baseUrl + '/api/manufacturer/stands', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerStands.status, 200, 'Manufacturer admin may list its own produced cartels.');
+  assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id), ['qa-mfg-cartel'], 'Manufacturer cartel list must be tenant-scoped.');
+
+  const manufacturerAtRisk = await fetch(baseUrl + '/api/manufacturer/businesses/at-risk?manufacturerId=qa-other-tenant', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerAtRisk.status, 200, 'Manufacturer admin may read at-risk business metrics.');
+  assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-smoke-tenant'], 'At-risk metrics must use authenticated manufacturer scope.');
+
+  const businessCannotReadManufacturer = await fetch(baseUrl + '/api/manufacturer/businesses', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(businessCannotReadManufacturer.status, 403, 'Business owner must not access manufacturer endpoints.');
 
   const adminDenied = await fetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(ownerToken),
