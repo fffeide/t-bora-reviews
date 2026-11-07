@@ -41,10 +41,16 @@ export function validateGoogleReviewUrl(inputUrl: string): UrlValidationResult {
 
     const hostname = url.hostname.toLowerCase();
 
-    // Comprobar si el hostname coincide o termina con alguno de los dominios permitidos
-    const isAllowed = ALLOWED_GOOGLE_DOMAINS.some(domain => {
-      return hostname === domain || hostname.endsWith('.' + domain);
-    });
+    // Aceptar solo destinos de Maps o enlaces directos de reseñas, no cualquier URL alojada en Google.
+    const path = url.pathname.toLowerCase();
+    const isAllowed =
+      hostname === 'maps.app.goo.gl' ||
+      hostname === 'g.page' ||
+      ((hostname === 'search.google.com') && path.startsWith('/local/writereview')) ||
+      hostname === 'maps.google.com' ||
+      hostname === 'maps.google.com.ar' ||
+      ((hostname === 'google.com' || hostname === 'google.com.ar') &&
+        (path === '/maps' || path.startsWith('/maps/')));
 
     if (!isAllowed) {
       return {
