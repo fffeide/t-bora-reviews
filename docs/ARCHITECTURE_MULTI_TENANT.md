@@ -18,6 +18,9 @@ Implementado en la rama `integracion/tabora-ecosistema`; pendiente de ejecución
 4. `GET /api/auth/tenants`: devuelve únicamente los tenants activos a los que pertenece el usuario y el tenant actualmente seleccionado.
 5. `POST /api/auth/active-tenant`: cambia el tenant de la sesión solo si existe una membership activa del mismo usuario.
 6. `GET /api/me`: resuelve la identidad exclusivamente dentro del tenant activo de la sesión.
+7. `AuthContext` carga las memberships disponibles y actualiza usuario/tenant después de cambiar el contexto.
+8. `AppLayout` muestra un selector solo cuando hay más de un tenant y redirige al panel correcto tras el cambio.
+9. La conexión de Google Business Profile inicia el flujo OAuth real, en lugar de simular una vinculación con un Place ID fijo.
 
 ## Contrato de endpoints
 - `GET /api/auth/tenants` — requiere cookie de sesión; devuelve `{ activeTenantId, tenants[] }`.
@@ -35,7 +38,7 @@ Implementado en la rama `integracion/tabora-ecosistema`; pendiente de ejecución
 - Ejecutar migración en staging y comprobar migración desde el esquema 0007 y desde 0013.
 - Pruebas de dos tenants: acceso permitido al propio tenant y denegado al ajeno.
 - Pruebas de usuario con varias memberships y dos sesiones concurrentes.
-- Integrar selector de tenant en la interfaz si una cuenta tiene más de una membership.
+- Selector de tenant integrado en la barra superior; solo aparece cuando la cuenta tiene más de una membership y el cambio se confirma contra el backend.
 - Auditar cada handler de `worker/index.ts` para garantizar que filtra por el tenant autenticado o por una relación explícita autorizada.
 - Verificar compatibilidad con los clientes web que consumen `/api/me`.
 
