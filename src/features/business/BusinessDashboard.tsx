@@ -668,10 +668,15 @@ export const BusinessDashboard: React.FC = () => {
                 <Button
                   variant="primary"
                   onClick={() => {
-                    api.connectGoogleReviewsProfile(businessId, 'ChIJN1t_tDeuEmsRUsoyG83frY4')
-                      .then(() => {
-                        refetchGoogle();
-                        success('Ficha conectada', 'Ahora ves tus reseñas reales de Google Maps.');
+                    api.startGoogleBusinessOAuth?.()
+                      .then((result) => {
+                        if (!result?.authorizationUrl) {
+                          throw new Error('La conexión con Google no está configurada todavía.');
+                        }
+                        window.location.assign(result.authorizationUrl);
+                      })
+                      .catch((err) => {
+                        toastError('No se pudo iniciar la conexión', err instanceof Error ? err.message : 'Error inesperado');
                       });
                   }}
                   icon={<ExternalLink className="w-4 h-4 text-slate-900" />}
