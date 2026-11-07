@@ -12,7 +12,6 @@ const ALLOWED_GOOGLE_DOMAINS = [
   'maps.google.com.ar',
   'maps.app.goo.gl',
   'g.page',
-  'goo.gl',
 ];
 
 export interface UrlValidationResult {
