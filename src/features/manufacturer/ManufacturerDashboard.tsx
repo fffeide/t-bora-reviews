@@ -120,11 +120,11 @@ export const ManufacturerDashboard: React.FC = () => {
   const [sortOrder, setSortOrder] = useState<'name' | 'carteles' | 'recent'>('name');
 
   // Configuración de Marca Blanca editable
-  const [brandNameInput, setBrandNameInput] = useState(tenant?.name || 'Cartelería Demo');
+  const [brandNameInput, setBrandNameInput] = useState(tenant?.name || '');
   const [brandColorInput, setBrandColorInput] = useState(brandColor || '#3A3FE0');
   const [brandLogoInput, setBrandLogoInput] = useState(tenant?.brandLogo || '');
-  const [supportPhoneInput, setSupportPhoneInput] = useState('+54 9 11 4455-8899');
-  const [supportEmailInput, setSupportEmailInput] = useState('soporte@carteleriademo.com.ar');
+  const [supportPhoneInput, setSupportPhoneInput] = useState('');
+  const [supportEmailInput, setSupportEmailInput] = useState('');
   const [customDomainInput, setCustomDomainInput] = useState(tenant?.website || '');
   const [isSavingBrand, setIsSavingBrand] = useState(false);
 
@@ -266,7 +266,7 @@ export const ManufacturerDashboard: React.FC = () => {
   }
 
   const totalCartelesCount = carteles?.filter((s) => s.status !== 'trash').length || 0;
-  const cartelesLimit = plan?.cartelesLimit || 50;
+  const cartelesLimit = plan?.cartelesLimit ?? 0;
   const totalScansMonth = carteles?.reduce((acc, c) => acc + (c.scansCount || 0), 0) || 0;
 
   return (
@@ -365,16 +365,22 @@ export const ManufacturerDashboard: React.FC = () => {
                     {totalCartelesCount}
                   </span>
                   <span className="text-xl sm:text-2xl text-white/60 font-light">
-                    / {cartelesLimit} carteles
+                    {plan ? `/ ${cartelesLimit} carteles` : 'carteles registrados'}
                   </span>
                   <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      <TrendingUp className="w-3 h-3" />
-                      {Math.round((totalCartelesCount / cartelesLimit) * 100)}% de cupo usado
-                    </span>
-                    <p className="text-xs text-white/60">
-                      {cartelesLimit - totalCartelesCount} carteles disponibles para asignar
-                    </p>
+                    {plan ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          <TrendingUp className="w-3 h-3" />
+                          {cartelesLimit > 0 ? Math.round((totalCartelesCount / cartelesLimit) * 100) : 0}% de cupo usado
+                        </span>
+                        <p className="text-xs text-white/60">
+                          {Math.max(0, cartelesLimit - totalCartelesCount)} carteles disponibles para asignar
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-white/60">Cupo y facturación todavía no configurados</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -383,7 +389,7 @@ export const ManufacturerDashboard: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
                   <Store className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>{businesses?.length || 0} Comercios Activos</span>
+                  <span>{businesses?.length || 0} Comercios en red</span>
                 </div>
 
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
@@ -411,35 +417,10 @@ export const ManufacturerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="relative w-full h-40 bg-white/5 rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-2">
-                <svg viewBox="0 0 800 200" preserveAspectRatio="none" className="w-full h-full">
-                  <defs>
-                    <linearGradient id="mfgWaveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#ffffff" stopOpacity="0.4" />
-                      <stop offset="50%" stopColor="#6A6FFF" stopOpacity="0.2" />
-                      <stop offset="100%" stopColor="#19C37D" stopOpacity="0.0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M 50 140 C 150 160, 250 80, 350 100 C 450 120, 550 40, 650 60 C 700 70, 750 30, 750 30 L 750 190 L 50 190 Z"
-                    fill="url(#mfgWaveGrad)"
-                  />
-                  <path
-                    d="M 50 140 C 150 160, 250 80, 350 100 C 450 120, 550 40, 650 60 C 700 70, 750 30, 750 30"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="350" cy="100" r="5" fill="#ffffff" stroke="#6A6FFF" strokeWidth="2" />
-                  <circle cx="650" cy="60" r="5" fill="#ffffff" stroke="#6A6FFF" strokeWidth="2" />
-                  <circle cx="750" cy="30" r="6" fill="#19C37D" stroke="#ffffff" strokeWidth="2" />
-                </svg>
-
-                <div className="absolute top-4 right-4 aurora-chip-glass p-2.5 rounded-2xl flex items-center gap-3 text-xs shadow-lg">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="text-white/80">Pico hoy: <strong className="text-white">19:30 hs</strong> (+210 toques en red)</span>
-                </div>
+              <div className="relative w-full h-40 bg-white/5 rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-6 text-center">
+                <p className="text-sm text-white/60 max-w-lg">
+                  El gráfico de actividad aparecerá cuando existan escaneos reales en la red de este fabricante. No mostramos curvas ni picos de demostración como si fueran actividad real.
+                </p>
               </div>
             </div>
           </section>
