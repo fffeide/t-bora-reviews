@@ -267,7 +267,7 @@ app.post('/api/business/stands', async (c) => {
   let shortCode = '';
   for (let attempt = 0; attempt < 5; attempt++) {
     const candidate = makeShortCode();
-    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ?').bind(candidate).first();
+    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
     if (!exists) { shortCode = candidate; break; }
   }
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
@@ -319,7 +319,7 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   let shortCode = '';
   for (let attempt = 0; attempt < 5; attempt++) {
     const candidate = makeShortCode();
-    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ?').bind(candidate).first();
+    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
     if (!exists) { shortCode = candidate; break; }
   }
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
@@ -566,7 +566,7 @@ app.get('/api/business/staff', async (c) => {
     SELECT s.id, s.tenant_id, s.name, s.role, s.short_code, s.active,
       COUNT(CASE WHEN sc.created_at >= datetime('now', 'start of month') AND sc.is_test = 0 THEN 1 END) AS scans_this_month
     FROM business_staff s LEFT JOIN scans sc ON sc.staff_id = s.id
-    WHERE s.tenant_id = ? GROUP BY s.id ORDER BY scans_this_month DESC, s.created_at ASC
+    WHERE s.tenant_id = ? AND s.active = 1 GROUP BY s.id ORDER BY scans_this_month DESC, s.created_at ASC
   `).bind(user.tenant_id).all<any>();
   return c.json((rows.results || []).map((row: any, index: number) => ({
     id: row.id, businessId: row.tenant_id, name: row.name, role: row.role,
