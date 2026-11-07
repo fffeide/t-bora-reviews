@@ -8,6 +8,7 @@ export interface AuthBindings {
   MAIL_FROM_REVIEWS?: string;
   MAIL_FROM_SECURITY?: string;
   RESEND_API_KEY?: string;
+  COOKIE_INSECURE?: string;
 }
 
 export interface AuthUserRow {
@@ -93,8 +94,10 @@ function cookieValue(request: Request, name: string): string | null {
   return part ? decodeURIComponent(part.slice(name.length + 1)) : null;
 }
 
-function sessionCookie(value: string, maxAge: number): string {
-  return `tabora_session=${encodeURIComponent(value)}; Domain=.tabora.ar; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+function sessionCookie(value: string, maxAge: number, insecureLocal = false): string {
+  const domain = insecureLocal ? '' : 'Domain=.tabora.ar; ';
+  const secure = insecureLocal ? '' : 'Secure; ';
+  return `tabora_session=${encodeURIComponent(value)}; ${domain}Path=/; Max-Age=${maxAge}; HttpOnly; ${secure}SameSite=Lax`;
 }
 
 async function rateAllowed(env: AuthBindings, request: Request, email: string, action: string): Promise<boolean> {
@@ -190,7 +193,7 @@ async function issueSession(c: any, userId: string) {
   await c.env.DB.prepare(
     "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
   ).bind(hash, userId, `+${SESSION_SECONDS} seconds`).run();
-  c.header('Set-Cookie', sessionCookie(raw, SESSION_SECONDS));
+  c.header('Set-Cookie', sessionCookie(raw, SESSION_SECONDS, c.env.COOKIE_INSECURE === '1'));
 }
 
 export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings: T }>) {
@@ -333,7 +336,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
   app.post('/api/auth/logout', async (c: any) => {
     const raw = cookieValue(c.req.raw, 'tabora_session');
     if (raw) await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256(raw)).run();
-    c.header('Set-Cookie', sessionCookie('', 0));
+    c.header('Set-Cookie', sessionCookie('', 0, c.env.COOKIE_INSECURE === '1'));
     return c.body(null, 204);
   });
 
