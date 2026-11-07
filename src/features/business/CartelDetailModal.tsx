@@ -105,6 +105,11 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
       return;
     }
     try {
+      if (!api.testCartelLink) {
+        popup.close();
+        toastError('Prueba no disponible', 'Esta conexión no admite el diagnóstico de carteles.');
+        return;
+      }
       const result = await api.testCartelLink(cartel.id);
       if (!result.valid || !result.finalUrl) {
         popup.close();
@@ -230,7 +235,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleTestLink}
+                onClick={() => { void handleTestLink(); }}
                 icon={<ExternalLink className="w-3.5 h-3.5" />}
                 className="shrink-0"
               >
