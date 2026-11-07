@@ -258,6 +258,13 @@ try {
 
   queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM platform_audit_logs WHERE target_tenant_id = 'qa-other-tenant') = 2 THEN 'PASS' ELSE 'FAIL' END;");
 
+  const googleConnectionUnauthenticated = await fetch(baseUrl + '/api/business/google/connection');
+  assert.equal(googleConnectionUnauthenticated.status, 401, 'Google connection must require an authenticated business owner.');
+  const googleOAuthStaffDenied = await fetch(baseUrl + '/api/business/google/oauth/start', { method:'POST', headers:sessionHeaders(staffToken,true), body:JSON.stringify({}) });
+  assert.equal(googleOAuthStaffDenied.status, 401, 'Business staff must not start Google OAuth.');
+  const googleOAuthMissingConfig = await fetch(baseUrl + '/api/business/google/oauth/start', { method:'POST', headers:sessionHeaders(ownerToken,true), body:JSON.stringify({}) });
+  assert.equal(googleOAuthMissingConfig.status, 503, 'OAuth must fail closed until secrets are configured.');
+
   const ownerList = await fetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(ownerToken),
   });

@@ -143,3 +143,20 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] El MRR se muestra como no disponible hasta que exista una fuente real de facturación.
 - [ ] Las rutas de marca blanca, importación CSV, plan/facturación, facturas, reposiciones y equipo de fabricante siguen pendientes; no completar la UI con datos ficticios.
 - [ ] La migración `0012_manufacturer_business_links.sql` agrega la relación explícita entre tenant fabricante y comercio. No está aplicada a D1 remota.
+
+
+## Google Business Profile OAuth
+
+- [ ] Sin sesión, endpoints privados devuelven 401.
+- [ ] business_staff y tenants no comerciales no pueden conectar ni modificar la ficha.
+- [ ] Sin credenciales o clave de cifrado, OAuth responde 503 (fail closed).
+- [ ] State se liga a user_id + tenant_id, vence a los 10 minutos y se consume una sola vez.
+- [ ] Callback rechaza state vencido, manipulado, reutilizado o de otra sesión.
+- [ ] PKCE S256 se valida al intercambiar authorization code.
+- [ ] Refresh token y verifier se guardan cifrados y nunca se exponen al navegador ni a logs.
+- [ ] Cuentas y ubicaciones se validan con Google en servidor antes de guardarse.
+- [ ] Pruebas cross-tenant confirman aislamiento de conexiones.
+- [ ] Rating y total son métricas reales; no se simulan reseñas nuevas.
+- [ ] No se persiste texto ni nombre de autores de reseñas.
+- [ ] Desconexión elimina credenciales y métricas locales aunque falle la revocación remota.
+- [ ] Staging prueba OAuth real, selección de ubicación y revocación.

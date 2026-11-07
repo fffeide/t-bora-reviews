@@ -60,3 +60,16 @@ Siguen pendientes importación CSV, marca blanca persistida, edición de estado 
 
 ### Condición de despliegue
 No desplegar el Worker ni publicar el frontend hasta completar pruebas automatizadas de autenticación, aislamiento entre comercios, CRUD de carteles, QR/NFC, correos y revisión de configuración/secretos. El secreto `RESEND_API_KEY` aún debe configurarse en el Worker antes de habilitar envíos.
+
+
+## Google Business Profile OAuth
+
+- OAuth 2.0 Authorization Code con PKCE S256 y scope único `https://www.googleapis.com/auth/business.manage`.
+- State aleatorio, guardado como hash, ligado a usuario y tenant, de un solo uso y con vencimiento de 10 minutos.
+- Code verifier y refresh token cifrados con AES-256-GCM; access tokens efímeros solo en el Worker.
+- Los endpoints requieren sesión activa, tenant business activo y rol business_owner. El tenant siempre sale de la sesión autenticada.
+- Cuenta y ubicación se validan contra Google antes de asociarlas. Se guarda solo rating promedio y cantidad total, con caché de cinco minutos; no se guardan textos ni autores.
+- D1 no tiene RLS nativa: aislamiento aplicado en cada ruta Worker con tenant autenticado, claves foráneas y consultas parametrizadas.
+- Desconexión solicita revocación y elimina credenciales y métricas locales.
+- Requiere secrets Worker GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_TOKEN_ENCRYPTION_KEY y GOOGLE_REDIRECT_URI.
+- El acceso real requiere habilitar las APIs y obtener aprobación de Google Business Profile; no se habilita por crear el OAuth client.
