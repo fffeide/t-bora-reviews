@@ -70,6 +70,7 @@ export interface ToqueApi {
 
   // --- Carteles (stands en backend) ---
   listCarteles(businessId?: string, includeTrash?: boolean): Promise<Cartel[]>;
+  listManufacturerCarteles?(): Promise<Cartel[]>;
   getCartel(id: string): Promise<Cartel | null>;
   createCartel(data: {
     businessId: string;
@@ -138,7 +139,7 @@ export interface ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    mrr: number | null;
   }>;
   getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]>;
   createBusinessQuick(data: {
