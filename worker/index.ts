@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authenticateRequest, registerAuthRoutes } from './auth';
+import { sendSecurityAlert } from './email';
 
 type Env = {
   DB: D1Database;
@@ -13,13 +14,39 @@ type Env = {
 
 const app = new Hono<{ Bindings: Env }>();
 
+async function securityAlertOnce(env: Env, key: string, subject: string, message: string): Promise<void> {
+  try {
+    if (await env.KV.get(key)) return;
+    await env.KV.put(key, 'sent', { expirationTtl: 3600 });
+    await sendSecurityAlert(env, subject, message);
+  } catch {
+    // La alerta nunca debe empeorar una falla del servicio.
+  }
+}
+
 registerAuthRoutes(app);
+
+app.onError(async (_error, c) => {
+  c.executionCtx.waitUntil(securityAlertOnce(
+    c.env,
+    `security:worker-error:${new Date().toISOString().slice(0, 13)}`,
+    'Error interno del Worker de Reviews',
+    `El Worker registró un error interno no controlado. Método: ${c.req.method}. Momento: ${new Date().toISOString()}. No se incluyeron datos de usuarios ni detalles sensibles.`,
+  ));
+  return c.json({ error: { code: 'INTERNAL_ERROR', message: 'Ocurrió un error interno. El equipo técnico fue notificado.' } }, 500);
+});
 
 app.get('/healthz', async (c) => {
   try {
     await c.env.DB.prepare('SELECT 1').first();
     return c.json({ status: 'ok', database: 'ok' });
   } catch {
+    c.executionCtx.waitUntil(securityAlertOnce(
+      c.env,
+      `security:d1-unavailable:${new Date().toISOString().slice(0, 13)}`,
+      'Base de datos de Reviews no disponible',
+      `El chequeo de salud no pudo consultar D1. Momento: ${new Date().toISOString()}. No se incluyeron datos de usuarios.`,
+    ));
     return c.json({ status: 'degraded', database: 'unavailable' }, 503);
   }
 });
