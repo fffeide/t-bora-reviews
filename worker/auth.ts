@@ -126,12 +126,14 @@ async function rateAllowed(env: AuthBindings, email: string, action: string): Pr
     const alertKey = `security:auth-alert:${keyHash}`;
     const alreadyAlerted = await env.KV.get(alertKey);
     if (!alreadyAlerted) {
-      await env.KV.put(alertKey, 'sent', { expirationTtl: 3600 });
-      await sendSecurityAlert(
+      const alert = await sendSecurityAlert(
         env,
         'Se superó el límite de intentos de autenticación',
         `Se superó el límite de intentos en el flujo "${action}". Momento: ${new Date().toISOString()}. No se almacenaron direcciones IP, correos en texto claro ni credenciales.`,
       );
+      await env.KV.put(alertKey, alert.ok ? 'sent' : 'delivery-failed', {
+        expirationTtl: alert.ok ? 3600 : 300,
+      });
     }
     return false;
   }
