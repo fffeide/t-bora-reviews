@@ -25,7 +25,7 @@ export function validateGoogleReviewUrl(inputUrl: string): UrlValidationResult {
     const url = new URL(toValidate);
 
     // Debe ser HTTPS estrictamente
-    if (url.protocol !== 'https:') {
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) {
       return { isValid: false, error: 'El enlace debe comenzar con https:// por seguridad.' };
     }
 
