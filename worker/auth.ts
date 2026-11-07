@@ -100,7 +100,7 @@ function sessionCookie(value: string, maxAge: number, insecureLocal = false): st
   return `tabora_session=${encodeURIComponent(value)}; ${domain}Path=/; Max-Age=${maxAge}; HttpOnly; ${secure}SameSite=Lax`;
 }
 
-async function rateAllowed(env: AuthBindings, _request: Request, email: string, action: string): Promise<boolean> {
+async function rateAllowed(env: AuthBindings, email: string, action: string): Promise<boolean> {
   // Limit by a short-lived hash of the account identifier; never persist raw or hashed IP addresses.
   const identityHash = await sha256(email);
   const key = `auth:${action}:${identityHash}`;
@@ -204,7 +204,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         !['fabricante', 'negocio'].includes(activity)) {
       return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 10 caracteres.');
     }
-    if (!await rateAllowed(c.env, c.req.raw, email, 'register')) {
+    if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first<{ id: string }>();
@@ -255,7 +255,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
     if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true });
-    if (!await rateAllowed(c.env, c.req.raw, email, 'magic')) {
+    if (!await rateAllowed(c.env, email, 'magic')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
@@ -297,7 +297,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!EMAIL_RE.test(email) || !password || password.length > 128) {
       return jsonError(c, 401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
     }
-    if (!await rateAllowed(c.env, c.req.raw, email, 'password')) {
+    if (!await rateAllowed(c.env, email, 'password')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
