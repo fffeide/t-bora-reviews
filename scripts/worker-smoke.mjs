@@ -309,19 +309,19 @@ try {
     body: JSON.stringify({ name: 'Staff forbidden', role: 'Atención' }),
   });
   assert.equal(staffAddDenied.status, 403, 'Staff cannot add other staff members.');
-  const staffCreate = await fetch(baseUrl + '/api/business/staff', {
+  const staffRosterCreate = await fetch(baseUrl + '/api/business/staff', {
     method: 'POST', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'QA Colaborador', role: 'Barista' }),
   });
-  assert.equal(staffCreate.status, 201, 'Owner may create a staff member.');
-  const staffMember = await staffCreate.json();
+  assert.equal(staffRosterCreate.status, 201, 'Owner may create a staff member.');
+  const staffMember = await staffRosterCreate.json();
   assert.match(staffMember.shortCode, /^[a-z0-9]{7}$/);
   assert.equal(staffMember.scansThisMonth, 0);
-  const staffEdit = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
+  const staffRosterEdit = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
     method: 'PATCH', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'QA Colaborador Editado', role: 'Encargado' }),
   });
-  assert.equal(staffEdit.status, 200, 'Owner may edit staff details.');
+  assert.equal(staffRosterEdit.status, 200, 'Owner may edit staff details.');
   const staffRedirect = await fetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
   assert.equal(staffRedirect.status, 302, 'Staff QR link redirects to the business Google destination.');
   assert.equal(staffRedirect.headers.get('location'), targetUrl);
