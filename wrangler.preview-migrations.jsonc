@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "tabora-reviews-preview-db",
+      "database_id": "f9bf2221-7e2f-4756-a7dc-040d68ee0568",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

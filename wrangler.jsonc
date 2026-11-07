@@ -35,6 +35,27 @@
     "MAIL_FROM_REVIEWS": "Tábora Reviews <reviews@tabora.ar>",
     "MAIL_FROM_SECURITY": "Tábora Seguridad <acceso@tabora.ar>"
   },
+  "previews": {
+    "vars": {
+      "APP_BASE_URL": "https://preview.invalid",
+      "MAIL_FROM_REVIEWS": "Tábora Reviews Preview <reviews@tabora.ar>",
+      "MAIL_FROM_SECURITY": "Tábora Seguridad Preview <acceso@tabora.ar>"
+    },
+    "kv_namespaces": [
+      {
+        "binding": "KV",
+        "id": "79104d1a13c74d599e594a944ac463df"
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "tabora-reviews-preview-db",
+        "database_id": "f9bf2221-7e2f-4756-a7dc-040d68ee0568",
+        "migrations_dir": "migrations"
+      }
+    ]
+  },
   "observability": {
     "enabled": true,
     "logs": {
