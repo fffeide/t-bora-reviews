@@ -39,7 +39,7 @@ export function validateGoogleReviewUrl(inputUrl: string): UrlValidationResult {
       ((hostname === 'search.google.com') && path.startsWith('/local/writereview')) ||
       hostname === 'maps.google.com' ||
       hostname === 'maps.google.com.ar' ||
-      ((hostname === 'google.com' || hostname === 'google.com.ar') &&
+      ((['google.com', 'google.com.ar', 'www.google.com', 'www.google.com.ar'].includes(hostname)) &&
         (path === '/maps' || path.startsWith('/maps/')));
 
     if (!isAllowed) {
