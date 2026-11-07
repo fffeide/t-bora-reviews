@@ -60,7 +60,7 @@ function isAllowedReviewDestination(value: string): boolean {
     const host = url.hostname.toLowerCase();
     return host === 'google.com' || host.endsWith('.google.com') ||
       host === 'google.com.ar' || host.endsWith('.google.com.ar') ||
-      host === 'maps.app.goo.gl' || host === 'g.page' || host === 'goo.gl';
+      host === 'maps.app.goo.gl' || host === 'g.page';
   } catch {
     return false;
   }
