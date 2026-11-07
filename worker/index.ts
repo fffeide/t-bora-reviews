@@ -162,6 +162,25 @@ app.post('/api/business/stands', async (c) => {
   return c.json(mapCartel(row), 201);
 });
 
+
+app.post('/api/business/stands/:id/test-scan', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este cartel.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const channel = body?.channel === 'nfc' ? 'nfc' : body?.channel === 'qr' ? 'qr' : null;
+  if (!channel) return c.json({ error: { code: 'INVALID_CHANNEL', message: 'Canal de prueba no válido.' } }, 400);
+  const cartel = await c.env.DB.prepare(
+    "SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? AND status = 'active' LIMIT 1"
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
+  if (!cartel || (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel o canal no disponible.' } }, 404);
+  }
+  await c.env.DB.prepare(
+    "INSERT INTO scans (id, cartel_id, channel, created_at, is_test) VALUES (?, ?, ?, datetime('now'), 1)"
+  ).bind(crypto.randomUUID(), cartel.id, channel).run();
+  return c.json({ targetUrl: cartel.target_url, cartel: mapCartel(cartel), test: true });
+});
+
 app.get('/api/business/stands/:id/qr', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a este cartel.' } }, 403);
@@ -232,10 +251,10 @@ app.get('/api/business/stands/:id/detail', async (c) => {
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
   if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
   const [all, month, peakHour, peakDay] = await Promise.all([
-    c.env.DB.prepare('SELECT COUNT(*) AS total FROM scans WHERE cartel_id = ?').bind(row.id).first<any>(),
-    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id = ? AND created_at >= datetime('now', 'start of month')").bind(row.id).first<any>(),
-    c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id = ? GROUP BY hour ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
-    c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id = ? GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS total FROM scans WHERE cartel_id = ? AND is_test = 0').bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id = ? AND is_test = 0 AND created_at >= datetime('now', 'start of month')").bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id = ? AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id = ? AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(row.id).first<any>(),
   ]);
   const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
   const createdAt = row.created_at;
@@ -265,11 +284,11 @@ app.get('/api/business/summary', async (c) => {
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas métricas.' } }, 403);
   const range = c.req.query('range') === '30d' ? '-30 days' : '-7 days';
   const [totals, days, hours, top, recent, active] = await Promise.all([
-    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?)").bind(user.tenant_id, range).first<any>(),
-    c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
-    c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
-    c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, SUM(s.channel = 'nfc') AS nfc, SUM(s.channel = 'qr') AS qr FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
-    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
+    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?)").bind(user.tenant_id, range).first<any>(),
+    c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
+    c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
+    c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, SUM(s.channel = 'nfc') AS nfc, SUM(s.channel = 'qr') AS qr FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
+    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE business_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
   ]);
   const total = Number(totals?.total || 0);
