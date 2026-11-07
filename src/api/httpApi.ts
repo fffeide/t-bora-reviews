@@ -755,6 +755,7 @@ class HttpApiImpl implements ToqueApi {
       name: string;
       locationDescription: string;
       targetUrl?: string;
+      reason?: string;
     }
   ): Promise<{ oldCartel: Cartel; newCartel: Cartel }> {
     const res = await this.request<{ old?: any; new?: any; oldCartel?: any; newCartel?: any }>(
@@ -762,7 +763,7 @@ class HttpApiImpl implements ToqueApi {
       {
         method: 'POST',
         body: JSON.stringify({
-          reason: 'reemplazo',
+          reason: newCartelData.reason,
           name: newCartelData.name,
           locationDescription: newCartelData.locationDescription,
           targetUrl: newCartelData.targetUrl,
