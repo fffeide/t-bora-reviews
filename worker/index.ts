@@ -394,7 +394,7 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
   const rows = await c.env.DB.prepare(`
-    SELECT t.id, t.name, t.contact_email, t.phone, t.status, t.created_at,
+    SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.status, t.created_at,
       COUNT(DISTINCT c.id) AS carteles_count,
       CAST(julianday('now') - julianday(MAX(s.created_at)) AS INTEGER) AS days_without_scans
     FROM tenants t
@@ -407,7 +407,7 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   `).bind(user.tenant_id).all<any>();
   return c.json((rows.results || []).map((row: any) => ({
     business: {
-      id: row.id, type: 'business', name: row.name, slug: row.id,
+      id: row.id, type: 'business', name: row.name, slug: row.slug,
       contactEmail: row.contact_email, phone: row.phone || '',
       status: row.status, createdAt: row.created_at, isDemo: false,
     },
