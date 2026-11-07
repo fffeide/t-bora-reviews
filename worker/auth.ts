@@ -100,31 +100,12 @@ function sessionCookie(value: string, maxAge: number, insecureLocal = false): st
   return `tabora_session=${encodeURIComponent(value)}; ${domain}Path=/; Max-Age=${maxAge}; HttpOnly; ${secure}SameSite=Lax`;
 }
 
-async function rateAllowed(env: AuthBindings, request: Request, email: string, action: string): Promise<boolean> {
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const identityHash = await sha256(`${action}:${email}:${ip}`);
-  const ipHash = await sha256(`${action}:ip:${ip}`);
-  const upsert = `
-    INSERT INTO auth_rate_limits (key_hash, action, window_start, attempts)
-    VALUES (?, ?, datetime('now'), 1)
-    ON CONFLICT(key_hash) DO UPDATE SET
-      attempts = CASE
-        WHEN auth_rate_limits.window_start <= datetime('now', '-15 minutes') THEN 1
-        ELSE auth_rate_limits.attempts + 1
-      END,
-      window_start = CASE
-        WHEN auth_rate_limits.window_start <= datetime('now', '-15 minutes') THEN datetime('now')
-        ELSE auth_rate_limits.window_start
-      END
-    RETURNING attempts
-  `;
-  const [identityResult, ipResult] = await env.DB.batch([
-    env.DB.prepare(upsert).bind(identityHash, action),
-    env.DB.prepare(upsert).bind(ipHash, action),
-  ]);
-  const current = Number(identityResult?.results?.[0]?.attempts || 0);
-  const ipCurrent = Number(ipResult?.results?.[0]?.attempts || 0);
-  if (current > 5 || ipCurrent > 30) {
+async function rateAllowed(env: AuthBindings, _request: Request, email: string, action: string): Promise<boolean> {
+  // Limit by a short-lived hash of the account identifier; never persist raw or hashed IP addresses.
+  const identityHash = await sha256(email);
+  const key = `auth:${action}:${identityHash}`;
+  const current = Number(await env.KV.get(key) || '0');
+  if (current >= 5) {
     const alertKey = `security:auth-alert:${identityHash}`;
     const alreadyAlerted = await env.KV.get(alertKey);
     if (!alreadyAlerted) {
@@ -132,11 +113,12 @@ async function rateAllowed(env: AuthBindings, request: Request, email: string, a
       await sendSecurityAlert(
         env,
         'Se superó el límite de intentos de autenticación',
-        `Se superó el límite de intentos en el flujo "${action}". Momento: ${new Date().toISOString()}. La alerta no incluye direcciones IP, correos ni credenciales.`,
+        `Se superó el límite de intentos en el flujo "${action}". Momento: ${new Date().toISOString()}. No se almacenaron direcciones IP, correos en texto claro ni credenciales.`,
       );
     }
     return false;
   }
+  await env.KV.put(key, String(current + 1), { expirationTtl: 900 });
   return true;
 }
 
