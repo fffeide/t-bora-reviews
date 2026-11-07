@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { sendTransactionalEmail } from './email';
 
-interface AuthBindings {
+export interface AuthBindings {
   DB: D1Database;
   KV: KVNamespace;
   APP_BASE_URL?: string;
@@ -10,7 +10,7 @@ interface AuthBindings {
   RESEND_API_KEY?: string;
 }
 
-interface AuthUserRow {
+export interface AuthUserRow {
   id: string;
   email: string;
   name: string;
@@ -111,6 +111,24 @@ async function createMagicToken(env: AuthBindings, userId: string, email: string
     "INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', ?))",
   ).bind(await sha256(token), userId, email, `+${MAGIC_SECONDS} seconds`).run();
   return token;
+}
+
+export async function authenticateRequest(request: Request, env: AuthBindings): Promise<AuthUserRow | null> {
+  const raw = cookieValue(request, 'tabora_session');
+  if (!raw) return null;
+  const hash = await sha256(raw);
+  return env.DB.prepare(`
+    SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+           m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+    FROM sessions s JOIN users u ON u.id = s.user_id
+    JOIN memberships m ON m.user_id = u.id
+    JOIN tenants t ON t.id = m.tenant_id
+    WHERE s.id_hash = ? AND s.expires_at > datetime('now')
+      AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
+    ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
+    LIMIT 1
+  `).bind(hash).first<AuthUserRow>();
 }
 
 async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserRow | null> {
