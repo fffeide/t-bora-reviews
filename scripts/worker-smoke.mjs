@@ -265,6 +265,26 @@ try {
   const googleOAuthMissingConfig = await fetch(baseUrl + '/api/business/google/oauth/start', { method:'POST', headers:sessionHeaders(ownerToken,true), body:JSON.stringify({}) });
   assert.equal(googleOAuthMissingConfig.status, 503, 'OAuth must fail closed until secrets are configured.');
 
+  queryHasPass("INSERT INTO google_business_connections (tenant_id, connected_by_user_id, refresh_token_ciphertext, scopes) VALUES ('qa-smoke-tenant', 'qa-owner', 'v1.invalid.invalid', 'https://www.googleapis.com/auth/business.manage'); SELECT 'PASS';");
+  const googleOwnerConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(ownerToken) });
+  assert.equal(googleOwnerConnection.status, 200);
+  assert.equal((await googleOwnerConnection.json()).isConnected, true, 'The owner must see the connection for their own tenant.');
+
+  const googleOtherTenantConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(otherToken) });
+  assert.equal(googleOtherTenantConnection.status, 200);
+  assert.equal((await googleOtherTenantConnection.json()).isConnected, false, 'A different business tenant must not see another tenant Google connection.');
+
+  const googleOtherTenantDisconnect = await fetch(baseUrl + '/api/business/google/connection', {
+    method: 'DELETE', headers: sessionHeaders(otherToken, true),
+  });
+  assert.equal(googleOtherTenantDisconnect.status, 200, 'A tenant may disconnect its own empty Google connection.');
+  queryHasPass("SELECT CASE WHEN EXISTS (SELECT 1 FROM google_business_connections WHERE tenant_id = 'qa-smoke-tenant') THEN 'PASS' ELSE 'FAIL' END;");
+
+  const googleStaffConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(staffToken) });
+  assert.equal(googleStaffConnection.status, 401, 'Business staff must not read or manage the Google connection.');
+
+  queryHasPass("DELETE FROM google_business_connections WHERE tenant_id = 'qa-smoke-tenant'; SELECT 'PASS';");
+
   const ownerList = await fetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(ownerToken),
   });
