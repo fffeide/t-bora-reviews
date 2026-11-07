@@ -101,15 +101,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const markUserOnboarded = async (userId?: string) => {
     const idToMark = userId || user?.id;
     if (!idToMark) return;
-    try {
-      const updatedUser = await api.markUserOnboarded(idToMark);
-      setUser(updatedUser);
-    } catch {
-      // fallback local
-      if (user) {
-        setUser({ ...user, hasSeenOnboarding: true });
-      }
-    }
+    const updatedUser = await api.markUserOnboarded(idToMark);
+    setUser(updatedUser);
   };
 
   const logout = async () => {
