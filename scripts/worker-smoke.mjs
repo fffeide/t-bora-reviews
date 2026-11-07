@@ -243,6 +243,52 @@ try {
   });
   assert.equal(crossTenantMarkRead.status, 404, 'A tenant must not mark another tenant alert as read.');
 
+  const reportPreview = await fetch(baseUrl + '/api/business/reports/weekly-preview', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(reportPreview.status, 200, 'Owner must receive a real weekly report preview.');
+  const preview = await reportPreview.json();
+  assert.match(preview.line1, /interacciones reales/, 'Weekly preview must describe measured interactions.');
+  assert.match(preview.line3, /no están conectadas/, 'Weekly preview must not invent Google review estimates.');
+  assert.equal(typeof preview.suggestedAction, 'string');
+
+  const monthlyReports = await fetch(baseUrl + '/api/business/reports', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(monthlyReports.status, 200, 'Owner must receive monthly aggregates.');
+  const reportRows = await monthlyReports.json();
+  assert.ok(reportRows.some((report) => report.totalScans >= 1), 'Monthly reports must include the real QR/NFC redirect.');
+
+  const defaultReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(defaultReportSettings.status, 200, 'Owner may read report preferences.');
+  assert.equal((await defaultReportSettings.json()).deliveryDay, 'monday');
+
+  const staffReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+    method: 'PATCH',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ deliveryDay: 'friday' }),
+  });
+  assert.equal(staffReportSettings.status, 403, 'Staff must not change report delivery preferences.');
+
+  const updateReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ deliveryDay: 'friday', deliveryHour: '10:30', channel: 'email', emailRecipient: 'reports@example.test' }),
+  });
+  assert.equal(updateReportSettings.status, 200, 'Owner may save report preferences.');
+  const savedReportSettings = await updateReportSettings.json();
+  assert.equal(savedReportSettings.deliveryDay, 'friday');
+  assert.equal(savedReportSettings.deliveryHour, '10:30');
+
+  const invalidReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ channel: 'whatsapp', whatsappPhone: 'not-a-phone' }),
+  });
+  assert.equal(invalidReportSettings.status, 400, 'Invalid WhatsApp numbers must be rejected.');
+
   queryHasPass("UPDATE cartels SET nfc_enabled = 0 WHERE id = 'qa-smoke-cartel'; " +
     "SELECT CASE WHEN (SELECT nfc_enabled FROM cartels WHERE id = 'qa-smoke-cartel') = 0 THEN 'PASS' ELSE 'FAIL' END;");
   const disabledNfc = await fetch(baseUrl + '/r/' + shortCode + '?via=nfc', { redirect: 'manual' });
@@ -253,7 +299,7 @@ try {
   const unsafeDestination = await fetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
-  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, business alerts, metrics, QR/NFC redirects and destination validation.');
+  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
 } finally {
   worker.kill('SIGTERM');
   await delay(300);
