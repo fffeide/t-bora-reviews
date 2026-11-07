@@ -71,7 +71,8 @@ wrangler([
    "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', datetime('now', '+1 hour')); " +
   "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
-   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
+  "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
    "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel');",
 ]);
 
