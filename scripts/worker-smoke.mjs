@@ -290,6 +290,20 @@ try {
   const googleOAuthMissingConfig = await fetch(baseUrl + '/api/business/google/oauth/start', { method:'POST', headers:sessionHeaders(ownerToken,true), body:JSON.stringify({}) });
   assert.equal(googleOAuthMissingConfig.status, 503, 'OAuth must fail closed until secrets are configured.');
 
+  const oauthState = randomBytes(32).toString('base64url');
+  queryHasPass("INSERT INTO google_oauth_states (state_hash, user_id, tenant_id, code_verifier_ciphertext, expires_at) VALUES ('" + hash(oauthState) + "', 'qa-owner', 'qa-smoke-tenant', 'v1.test.test', datetime('now', '+10 minutes')); SELECT 'PASS';");
+  const oauthCallbackFirstUse = await fetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
+    headers: sessionHeaders(ownerToken),
+    redirect: 'manual',
+  });
+  assert.equal(oauthCallbackFirstUse.status, 303, 'A valid OAuth state must be consumed once, even if OAuth secrets are not configured.');
+  const oauthCallbackReplay = await fetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
+    headers: sessionHeaders(ownerToken),
+    redirect: 'manual',
+  });
+  assert.equal(oauthCallbackReplay.status, 400, 'A consumed OAuth state must not be reusable.');
+
+
   queryHasPass("INSERT INTO google_business_connections (tenant_id, connected_by_user_id, refresh_token_ciphertext, scopes) VALUES ('qa-smoke-tenant', 'qa-owner', 'v1.invalid.invalid', 'https://www.googleapis.com/auth/business.manage'); SELECT 'PASS';");
   const googleOwnerConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(ownerToken) });
   assert.equal(googleOwnerConnection.status, 200);
