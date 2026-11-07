@@ -71,21 +71,25 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [algorithm, iterationText, saltText, expectedText] = stored.split('$');
-  const iterations = Number(iterationText);
-  if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 500000 || !saltText || !expectedText) return false;
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText), iterations },
-    key,
-    256,
-  );
-  const actual = new Uint8Array(bits);
-  const expected = fromBase64(expectedText);
-  if (actual.length !== expected.length) return false;
-  let difference = 0;
-  for (let i = 0; i < actual.length; i++) difference |= actual[i] ^ expected[i];
-  return difference === 0;
+  try {
+    const [algorithm, iterationText, saltText, expectedText] = stored.split('$');
+    const iterations = Number(iterationText);
+    if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 500000 || !saltText || !expectedText) return false;
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText), iterations },
+      key,
+      256,
+    );
+    const actual = new Uint8Array(bits);
+    const expected = fromBase64(expectedText);
+    if (actual.length !== 32 || expected.length !== actual.length) return false;
+    let difference = 0;
+    for (let i = 0; i < actual.length; i++) difference |= actual[i] ^ expected[i];
+    return difference === 0;
+  } catch {
+    return false;
+  }
 }
 
 function cookieValue(request: Request, name: string): string | null {
