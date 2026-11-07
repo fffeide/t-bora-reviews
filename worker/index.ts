@@ -5,7 +5,8 @@ type Env = {
   KV: KVNamespace;
   ASSETS: Fetcher;
   RESEND_API_KEY?: string;
-  MAIL_FROM?: string;
+  MAIL_FROM_REVIEWS?: string;
+  MAIL_FROM_SECURITY?: string;
   APP_BASE_URL?: string;
 };
 
