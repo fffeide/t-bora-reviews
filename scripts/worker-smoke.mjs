@@ -175,7 +175,7 @@ try {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-zzz-tenant' }),
   });
   assert.equal(switchTenant.status, 200, 'A user may switch to another tenant where they have membership.');
-  assert.equal((await switchTenant.json()).tenantId, 'qa-zzz-tenant');
+  assert.equal((await switchTenant.json()).tenant.id, 'qa-zzz-tenant');
   const secondTenantStands = await fetch(baseUrl + '/api/business/stands', { headers: sessionHeaders(ownerToken) });
   assert.equal(secondTenantStands.status, 200);
   assert.equal((await secondTenantStands.json()).length, 0, 'The selected tenant must not see cartels from the previous tenant.');
