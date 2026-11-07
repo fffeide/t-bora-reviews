@@ -101,12 +101,25 @@ function sessionCookie(value: string, maxAge: number, insecureLocal = false): st
 }
 
 async function rateAllowed(env: AuthBindings, email: string, action: string): Promise<boolean> {
-  // Limit by a short-lived hash of the account identifier; never persist raw or hashed IP addresses.
-  const identityHash = await sha256(email);
-  const key = `auth:${action}:${identityHash}`;
-  const current = Number(await env.KV.get(key) || '0');
-  if (current >= 5) {
-    const alertKey = `security:auth-alert:${identityHash}`;
+  // Atomic D1 counter keyed by a one-way hash; no raw email or IP is persisted.
+  const keyHash = await sha256(`${action}:${email}`);
+  const result = await env.DB.prepare(`
+    INSERT INTO auth_rate_limits (key_hash, action, window_start, attempts)
+    VALUES (?, ?, datetime('now'), 1)
+    ON CONFLICT(key_hash) DO UPDATE SET
+      attempts = CASE
+        WHEN auth_rate_limits.window_start <= datetime('now', '-15 minutes') THEN 1
+        ELSE auth_rate_limits.attempts + 1
+      END,
+      window_start = CASE
+        WHEN auth_rate_limits.window_start <= datetime('now', '-15 minutes') THEN datetime('now')
+        ELSE auth_rate_limits.window_start
+      END
+    RETURNING attempts
+  `).bind(keyHash, action).first<{ attempts: number }>();
+
+  if ((result?.attempts || 0) > 5) {
+    const alertKey = `security:auth-alert:${keyHash}`;
     const alreadyAlerted = await env.KV.get(alertKey);
     if (!alreadyAlerted) {
       await env.KV.put(alertKey, 'sent', { expirationTtl: 3600 });
@@ -118,7 +131,6 @@ async function rateAllowed(env: AuthBindings, email: string, action: string): Pr
     }
     return false;
   }
-  await env.KV.put(key, String(current + 1), { expirationTtl: 900 });
   return true;
 }
 
