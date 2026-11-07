@@ -13,7 +13,7 @@ export * from './ToqueApi';
 
 const apiMode = import.meta.env.VITE_API_MODE;
 
-export const api: ToqueApi =
-  apiMode === 'http' ? httpApi : apiMode === 'mock' ? mockApi : firestoreApi;
+// Producción siempre usa el backend autenticado. Mock solo se habilita explícitamente para desarrollo.
+export const api: ToqueApi = apiMode === 'mock' ? mockApi : httpApi;
 
 export { firestoreApi, mockApi, httpApi };
