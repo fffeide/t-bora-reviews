@@ -30,6 +30,12 @@ app.use('/api/*', async (c, next) => {
     const origin = c.req.header('Origin');
     const requestOrigin = new URL(c.req.url).origin;
     if (!origin || origin !== requestOrigin) {
+      c.executionCtx.waitUntil(securityAlertOnce(
+        c.env,
+        `security:invalid-origin:${new Date().toISOString().slice(0, 13)}`,
+        'Solicitud con origen no permitido',
+        `El Worker bloqueó una operación de escritura por no coincidir el origen. Método: ${c.req.method}. Momento: ${new Date().toISOString()}. No se incluyeron IP ni datos personales.`,
+      ));
       return c.json({ error: { code: 'INVALID_ORIGIN', message: 'Origen de solicitud no permitido.' } }, 403);
     }
   }
