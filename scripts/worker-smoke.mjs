@@ -301,6 +301,44 @@ try {
   const reportRows = await monthlyReports.json();
   assert.ok(reportRows.some((report) => report.totalScans >= 1), 'Monthly reports must include the real QR/NFC redirect.');
 
+  const staffListBefore = await fetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
+  assert.equal(staffListBefore.status, 200, 'Owner may list staff.');
+  assert.deepEqual(await staffListBefore.json(), [], 'New tenant starts with an empty staff roster.');
+  const staffAddDenied = await fetch(baseUrl + '/api/business/staff', {
+    method: 'POST', headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ name: 'Staff forbidden', role: 'Atención' }),
+  });
+  assert.equal(staffAddDenied.status, 403, 'Staff cannot add other staff members.');
+  const staffCreate = await fetch(baseUrl + '/api/business/staff', {
+    method: 'POST', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'QA Colaborador', role: 'Barista' }),
+  });
+  assert.equal(staffCreate.status, 201, 'Owner may create a staff member.');
+  const staffMember = await staffCreate.json();
+  assert.match(staffMember.shortCode, /^[a-z0-9]{7}$/);
+  assert.equal(staffMember.scansThisMonth, 0);
+  const staffEdit = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
+    method: 'PATCH', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'QA Colaborador Editado', role: 'Encargado' }),
+  });
+  assert.equal(staffEdit.status, 200, 'Owner may edit staff details.');
+  const staffRedirect = await fetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
+  assert.equal(staffRedirect.status, 302, 'Staff QR link redirects to the business Google destination.');
+  assert.equal(staffRedirect.headers.get('location'), targetUrl);
+  await delay(100);
+  const staffScan = await wrangler(['d1', 'execute', 'tabora-reviews-db', '--local', '--json', '--command',
+    "SELECT COUNT(*) AS count FROM scans WHERE staff_id = '" + staffMember.id + "' AND is_test = 0;"]);
+  assert.match(staffScan, /"count":\s*1/, 'Staff QR scan must be attributed to that staff member.');
+  const staffListAfter = await fetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
+  const staffMembers = await staffListAfter.json();
+  assert.equal(staffMembers[0].scansThisMonth, 1, 'Staff monthly count must come from real scans.');
+  const staffDelete = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
+    method: 'DELETE', headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(staffDelete.status, 200, 'Owner may deactivate staff without deleting historical scans.');
+  const inactiveStaffRedirect = await fetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
+  assert.equal(inactiveStaffRedirect.status, 404, 'Inactive staff QR must stop redirecting.');
+
   const defaultReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
     headers: sessionHeaders(ownerToken),
   });
