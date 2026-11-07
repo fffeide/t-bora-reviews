@@ -183,7 +183,10 @@ async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserR
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
     WHERE lower(u.email) = lower(?) AND u.status = 'active' AND t.status = 'active'
-    ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
+    ORDER BY
+      CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 WHEN 'distributor_admin' THEN 2 WHEN 'seller_admin' THEN 3 WHEN 'business_owner' THEN 4 WHEN 'business_staff' THEN 5 ELSE 99 END,
+      m.created_at ASC,
+      m.tenant_id ASC
     LIMIT 1
   `).bind(email).first() as Promise<AuthUserRow | null>;
 }
