@@ -617,7 +617,6 @@ class HttpApiImpl implements ToqueApi {
       totalScans: res.totalScans ?? res.total ?? 0,
       nfcScans: res.nfcScans ?? 0,
       qrScans: res.qrScans ?? 0,
-      potentialReviewsEstimate: res.potentialReviewsEstimate ?? Math.round((res.totalScans || 0) * 0.28),
       activeCartelesCount: res.activeCartelesCount ?? res.activeCount ?? 0,
       scansByDay: res.scansByDay || [],
       scansByHour: res.scansByHour || [],
