@@ -686,7 +686,7 @@ app.get('/api/business/stands/:id/detail', async (c) => {
     qrScans: Number(month?.qr || 0),
     peakHour: peakHour?.hour ? `${peakHour.hour}:00 h` : 'Sin datos suficientes',
     peakDay: peakDay?.weekday !== undefined ? weekdays[Number(peakDay.weekday)] : 'Sin datos suficientes',
-    privacyMessage: 'No registramos dispositivo ni ubicación. Solo guardamos el cartel, el canal de acceso y la fecha de cada interacción.',
+    privacyMessage: 'No registramos el dispositivo ni la ubicación del visitante. Guardamos el cartel, el canal y la fecha; si se usa un enlace asignado a un colaborador, también registramos ese código de equipo para atribuir la interacción al comercio.',
     timeline: [
       ...((recentScans.results || []).map((scan: any) => ({
         id: scan.id,
