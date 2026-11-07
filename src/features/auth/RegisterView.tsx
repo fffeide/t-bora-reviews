@@ -60,7 +60,7 @@ export const RegisterView: React.FC = () => {
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = 'Ingresá tu nombre y apellido.';
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Ingresá un correo electrónico válido.';
-    if (!password.trim() || password.length < 6) errs.password = 'La contraseña debe tener al menos 6 caracteres.';
+    if (!password.trim() || password.length < 10) errs.password = 'La contraseña debe tener al menos 10 caracteres.';
     if (!whatsapp.trim() || whatsapp.replace(/\D/g, '').length < 8) errs.whatsapp = 'Ingresá un WhatsApp con código de área (ej. 11 5263-8900).';
 
     setErrors(errs);
@@ -87,49 +87,19 @@ export const RegisterView: React.FC = () => {
         plan: planFromQuery,
       });
 
-      success(
-        '¡Cuenta creada con éxito!',
-        `Bienvenido a Toque, ${res.user.name}. Ingresando a tu panel...`
-      );
-
-      // Redirección inmediata al panel correspondiente según lo elegido con bienvenida
-      if (activity === 'fabricante') {
-        navigate('/fabricante?welcome=1', { replace: true });
+      if ('pendingVerification' in res) {
+        success('Revisá tu correo', 'Te enviamos un enlace para confirmar tu dirección y activar la cuenta.');
+        navigate(`/login?registered=1&email=${encodeURIComponent(email.trim())}`, { replace: true });
       } else {
-        navigate('/resumen?welcome=1', { replace: true });
+        success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
+        navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
       }
+
     } catch (err) {
       toastError(
         'No pudimos completar el registro',
         err instanceof Error ? err.message : 'Error inesperado al crear la cuenta'
       );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleOAuthSimulated = async () => {
-    setIsSubmitting(true);
-    try {
-      const demoEmail = email.trim() || `usuario.${Date.now().toString().slice(-4)}@gmail.com`;
-      const demoName = name.trim() || 'Usuario Google';
-      const res = await registerUser({
-        name: demoName,
-        email: demoEmail,
-        password: 'oauth_authenticated_session',
-        whatsapp: whatsapp.trim() || '+54 9 11 5263-8900',
-        activity,
-        volume,
-        plan: planFromQuery,
-      });
-      success('Acceso con Google completado', `Hola, ${res.user.name}`);
-      if (activity === 'fabricante') {
-        navigate('/fabricante?welcome=1', { replace: true });
-      } else {
-        navigate('/resumen?welcome=1', { replace: true });
-      }
-    } catch (err) {
-      toastError('Error al iniciar con Google', 'Intentá con correo y contraseña');
     } finally {
       setIsSubmitting(false);
     }
@@ -203,40 +173,6 @@ export const RegisterView: React.FC = () => {
                   <h2 className="text-lg font-bold text-white font-headline">
                     Tus datos personales y de acceso
                   </h2>
-                </div>
-
-                {/* Botón rápido con Google OAuth */}
-                <button
-                  type="button"
-                  onClick={handleGoogleOAuthSimulated}
-                  disabled={isSubmitting}
-                  className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold text-white transition cursor-pointer"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path
-                      fill="#EA4335"
-                      d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5.1 3.7-8.9z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z"
-                    />
-                  </svg>
-                  <span>Continuar con Google</span>
-                </button>
-
-                <div className="flex items-center gap-3 my-2">
-                  <div className="h-px bg-white/10 flex-1" />
-                  <span className="text-[11px] text-white/40 uppercase">o con correo</span>
-                  <div className="h-px bg-white/10 flex-1" />
                 </div>
 
                 <form onSubmit={handleNextFromStep1} className="space-y-4">
