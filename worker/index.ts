@@ -434,11 +434,26 @@ app.get('/api/business/summary', async (c) => {
   });
 });
 
+async function serveAppAssets(c: any): Promise<Response> {
+  const response = await c.env.ASSETS.fetch(c.req.raw);
+  const headers = new Headers(response.headers);
+  headers.set('Referrer-Policy', 'no-referrer');
+  const url = new URL(c.req.url);
+  if (url.pathname === '/login' && url.searchParams.has('token')) {
+    headers.set('Cache-Control', 'no-store');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 app.get('/r/:shortCode', (c) => redirectCartel(c, c.req.param('shortCode')));
 
 // El dominio r.tabora.ar usa el código directamente en la raíz: r.tabora.ar/abc123.
 app.get('/:shortCode', (c) => {
-  if (new URL(c.req.url).hostname !== 'r.tabora.ar') return c.env.ASSETS.fetch(c.req.raw);
+  if (new URL(c.req.url).hostname !== 'r.tabora.ar') return serveAppAssets(c);
   return redirectCartel(c, c.req.param('shortCode'));
 });
 
@@ -449,7 +464,7 @@ app.all('/api/*', (c) => c.json({
   },
 }, 503));
 
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+app.all('*', (c) => serveAppAssets(c));
 
 async function purgeExpiredTrash(env: Env): Promise<void> {
   const expiredLineages = `
