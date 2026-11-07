@@ -112,9 +112,13 @@ async function redirectCartel(c: any, shortCode: string) {
       )
     )
   );
-  return c.redirect(cartel.target_url, 302, {
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: cartel.target_url,
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+    },
   });
 }
 
