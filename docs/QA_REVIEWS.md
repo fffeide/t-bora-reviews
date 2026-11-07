@@ -14,6 +14,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 - [ ] Login por contraseña solo funciona con email verificado.
 - [ ] Magic link permite ingresar sin revelar si una cuenta existe.
 - [ ] Cookie de sesión incluye HttpOnly, Secure, SameSite=Lax, Path=/ y Domain=.tabora.ar.
+- [ ] Al iniciar sesión de nuevo, se revoca la sesión anterior de ese navegador.
 - [ ] Logout elimina la sesión en D1 y expira la cookie.
 - [ ] Login con contraseña incorrecta y usuario inexistente devuelve el mismo error.
 
@@ -34,6 +35,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 - [ ] Aceptar únicamente HTTPS en destinos oficiales de Google Maps/Reviews.
 - [ ] Rechazar HTTP, hosts externos, dominios lookalike, credenciales URL y puertos no estándar.
 - [ ] `r.tabora.ar/<shortCode>` llega al Worker antes de los assets SPA.
+- [ ] La respuesta SPA aplica `Referrer-Policy: no-referrer`; las URLs de verificación con token usan `Cache-Control: no-store`.
 - [ ] `reviews.tabora.ar/r/<shortCode>` mantiene compatibilidad con enlaces antiguos.
 - [ ] El QR nuevo contiene `?via=qr`; el enlace para programar NFC contiene `?via=nfc`.
 - [ ] Cambiar `target_url` no cambia `short_code`.
@@ -44,6 +46,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 
 - [ ] Escaneo real registra solo cartel, canal y fecha; no IP, User-Agent, dispositivo ni ubicación.
 - [ ] Prueba manual crea `is_test=1` y no altera métricas reales.
+- [ ] Diagnóstico de enlace valida el cartel sin insertar un escaneo.
 - [ ] Conteos de cartel y detalle agregan el historial de todo su `lineage_id`.
 - [ ] Reemplazo crea un código nuevo, conserva el destino/canales y mantiene historial.
 - [ ] El código anterior deja de redirigir.
