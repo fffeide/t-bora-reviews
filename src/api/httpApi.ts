@@ -795,12 +795,12 @@ class HttpApiImpl implements ToqueApi {
     }
   }
 
-  async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
+  async recordScan(shortCode: string, _channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
     const cartel = await this.getCartel(shortCode);
-    return {
-      targetUrl: cartel?.targetUrl || 'https://maps.app.goo.gl/toque-directo',
-      cartel: cartel || ({} as Cartel),
-    };
+    if (!cartel || cartel.status !== 'active') {
+      throw new HttpApiError('El cartel no existe o está desactivado.', 404, 'CARTEL_NOT_FOUND');
+    }
+    return { targetUrl: cartel.targetUrl, cartel };
   }
 
   async listAlerts(tenantId: string): Promise<Alert[]> {
