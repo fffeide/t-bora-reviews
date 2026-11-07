@@ -25,7 +25,7 @@ import { OneTimeInfoModal } from '../../components/ui/OneTimeInfoModal';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatDateTime, formatRelativeTime, formatNumber } from '../../lib/formatters';
-import { getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 import { CartelDetailModal } from './CartelDetailModal';
 import { ReplaceCartelSheet } from './ReplaceCartelSheet';
 import { TestCartelModal } from './TestCartelModal';
@@ -428,7 +428,7 @@ export const CartelesView: React.FC = () => {
           {filteredCartels.map((cartel) => {
             const state = getCartelState(cartel);
             const StateIcon = state.icon;
-            const shortUrl = getShortUrl(cartel.shortCode);
+            const shortUrl = getNfcUrl(cartel.shortCode);
             const shortUrlDisplay = getShortUrlDisplay(cartel.shortCode);
 
             return (
@@ -465,7 +465,7 @@ export const CartelesView: React.FC = () => {
                         success('Copiado', shortUrl);
                       }}
                       className="p-1 hover:text-[var(--text-main)] transition cursor-pointer text-[var(--text-muted)]"
-                      title="Copiar enlace corto"
+                      title="Copiar enlace para NFC"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
