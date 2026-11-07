@@ -227,9 +227,6 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         !['fabricante', 'negocio'].includes(activity)) {
       return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 10 caracteres.');
     }
-    if (activity === 'fabricante') {
-      return jsonError(c, 503, 'MANUFACTURER_MODULE_NOT_READY', 'El registro de fabricantes todavía no está habilitado. Por ahora podés crear una cuenta de comercio.');
-    }
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
