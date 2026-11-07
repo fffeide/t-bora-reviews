@@ -31,7 +31,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const MAGIC_SECONDS = 60 * 15;
 const PBKDF2_ITERATIONS = 600000;
-const DUMMY_PASSWORD_HASH = 'pbkdf2$120000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+const DUMMY_PASSWORD_HASH = 'pbkdf2$600000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 function jsonError(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -81,6 +81,14 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
       key,
       256,
     );
+    // Keep legacy hashes compatible without making old accounts faster to probe than unknown emails.
+    if (iterations < PBKDF2_ITERATIONS) {
+      await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(16), iterations: PBKDF2_ITERATIONS - iterations },
+        key,
+        256,
+      );
+    }
     const actual = new Uint8Array(bits);
     const expected = fromBase64(expectedText);
     if (actual.length !== 32 || expected.length !== actual.length) return false;
