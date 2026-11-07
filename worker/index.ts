@@ -191,6 +191,12 @@ function mapCartel(row: any) {
   };
 }
 
+async function platformIdentity(c: any) {
+  const user = await authenticateRequest(c.req.raw, c.env);
+  if (!user || user.role !== 'platform_admin' || user.tenant_type !== 'platform') return null;
+  return user;
+}
+
 async function businessIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
   if (!user) return null;
@@ -469,6 +475,59 @@ app.get('/api/business/summary', async (c) => {
     topCarteles: top.results || [],
     recentScans: recent.results || [],
   });
+});
+
+app.get('/api/admin/tenants', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede ver los comercios.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT id, type, name, slug, contact_email, phone, status, created_at
+    FROM tenants
+    ORDER BY created_at DESC
+    LIMIT 500
+  `).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    type: row.type,
+    name: row.name,
+    slug: row.slug,
+    contactEmail: row.contact_email,
+    phone: row.phone || undefined,
+    status: row.status,
+    createdAt: row.created_at,
+  })));
+});
+
+app.post('/api/admin/tenants/:id/suspend', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede suspender comercios.' } }, 403);
+  const tenantId = c.req.param('id');
+  const result = await c.env.DB.prepare(
+    "UPDATE tenants SET status = 'suspended' WHERE id = ? AND type != 'platform' AND status != 'suspended'"
+  ).bind(tenantId).run();
+  if (result.meta.changes !== 1) {
+    return c.json({ error: { code: 'NOT_FOUND_OR_UNCHANGED', message: 'No se encontró un comercio suspendible o ya estaba suspendido.' } }, 404);
+  }
+  await c.env.DB.prepare(
+    "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) VALUES (?, ?, 'tenant_suspended', ?)"
+  ).bind(crypto.randomUUID(), user.id, tenantId).run();
+  return c.json({ success: true });
+});
+
+app.post('/api/admin/tenants/:id/restore', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede restaurar comercios.' } }, 403);
+  const tenantId = c.req.param('id');
+  const result = await c.env.DB.prepare(
+    "UPDATE tenants SET status = 'active' WHERE id = ? AND type != 'platform' AND status != 'active'"
+  ).bind(tenantId).run();
+  if (result.meta.changes !== 1) {
+    return c.json({ error: { code: 'NOT_FOUND_OR_UNCHANGED', message: 'No se encontró un comercio restaurable o ya estaba activo.' } }, 404);
+  }
+  await c.env.DB.prepare(
+    "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) VALUES (?, ?, 'tenant_restored', ?)"
+  ).bind(crypto.randomUUID(), user.id, tenantId).run();
+  return c.json({ success: true });
 });
 
 app.get('/api/business/reports', async (c) => {
