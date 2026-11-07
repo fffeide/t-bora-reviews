@@ -237,6 +237,99 @@ async function businessIdentity(c: any) {
   return user;
 }
 
+
+async function manufacturerIdentity(c: any) {
+  const user = await authenticateRequest(c.req.raw, c.env);
+  if (!user || user.role !== 'manufacturer_admin' || user.tenant_type !== 'manufacturer') return null;
+  return user;
+}
+
+// Los datos del fabricante siempre se derivan de la membership autenticada.
+// Nunca se acepta manufacturerId del navegador como límite de seguridad.
+app.get('/api/manufacturer/summary', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede consultar este panel.' } }, 403);
+  const [businesses, stands, atRisk] = await Promise.all([
+    c.env.DB.prepare("SELECT COUNT(DISTINCT business_id) AS count FROM cartels WHERE manufacturer_id = ?").bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE manufacturer_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS count FROM (
+        SELECT c.business_id
+        FROM cartels c
+        LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0
+        WHERE c.manufacturer_id = ? AND c.status = 'active'
+        GROUP BY c.business_id
+        HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
+      )
+    `).bind(user.tenant_id).first<any>(),
+  ]);
+  return c.json({
+    businessesCount: Number(businesses?.count || 0),
+    activeCartelesCount: Number(stands?.count || 0),
+    atRiskCount: Number(atRisk?.count || 0),
+    // No existe todavía un ledger de suscripciones/cobros para calcular MRR.
+    mrr: null,
+  });
+});
+
+app.get('/api/manufacturer/businesses', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver los comercios de este fabricante.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT t.id, t.type, t.name, t.slug, t.contact_email, t.phone, t.status, t.created_at,
+      COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END) AS carteles_count
+    FROM tenants t
+    JOIN cartels c ON c.business_id = t.id
+    WHERE t.type = 'business' AND c.manufacturer_id = ?
+    GROUP BY t.id ORDER BY t.created_at DESC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id, type: row.type, name: row.name, slug: row.slug,
+    contactEmail: row.contact_email, phone: row.phone || '',
+    status: row.status, isPaused: row.status !== 'active',
+    createdAt: row.created_at, cartelesCount: Number(row.carteles_count || 0),
+  })));
+});
+
+app.get('/api/manufacturer/stands', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver los carteles de este fabricante.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT c.*, COUNT(s.id) AS scans_count, MAX(s.created_at) AS last_scanned_at
+    FROM cartels c
+    LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0
+    WHERE c.manufacturer_id = ? AND c.status NOT IN ('trash','replaced')
+    GROUP BY c.id ORDER BY c.created_at DESC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map(mapCartel));
+});
+
+app.get('/api/manufacturer/businesses/at-risk', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT t.id, t.name, t.contact_email, t.phone, t.status, t.created_at,
+      COUNT(DISTINCT c.id) AS carteles_count,
+      CAST(julianday('now') - julianday(MAX(s.created_at)) AS INTEGER) AS days_without_scans
+    FROM tenants t
+    JOIN cartels c ON c.business_id = t.id AND c.manufacturer_id = ?
+    LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0
+    WHERE t.type = 'business' AND c.status = 'active'
+    GROUP BY t.id
+    HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
+    ORDER BY MAX(s.created_at) ASC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    business: {
+      id: row.id, type: 'business', name: row.name,
+      contactEmail: row.contact_email, phone: row.phone || '',
+      status: row.status, createdAt: row.created_at,
+    },
+    daysWithoutScans: row.days_without_scans == null ? null : Number(row.days_without_scans),
+    cartelesCount: Number(row.carteles_count || 0),
+  })));
+});
+
 app.get('/api/business/stands', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a estos carteles.' } }, 403);
