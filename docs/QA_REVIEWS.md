@@ -1,0 +1,73 @@
+# QA checklist — Tábora Reviews
+
+Este checklist es requisito previo al merge y despliegue. No se deben marcar pruebas como aprobadas sin ejecutarlas contra un entorno de staging.
+
+## 1. Registro y acceso
+
+- [ ] Registro válido crea tenant, usuario y membership; no crea sesión antes de verificar el correo.
+- [ ] La contraseña se almacena como PBKDF2 con salt individual; nunca en texto plano.
+- [ ] El correo sale desde `reviews@tabora.ar`.
+- [ ] Token de verificación funciona una sola vez y vence a los 15 minutos.
+- [ ] Reutilizar token, token vencido o token manipulado devuelve error sin crear sesión.
+- [ ] Cuenta suspendida o tenant pausado no puede iniciar sesión.
+- [ ] Login por contraseña solo funciona con email verificado.
+- [ ] Magic link permite ingresar sin revelar si una cuenta existe.
+- [ ] Cookie de sesión incluye HttpOnly, Secure, SameSite=Lax, Path=/ y Domain=.tabora.ar.
+- [ ] Logout elimina la sesión en D1 y expira la cookie.
+- [ ] Login con contraseña incorrecta y usuario inexistente devuelve el mismo error.
+
+## 2. Seguridad y permisos
+
+- [ ] Escrituras API sin Origin o con Origin distinto del host reciben 403.
+- [ ] Un rol distinto de business_owner/business_staff no accede a endpoints de comercios.
+- [ ] Un comercio A no puede listar, consultar, editar, reemplazar, borrar ni probar carteles de un comercio B.
+- [ ] El servidor ignora businessId/tenantId enviados por el cliente y usa la membership autenticada.
+- [ ] Los endpoints no implementados devuelven 503; nunca devuelven datos demo.
+- [ ] Los contadores de rate limit son atómicos y no guardan email ni IP en claro.
+- [ ] Abuso de autenticación, violaciones de rol, escrituras cross-origin, errores internos y fallas D1 generan alerta deduplicada a `acceso@tabora.ar`.
+- [ ] Los mensajes de alerta no incluyen contraseñas, tokens, IP ni correo del usuario.
+- [ ] Revisar Cloudflare logs/retención de IP de red y documentarlo en privacidad.
+
+## 3. Destinos y redirecciones
+
+- [ ] Aceptar únicamente HTTPS en destinos oficiales de Google Maps/Reviews.
+- [ ] Rechazar HTTP, hosts externos, dominios lookalike, credenciales URL y puertos no estándar.
+- [ ] `r.tabora.ar/<shortCode>` llega al Worker antes de los assets SPA.
+- [ ] `reviews.tabora.ar/r/<shortCode>` mantiene compatibilidad con enlaces antiguos.
+- [ ] El QR nuevo contiene `?via=qr`; el enlace para programar NFC contiene `?via=nfc`.
+- [ ] Cambiar `target_url` no cambia `short_code`.
+- [ ] Redirect devuelve 302, Cache-Control no-store y Referrer-Policy no-referrer.
+- [ ] Cartel inactivo, en papelera, reemplazado o con canal deshabilitado no redirige.
+
+## 4. Métricas y reemplazos
+
+- [ ] Escaneo real registra solo cartel, canal y fecha; no IP, User-Agent, dispositivo ni ubicación.
+- [ ] Prueba manual crea `is_test=1` y no altera métricas reales.
+- [ ] Conteos de cartel y detalle agregan el historial de todo su `lineage_id`.
+- [ ] Reemplazo crea un código nuevo, conserva el destino/canales y mantiene historial.
+- [ ] El código anterior deja de redirigir.
+- [ ] Dos reemplazos concurrentes no pueden crear dos carteles sucesores.
+- [ ] El panel muestra visitas reales y no datos estimados como si fueran reales.
+
+## 5. Papelera y retención
+
+- [ ] Enviar a papelera fija `deleted_at`; restaurar vuelve a activo y limpia `deleted_at`.
+- [ ] La tarea diaria elimina un linaje solo cuando todas sus eliminaciones cumplen 30 días y no existe reemplazo activo.
+- [ ] Una eliminación más reciente reinicia la ventana de retención del linaje.
+- [ ] Verificar que el borrado elimina primero scans y luego carteles.
+
+## 6. Infraestructura y despliegue
+
+- [ ] `npm run lint` pasa.
+- [ ] `npm run lint:worker` pasa.
+- [ ] `npm run build` pasa.
+- [ ] `wrangler deploy --dry-run` empaqueta Worker y assets sin publicar.
+- [ ] Migraciones D1 aplicadas y registradas en `d1_migrations`.
+- [ ] D1 y KV son exclusivos de Reviews; no reutilizar bases de Tábora principal.
+- [ ] Configurar `RESEND_API_KEY` como Secret en el Worker; nunca en Git ni frontend.
+- [ ] Probar un correo de Reviews y una alerta de seguridad en staging.
+- [ ] Probar cron de limpieza en staging con datos sintéticos y confirmar que no borra linajes activos.
+
+## Pendientes conocidos
+
+Google OAuth real, administración, fabricantes, personal, reportes, alertas del panel y operaciones de Mercado Tábora siguen fuera del alcance de esta primera entrega. No habilitarlos hasta que tengan backend y autorización multi-tenant completos.
