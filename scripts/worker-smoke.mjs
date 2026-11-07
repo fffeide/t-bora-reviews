@@ -45,10 +45,22 @@ const legacyBits = await webcrypto.subtle.deriveBits(
 const legacyPasswordHash = ['pbkdf2', '120000', legacySalt.toString('base64'), Buffer.from(legacyBits).toString('base64')].join(String.fromCharCode(36));
 
 function wrangler(args) {
-  return execFileSync('npx', ['wrangler', ...args], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  console.log(`[smoke] wrangler ${args.join(' ')}`);
+  try {
+    const result = execFileSync('npx', ['wrangler', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 30000,
+    });
+    console.log('[smoke] wrangler completed');
+    return result;
+  } catch (error) {
+    const details = error instanceof Error ? error.message : String(error);
+    const stderr = error && typeof error === 'object' && 'stderr' in error
+      ? String(error.stderr || '')
+      : '';
+    throw new Error(`Wrangler command failed: ${args.join(' ')}. ${details}\\n${stderr}`);
+  }
 }
 
 async function waitForWorker(worker) {
