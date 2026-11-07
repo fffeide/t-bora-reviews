@@ -869,20 +869,6 @@ class HttpApiImpl implements ToqueApi {
     return this.request('/business/reviews');
   }
 
-  async connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile> {
-    return this.request('/business/reviews/calibration', {
-      method: 'POST',
-      body: JSON.stringify({ placeId }),
-    });
-  }
-
-  async calibrateReviews(placeId?: string): Promise<GoogleReviewsProfile> {
-    return this.request('/business/reviews/calibration', {
-      method: 'POST',
-      body: JSON.stringify({ placeId }),
-    });
-  }
-
   async getCartelDetail(cartelId: string): Promise<CartelDetailStats | null> {
     try {
       return await this.request<CartelDetailStats>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/detail`);

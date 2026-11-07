@@ -1026,39 +1026,8 @@ class MockApiImpl implements ToqueApi {
 
   // --- Reseñas de Google Ficha Oficial ---
 
-  async getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile> {
-    const stored = sessionStorage.getItem(`toque_gprofile_${businessId}`);
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        // fallback
-      }
-    }
-    // Por defecto el negocio demo tiene su ficha conectada con datos verosímiles
-    return {
-      isConnected: true,
-      businessName: 'Café de la Esquina',
-      placeId: 'ChIJN1t_tDeuEmsRUsoyG83frY4',
-      rating: 4.8,
-      reviewCount: 432,
-      newReviewsThisMonth: 18,
-      ratingEvolution: 0.2,
-    };
-  }
-
-  async connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile> {
-    const profile: GoogleReviewsProfile = {
-      isConnected: true,
-      businessName: 'Café de la Esquina',
-      placeId,
-      rating: 4.8,
-      reviewCount: 432,
-      newReviewsThisMonth: 18,
-      ratingEvolution: 0.1,
-    };
-    sessionStorage.setItem(`toque_gprofile_${businessId}`, JSON.stringify(profile));
-    return profile;
+  async getGoogleReviewsProfile(): Promise<GoogleReviewsProfile> {
+    return { isConnected: false };
   }
 
   // --- Detalle Extendido de Cartel ---
