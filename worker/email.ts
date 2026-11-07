@@ -69,3 +69,16 @@ export async function sendTransactionalEmail(
     return { ok: false, code: 'RESEND_REJECTED' };
   }
 }
+
+/** Las alertas de seguridad siempre llegan al buzón operativo fijo. */
+export async function sendSecurityAlert(
+  env: MailEnvironment,
+  subject: string,
+  text: string,
+): Promise<MailResult> {
+  return sendTransactionalEmail(env, 'security', {
+    to: 'acceso@tabora.ar',
+    subject: `[Tábora Seguridad] ${subject.slice(0, 140)}`,
+    text: text.slice(0, 12000),
+  });
+}
