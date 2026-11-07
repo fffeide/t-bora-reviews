@@ -103,7 +103,14 @@ async function redirectCartel(c: any, shortCode: string) {
   c.executionCtx.waitUntil(
     c.env.DB.prepare(
       "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, ?, datetime('now'))"
-    ).bind(crypto.randomUUID(), cartel.id, channel).run().catch(() => undefined)
+    ).bind(crypto.randomUUID(), cartel.id, channel).run().catch(() =>
+      securityAlertOnce(
+        c.env,
+        `security:scan-write:${new Date().toISOString().slice(0, 13)}`,
+        'Falló el registro de una interacción de Reviews',
+        `El Worker no pudo guardar una interacción de un cartel. Momento: ${new Date().toISOString()}. La redirección se completó; no se incluyeron identificadores ni datos personales.`,
+      )
+    )
   );
   return c.redirect(cartel.target_url, 302, {
     'Cache-Control': 'no-store',
