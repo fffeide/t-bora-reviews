@@ -62,7 +62,7 @@ Pendiente: ampliar las pruebas cross-tenant a cada endpoint, especialmente fabri
 
 ## 4. Autenticación y seguridad implementadas
 
-- Contraseñas almacenadas con PBKDF2-HMAC-SHA256, salt aleatorio y 600.000 iteraciones para nuevos hashes.
+- Contraseñas nuevas: mínimo 15 caracteres, PBKDF2-HMAC-SHA256, salt aleatorio y 600.000 iteraciones.
 - Hashes anteriores siguen siendo válidos y se actualizan al iniciar sesión correctamente.
 - Verificación de hashes antiguos realiza trabajo adicional para mantener un coste mínimo comparable y reducir diferencias de tiempo.
 - Magic links aleatorios, de un solo uso y con expiración.
@@ -125,8 +125,8 @@ No mostrar ni prometer reportes programados como funcionalidad activa hasta impl
 
 ## 7. Rendimiento y observabilidad
 
-- El build frontend genera un bundle JS de aproximadamente 922,5 kB minificado y emite advertencia por superar 500 kB.
-- Conviene dividir rutas y módulos con lazy loading y revisar dependencias pesadas.
+- Se aplicó lazy loading a las rutas: el entry JS bajó de aproximadamente 922,5 kB a 350,7 kB minificados (108,3 kB gzip); el chunk React queda en 120,9 kB.
+- El build ya no emite advertencia de chunks superiores a 500 kB. Conviene seguir midiendo LCP/INP en móviles reales.
 - Wrangler tiene observability habilitada, pero invocation_logs y persist están desactivados; no hay historial persistente de logs de invocación.
 - Logpush está desactivado en el Worker de producción actual.
 - Definir métricas, alertas, retención y procedimiento de respuesta antes de producción.
