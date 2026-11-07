@@ -502,15 +502,17 @@ app.post('/api/admin/tenants/:id/suspend', async (c) => {
   const user = await platformIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede suspender comercios.' } }, 403);
   const tenantId = c.req.param('id');
-  const result = await c.env.DB.prepare(
-    "UPDATE tenants SET status = 'suspended' WHERE id = ? AND type != 'platform' AND status != 'suspended'"
-  ).bind(tenantId).run();
-  if (result.meta.changes !== 1) {
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(
+      "UPDATE tenants SET status = 'suspended' WHERE id = ? AND type != 'platform' AND status != 'suspended'"
+    ).bind(tenantId),
+    c.env.DB.prepare(
+      "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) SELECT ?, ?, 'tenant_suspended', ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), user.id, tenantId),
+  ]);
+  if (results[0].meta.changes !== 1) {
     return c.json({ error: { code: 'NOT_FOUND_OR_UNCHANGED', message: 'No se encontró un comercio suspendible o ya estaba suspendido.' } }, 404);
   }
-  await c.env.DB.prepare(
-    "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) VALUES (?, ?, 'tenant_suspended', ?)"
-  ).bind(crypto.randomUUID(), user.id, tenantId).run();
   return c.json({ success: true });
 });
 
@@ -518,15 +520,17 @@ app.post('/api/admin/tenants/:id/restore', async (c) => {
   const user = await platformIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede restaurar comercios.' } }, 403);
   const tenantId = c.req.param('id');
-  const result = await c.env.DB.prepare(
-    "UPDATE tenants SET status = 'active' WHERE id = ? AND type != 'platform' AND status != 'active'"
-  ).bind(tenantId).run();
-  if (result.meta.changes !== 1) {
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(
+      "UPDATE tenants SET status = 'active' WHERE id = ? AND type != 'platform' AND status != 'active'"
+    ).bind(tenantId),
+    c.env.DB.prepare(
+      "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) SELECT ?, ?, 'tenant_restored', ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), user.id, tenantId),
+  ]);
+  if (results[0].meta.changes !== 1) {
     return c.json({ error: { code: 'NOT_FOUND_OR_UNCHANGED', message: 'No se encontró un comercio restaurable o ya estaba activo.' } }, 404);
   }
-  await c.env.DB.prepare(
-    "INSERT INTO platform_audit_logs (id, actor_user_id, action, target_tenant_id) VALUES (?, ?, 'tenant_restored', ?)"
-  ).bind(crypto.randomUUID(), user.id, tenantId).run();
   return c.json({ success: true });
 });
 
