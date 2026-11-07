@@ -136,6 +136,7 @@ class HttpApiImpl implements ToqueApi {
   private normalizeCartel(raw: any): Cartel {
     const isTrash = raw.status === 'trash' || raw.estado === 'retirado' || Boolean(raw.deletedAt);
     const isActive = raw.status === 'active' || raw.estado === 'activo';
+    const isReplaced = raw.status === 'replaced';
 
     return {
       id: String(raw.id || raw.slug || ''),
@@ -148,8 +149,10 @@ class HttpApiImpl implements ToqueApi {
       targetUrl: String(raw.targetUrl || raw.destino_url || ''),
       nfcEnabled: raw.nfcEnabled !== false,
       qrEnabled: raw.qrEnabled !== false,
-      status: isTrash ? 'trash' : isActive ? 'active' : 'inactive',
-      replacedByCartelId: raw.replacedByCartelId || raw.replaced_by,
+      status: isTrash ? 'trash' : isReplaced ? 'replaced' : isActive ? 'active' : 'inactive',
+      replacedByCartelId: raw.replacedByCartelId || raw.replaced_by_cartel_id || raw.replaced_by,
+      replacedCartelId: raw.replacedCartelId || raw.replaced_cartel_id,
+      replacementReason: raw.replacementReason || raw.replacement_reason,
       deletedAt: raw.deletedAt || raw.deleted_at,
       createdAt: raw.createdAt || raw.created_at || raw.ts_utc || new Date().toISOString(),
       lastScannedAt: raw.lastScannedAt || raw.last_scanned_at,
