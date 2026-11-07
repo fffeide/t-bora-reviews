@@ -8,6 +8,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 - [ ] La contraseña se almacena como PBKDF2 con salt individual; nunca en texto plano.
 - [ ] El correo sale desde `reviews@tabora.ar`.
 - [ ] Token de verificación funciona una sola vez y vence a los 15 minutos.
+- [ ] Abrir/previsualizar el enlace sin pulsar «Confirmar correo y entrar» no consume el token; la confirmación se hace mediante POST explícito.
 - [ ] Reutilizar token, token vencido o token manipulado devuelve error sin crear sesión.
 - [ ] Cuenta suspendida o tenant pausado no puede iniciar sesión.
 - [ ] Login por contraseña solo funciona con email verificado.
@@ -23,7 +24,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 - [ ] Un comercio A no puede listar, consultar, editar, reemplazar, borrar ni probar carteles de un comercio B.
 - [ ] El servidor ignora businessId/tenantId enviados por el cliente y usa la membership autenticada.
 - [ ] Los endpoints no implementados devuelven 503; nunca devuelven datos demo.
-- [ ] Los contadores de rate limit son atómicos y no guardan email ni IP en claro.
+- [ ] Los contadores de rate limit son atómicos, guardan solo hash de identidad y no guardan email ni IP en claro.
 - [ ] Abuso de autenticación, violaciones de rol, escrituras cross-origin, errores internos y fallas D1 generan alerta deduplicada a `acceso@tabora.ar`.
 - [ ] Los mensajes de alerta no incluyen contraseñas, tokens, IP ni correo del usuario.
 - [ ] Revisar Cloudflare logs/retención de IP de red y documentarlo en privacidad.
