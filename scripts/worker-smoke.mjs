@@ -36,8 +36,15 @@ function wrangler(args) {
   });
 }
 
-async function waitForWorker() {
+async function waitForWorker(worker) {
+  let output = '';
+  worker.stdout?.on('data', (chunk) => { output = (output + chunk.toString()).slice(-6000); });
+  worker.stderr?.on('data', (chunk) => { output = (output + chunk.toString()).slice(-6000); });
+
   for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (worker.exitCode !== null) {
+      throw new Error(`Wrangler terminó antes de iniciar (código ${worker.exitCode}).\\n${output || 'Sin salida de diagnóstico.'}`);
+    }
     try {
       const response = await fetch(baseUrl + '/healthz');
       if (response.status === 200) return;
@@ -46,7 +53,7 @@ async function waitForWorker() {
     }
     await delay(500);
   }
-  throw new Error('El Worker local no respondió en /healthz.');
+  throw new Error(`El Worker local no respondió en /healthz. Salida de Wrangler:\\n${output || 'Sin salida de diagnóstico.'}`);
 }
 
 function queryHasPass(sql) {
@@ -107,10 +114,10 @@ wrangler([
 const worker = spawn('npx', [
   'wrangler', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
   '--ip', '127.0.0.1', '--port', '8787',
-], { stdio: 'ignore' });
+], { stdio: ['ignore', 'pipe', 'pipe'] });
 
 try {
-  await waitForWorker();
+  await waitForWorker(worker);
 
   const health = await fetch(baseUrl + '/healthz');
   assert.equal(health.status, 200, 'Health check should succeed with local D1.');
