@@ -107,7 +107,7 @@ function sessionCookie(value: string, maxAge: number, insecureLocal = false): st
 async function rateAllowed(env: AuthBindings, email: string, action: string): Promise<boolean> {
   // Atomic D1 counter keyed by a one-way hash; no raw email or IP is persisted.
   const keyHash = await sha256(`${action}:${email}`);
-  const result = await env.DB.prepare(`
+  const result = await (env.DB.prepare(`
     INSERT INTO auth_rate_limits (key_hash, action, window_start, attempts)
     VALUES (?, ?, datetime('now'), 1)
     ON CONFLICT(key_hash) DO UPDATE SET
@@ -120,7 +120,7 @@ async function rateAllowed(env: AuthBindings, email: string, action: string): Pr
         ELSE auth_rate_limits.window_start
       END
     RETURNING attempts
-  `).bind(keyHash, action).first() as Promise<{ attempts: number } | null>;
+  `).bind(keyHash, action).first() as Promise<{ attempts: number } | null>);
 
   if ((result?.attempts || 0) > 5) {
     const alertKey = `security:auth-alert:${keyHash}`;
@@ -339,7 +339,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const raw = cookieValue(c.req.raw, 'tabora_session');
     if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
     const hash = await sha256(raw);
-    const row = await c.env.DB.prepare(`
+    const row = await (c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
              t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
@@ -350,7 +350,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
       ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
       LIMIT 1
-    `).bind(hash).first() as Promise<AuthUserRow | null>;
+    `).bind(hash).first() as Promise<AuthUserRow | null>);
     if (!row) return jsonError(c, 401, 'SESSION_EXPIRED', 'La sesión venció. Volvé a ingresar.');
     return c.json(publicIdentity(row));
   });
