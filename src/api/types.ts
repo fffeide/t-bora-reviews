@@ -200,7 +200,7 @@ export interface GoogleReviewsProfile {
 export interface CartelTimelineEvent {
   id: string;
   cartelId: string;
-  type: 'created' | 'first_scan' | 'alert' | 'replaced' | 'url_updated';
+  type: 'created' | 'first_scan' | 'scan' | 'alert' | 'replaced' | 'url_updated';
   title: string;
   description: string;
   timestamp: string;
@@ -214,11 +214,7 @@ export interface CartelDetailStats {
   qrScans: number;
   peakHour: string; // ej. "13:30 h y 21:00 h"
   peakDay: string;  // ej. "Viernes y Sábados"
-  devices: {
-    androidPercentage: number;
-    iosPercentage: number;
-  };
-  approximateCity: string; // ej. "Buenos Aires (CABA)"
+  privacyMessage: string;
   timeline: CartelTimelineEvent[];
 }
 
