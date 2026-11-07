@@ -453,6 +453,7 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
       SELECT id FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})
     )`),
     env.DB.prepare(`DELETE FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})`),
+    env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_start < datetime('now', '-1 day')"),
   ]);
 }
 
