@@ -24,6 +24,18 @@ async function securityAlertOnce(env: Env, key: string, subject: string, message
   }
 }
 
+// Protección CSRF: las operaciones con sesión solo aceptan el origen exacto del host actual.
+app.use('/api/*', async (c, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) {
+    const origin = c.req.header('Origin');
+    const requestOrigin = new URL(c.req.url).origin;
+    if (!origin || origin !== requestOrigin) {
+      return c.json({ error: { code: 'INVALID_ORIGIN', message: 'Origen de solicitud no permitido.' } }, 403);
+    }
+  }
+  await next();
+});
+
 registerAuthRoutes(app);
 
 app.onError(async (_error, c) => {
