@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+
+const loginSource = readFileSync(new URL('../src/features/auth/LoginView.tsx', import.meta.url), 'utf8');
+const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.tsx', import.meta.url), 'utf8');
+assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
+assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
+assert.equal(loginSource.includes("searchParams.has('pass')"), true, 'Legacy URLs containing passwords must be sanitized.');
 
 const baseUrl = 'http://127.0.0.1:8787';
 const targetUrl = 'https://search.google.com/local/writereview?placeid=QA_SMOKE_TEST';
