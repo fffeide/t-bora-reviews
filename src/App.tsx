@@ -1,19 +1,29 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
-
 import { AppLayout } from './components/layout/AppLayout';
-import { LandingView } from './features/public/LandingView';
-import { PricingView } from './features/public/PricingView';
-import { LoginView } from './features/auth/LoginView';
-import { RegisterView } from './features/auth/RegisterView';
-import { ArrepentimientoView } from './features/public/ArrepentimientoView';
-import { UiGalleryView } from './features/public/UiGalleryView';
-import { LegalPageView } from './features/public/LegalPageView';
-import { NotFoundView } from './features/public/NotFoundView';
-import { RedirectScanView } from './features/public/RedirectScanView';
+import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
+
+const LandingView = lazy(() => import('./features/public/LandingView').then(m => ({ default: m.LandingView })));
+const PricingView = lazy(() => import('./features/public/PricingView').then(m => ({ default: m.PricingView })));
+const LoginView = lazy(() => import('./features/auth/LoginView').then(m => ({ default: m.LoginView })));
+const RegisterView = lazy(() => import('./features/auth/RegisterView').then(m => ({ default: m.RegisterView })));
+const ArrepentimientoView = lazy(() => import('./features/public/ArrepentimientoView').then(m => ({ default: m.ArrepentimientoView })));
+const UiGalleryView = lazy(() => import('./features/public/UiGalleryView').then(m => ({ default: m.UiGalleryView })));
+const LegalPageView = lazy(() => import('./features/public/LegalPageView').then(m => ({ default: m.LegalPageView })));
+const NotFoundView = lazy(() => import('./features/public/NotFoundView').then(m => ({ default: m.NotFoundView })));
+const RedirectScanView = lazy(() => import('./features/public/RedirectScanView').then(m => ({ default: m.RedirectScanView })));
+const BusinessDashboard = lazy(() => import('./features/business/BusinessDashboard').then(m => ({ default: m.BusinessDashboard })));
+const CartelesView = lazy(() => import('./features/business/CartelesView').then(m => ({ default: m.CartelesView })));
+const ChannelsView = lazy(() => import('./features/business/ChannelsView').then(m => ({ default: m.ChannelsView })));
+const ReportsView = lazy(() => import('./features/business/ReportsView').then(m => ({ default: m.ReportsView })));
+const StaffView = lazy(() => import('./features/business/StaffView').then(m => ({ default: m.StaffView })));
+const AccountView = lazy(() => import('./features/business/AccountView').then(m => ({ default: m.AccountView })));
+const ManufacturerDashboard = lazy(() => import('./features/manufacturer/ManufacturerDashboard').then(m => ({ default: m.ManufacturerDashboard })));
+const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const StatusPageView = lazy(() => import('./features/status/StatusPageView').then(m => ({ default: m.StatusPageView })));
 
 import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
 
@@ -46,6 +56,7 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter>
+            <Suspense fallback={<div role="status" className="min-h-screen grid place-items-center text-sm text-white/70">Cargando Tábora Reviews...</div>}>
             <Routes>
               {/* Página Principal (Home con Hero RIVR + Secciones Toque) */}
               <Route path="/" element={<LandingView />} />
@@ -123,6 +134,7 @@ export default function App() {
               {/* 404 No Encontrado */}
               <Route path="*" element={<NotFoundView />} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
         </ToastProvider>
       </AuthProvider>
