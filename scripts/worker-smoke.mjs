@@ -577,7 +577,6 @@ try {
   worker.kill('SIGTERM');
   await delay(300);
 }
- + legacySalt.toString('base64') + '
 function wrangler(args) {
   return execFileSync('npx', ['wrangler', ...args], {
     encoding: 'utf8',
