@@ -123,7 +123,7 @@ export interface ToqueApi {
   updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig>;
 
   // --- Reseñas de Google y Calibración ---
-  getGoogleReviewsProfile(): Promise<GoogleReviewsProfile>;
+  getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile>;
   startGoogleBusinessOAuth?(): Promise<{ authorizationUrl: string }>;
   getGoogleBusinessConnection?(): Promise<GoogleBusinessConnection>;
   listGoogleBusinessAccounts?(): Promise<GoogleBusinessAccount[]>;
