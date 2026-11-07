@@ -91,7 +91,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 function cookieValue(request: Request, name: string): string | null {
   const cookie = request.headers.get('Cookie') || '';
   const part = cookie.split(';').map((item) => item.trim()).find((item) => item.startsWith(name + '='));
-  return part ? decodeURIComponent(part.slice(name.length + 1)) : null;
+  return part ? part.slice(name.length + 1) : null;
 }
 
 function sessionCookie(value: string, maxAge: number, insecureLocal = false): string {
