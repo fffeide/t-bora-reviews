@@ -390,6 +390,33 @@ app.get('/api/manufacturer/stands', async (c) => {
   return c.json((rows.results || []).map(mapCartel));
 });
 
+
+app.patch('/api/manufacturer/businesses/:id', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede actualizar comercios de su red.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || Object.keys(body).length !== 1 || !['active', 'paused'].includes(body.status)) {
+    return c.json({ error: { code: 'INVALID_STATUS', message: 'El estado debe ser active o paused.' } }, 400);
+  }
+  const status = body.status === 'paused' ? 'suspended' : 'active';
+  const result = await c.env.DB.prepare(`
+    UPDATE tenants SET status = ?
+    WHERE id = ? AND type = 'business' AND manufacturer_id = ? AND status != ?
+  `).bind(status, c.req.param('id'), user.tenant_id, status).run();
+  if (result.meta.changes !== 1) {
+    const existing = await c.env.DB.prepare('SELECT id FROM tenants WHERE id = ? AND type = \'business\' AND manufacturer_id = ?')
+      .bind(c.req.param('id'), user.tenant_id).first();
+    if (!existing) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese comercio dentro de tu red.' } }, 404);
+  }
+  const row = await c.env.DB.prepare('SELECT id, type, name, slug, contact_email, phone, status, created_at FROM tenants WHERE id = ?')
+    .bind(c.req.param('id')).first<any>();
+  return c.json({
+    id: row.id, type: row.type, name: row.name, slug: row.slug,
+    contactEmail: row.contact_email, phone: row.phone || '',
+    status: row.status, isPaused: row.status !== 'active', createdAt: row.created_at,
+  });
+});
+
 app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
