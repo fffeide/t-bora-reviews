@@ -544,20 +544,36 @@ class HttpApiImpl implements ToqueApi {
     return this.getManufacturerPlan(manufacturerId);
   }
 
-  async listReplacementOrders(manufacturerId: string): Promise<ReplacementOrder[]> {
+  async listReplacementOrders(_manufacturerId: string): Promise<ReplacementOrder[]> {
     const res = await this.request<any[]>('/manufacturer/restock-requests');
-    return (res || []).map((o) => ({
-      id: String(o.id || ''),
-      businessId: String(o.businessId || ''),
-      businessName: String(o.businessName || 'Comercio'),
-      cartelId: String(o.cartelId || o.standId || ''),
-      cartelName: String(o.cartelName || 'Cartel'),
-      shortCode: String(o.shortCode || ''),
-      reason: o.reason || 'broken',
-      status: o.status || 'pending',
-      requestedAt: o.requestedAt || o.created_at || new Date().toISOString(),
-      completedAt: o.completedAt,
-    }));
+    if (!Array.isArray(res)) {
+      throw new HttpApiError('El servidor no devolvió una lista de reposiciones válida.', 502, 'INVALID_REPLACEMENT_ORDERS_RESPONSE');
+    }
+    return res.map((o) => {
+      const reason = o?.reason;
+      const status = o?.status;
+      const requestedAt = o?.requestedAt || o?.created_at;
+      if (typeof o?.id !== 'string' || typeof o?.businessId !== 'string' ||
+          typeof o?.cartelId !== 'string' || typeof o?.cartelName !== 'string' ||
+          typeof o?.shortCode !== 'string' ||
+          !['broken', 'lost', 'chip_failure', 'design_update'].includes(reason) ||
+          !['pending', 'in_progress', 'completed'].includes(status) ||
+          typeof requestedAt !== 'string') {
+        throw new HttpApiError('El servidor devolvió una reposición con datos incompletos.', 502, 'INVALID_REPLACEMENT_ORDER');
+      }
+      return {
+        id: o.id,
+        businessId: o.businessId,
+        businessName: typeof o.businessName === 'string' ? o.businessName : '',
+        cartelId: o.cartelId,
+        cartelName: o.cartelName,
+        shortCode: o.shortCode,
+        reason,
+        status,
+        requestedAt,
+        completedAt: typeof o.completedAt === 'string' ? o.completedAt : undefined,
+      };
+    });
   }
 
   async updateReplacementOrderStatus(
@@ -571,16 +587,26 @@ class HttpApiImpl implements ToqueApi {
     return res;
   }
 
-  async listManufacturerStaff(manufacturerId: string): Promise<ManufacturerStaffUser[]> {
+  async listManufacturerStaff(_manufacturerId: string): Promise<ManufacturerStaffUser[]> {
     const res = await this.request<any[]>('/manufacturer/users');
-    return (res || []).map((u) => ({
-      id: String(u.id || ''),
-      name: String(u.name || ''),
-      email: String(u.email || ''),
-      role: u.role || 'viewer',
-      isBackupAdmin: Boolean(u.isBackupAdmin),
-      addedAt: u.addedAt || u.created_at || new Date().toISOString(),
-    }));
+    if (!Array.isArray(res)) {
+      throw new HttpApiError('El servidor no devolvió una lista de usuarios válida.', 502, 'INVALID_MANUFACTURER_STAFF_RESPONSE');
+    }
+    return res.map((u) => {
+      if (typeof u?.id !== 'string' || typeof u?.name !== 'string' ||
+          typeof u?.email !== 'string' || !['owner', 'admin', 'viewer'].includes(u?.role) ||
+          typeof (u?.addedAt || u?.created_at) !== 'string') {
+        throw new HttpApiError('El servidor devolvió un usuario de fabricante con datos incompletos.', 502, 'INVALID_MANUFACTURER_STAFF');
+      }
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        isBackupAdmin: u.isBackupAdmin === true,
+        addedAt: u.addedAt || u.created_at,
+      };
+    });
   }
 
   async addManufacturerStaff(
