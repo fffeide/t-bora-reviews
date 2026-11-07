@@ -152,7 +152,15 @@ function mapCartel(row: any) {
 async function businessIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
   if (!user) return null;
-  if (!['business_owner', 'business_staff'].includes(user.role) || user.tenant_type !== 'business') return null;
+  if (!['business_owner', 'business_staff'].includes(user.role) || user.tenant_type !== 'business') {
+    c.executionCtx.waitUntil(securityAlertOnce(
+      c.env,
+      `security:role-denied:${new Date().toISOString().slice(0, 13)}`,
+      'Acceso bloqueado por permisos de Reviews',
+      `Una sesión autenticada intentó acceder a una operación reservada a comercios. Momento: ${new Date().toISOString()}. No se incluyeron usuario, tenant ni identificadores.`,
+    ));
+    return null;
+  }
   return user;
 }
 
