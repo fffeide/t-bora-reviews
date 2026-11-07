@@ -30,7 +30,9 @@
     }
   ],
   "vars": {
-    "APP_BASE_URL": "https://reviews.tabora.ar"
+    "APP_BASE_URL": "https://reviews.tabora.ar",
+    "MAIL_FROM_REVIEWS": "Tábora Reviews <reviews@tabora.ar>",
+    "MAIL_FROM_SECURITY": "Tábora Seguridad <acceso@tabora.ar>"
   },
   "observability": {
     "enabled": true,
