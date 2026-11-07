@@ -4,6 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-06",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    { "pattern": "reviews.tabora.ar", "custom_domain": true },
+    { "pattern": "r.tabora.ar", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -25,8 +29,7 @@
     }
   ],
   "vars": {
-    "APP_BASE_URL": "https://reviews.tabora.ar",
-    "MAIL_FROM": "Tábora <hola@tabora.ar>"
+    "APP_BASE_URL": "https://reviews.tabora.ar"
   },
   "observability": {
     "enabled": true,
