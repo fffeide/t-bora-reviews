@@ -17,8 +17,10 @@ const app = new Hono<{ Bindings: Env }>();
 async function securityAlertOnce(env: Env, key: string, subject: string, message: string): Promise<void> {
   try {
     if (await env.KV.get(key)) return;
-    await env.KV.put(key, 'sent', { expirationTtl: 3600 });
-    await sendSecurityAlert(env, subject, message);
+    const result = await sendSecurityAlert(env, subject, message);
+    await env.KV.put(key, result.ok ? 'sent' : 'delivery-failed', {
+      expirationTtl: result.ok ? 3600 : 300,
+    });
   } catch {
     // La alerta nunca debe empeorar una falla del servicio.
   }
