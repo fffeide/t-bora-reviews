@@ -18,7 +18,7 @@ import { api } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatNumber, formatDateTime } from '../../lib/formatters';
-import { getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 import {
   Smartphone,
   QrCode,
@@ -80,7 +80,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
   if (!cartel) return null;
 
   const urlValidation = validateGoogleReviewUrl(targetUrl);
-  const shortUrl = getShortUrl(cartel.shortCode);
+  const shortUrl = getNfcUrl(cartel.shortCode);
   const shortUrlDisplay = getShortUrlDisplay(cartel.shortCode);
 
   const handleCopyShortCode = () => {
