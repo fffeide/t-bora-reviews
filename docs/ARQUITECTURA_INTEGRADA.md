@@ -46,7 +46,7 @@ La prioridad operativa actual es Tábora Reviews. Mercado Tábora permanece dent
 - El frontend usa la API HTTP por defecto; el adaptador Firestore no forma parte del bundle activo.
 - Las reglas legacy de Firestore deniegan acceso directo desde clientes. No habilitar escrituras directas desde el navegador.
 - Registro con contraseña PBKDF2, verificación por enlace de un solo uso (token almacenado como hash y expiración de 15 minutos), sesiones opacas con hash en D1 y cookie HttpOnly/Secure/SameSite=Lax.
-- Límite de intentos por combinación de identidad/IP y por IP mediante KV. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
+- Límite de intentos atómico en D1 por combinación de identidad/IP y por IP; KV se usa solo para deduplicar alertas. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
 - Correo transaccional de Reviews usa `reviews@tabora.ar`; alertas de seguridad usan `acceso@tabora.ar`.
 - La autorización multi-tenant se realiza en el Worker y filtra carteles por `business_id`; D1 no dispone de RLS nativa.
 - Los enlaces permanentes son `https://r.tabora.ar/<shortCode>`. El destino puede actualizarse sin cambiar el código. Los QR se generan con `?via=qr` y los chips NFC se programan con `?via=nfc`.
