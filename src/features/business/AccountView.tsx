@@ -676,7 +676,7 @@ export const AccountView: React.FC = () => {
         </form>
       </Card>
 
-      {!isManufacturer && <GoogleBusinessConnectionCard />}
+      {!isManufacturer && user?.role === 'business_owner' && <GoogleBusinessConnectionCard />}
 
       {/* 3. COLOR DE ACENTO DE MARCA CON PICKER Y HEX (Puntos 14) */}
       <Card className="p-6 space-y-6 border-white/20 bg-white/10 backdrop-blur-md">
