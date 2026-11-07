@@ -30,6 +30,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const MAGIC_SECONDS = 60 * 15;
 const PBKDF2_ITERATIONS = 120000;
+const DUMMY_PASSWORD_HASH = 'pbkdf2$120000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 function jsonError(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -301,8 +302,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
-    if (!user || !user.email_verified_at || !user.password_hash ||
-        !await verifyPassword(password, user.password_hash)) {
+    const passwordValid = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
+    if (!user || !user.email_verified_at || !user.password_hash || !passwordValid) {
       return jsonError(c, 401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
     }
     await issueSession(c, user.id);
