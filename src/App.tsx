@@ -25,22 +25,6 @@ const ManufacturerDashboard = lazy(() => import('./features/manufacturer/Manufac
 const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const StatusPageView = lazy(() => import('./features/status/StatusPageView').then(m => ({ default: m.StatusPageView })));
 
-import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
-
-// Business views (wrapped inside AppLayout)
-import { BusinessDashboard } from './features/business/BusinessDashboard';
-import { CartelesView } from './features/business/CartelesView';
-import { ChannelsView } from './features/business/ChannelsView';
-import { ReportsView } from './features/business/ReportsView';
-import { StaffView } from './features/business/StaffView';
-import { AccountView } from './features/business/AccountView';
-
-// Manufacturer view (wrapped inside AppLayout)
-import { ManufacturerDashboard } from './features/manufacturer/ManufacturerDashboard';
-
-// Super Admin & Status views
-import { AdminDashboard } from './features/admin/AdminDashboard';
-import { StatusPageView } from './features/status/StatusPageView';
 
 // Redirección dinámica según el rol del usuario
 const DynamicPanelRedirect: React.FC = () => {
