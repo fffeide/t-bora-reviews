@@ -130,7 +130,7 @@ export const RegisterView: React.FC = () => {
             </Link>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Creá tu cuenta en Toque
+            Creá tu cuenta en Tábora Reviews
           </h1>
           <p className="text-xs text-white/70 max-w-sm mx-auto">
             Configurá tu acceso y empezá a medir toques y opiniones en tiempo real.
