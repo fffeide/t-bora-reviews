@@ -120,3 +120,15 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] Un tenant de tipo `platform` nunca puede suspenderse ni restaurarse desde estas rutas.
 - [ ] Suspender un tenant impide autenticar sus membresías mientras dure la suspensión; restaurarlo vuelve a habilitarlas.
 - [ ] Los cambios de estado no eliminan datos.
+
+
+## Gestión de personal y atribución de QR
+
+- El titular puede crear, editar y desactivar colaboradores; personal con rol `business_staff` no puede administrar el roster.
+- Cada colaborador activo recibe un código QR/enlace corto único, distinto de los códigos de carteles.
+- Los escaneos del QR personal se guardan como interacciones reales asociadas al colaborador y al comercio; el destino es el enlace de Google del cartel activo del comercio.
+- Los conteos mensuales se calculan desde `scans` reales y excluyen pruebas.
+- Desactivar un colaborador conserva el historial de escaneos, pero invalida su enlace. No se eliminan registros históricos.
+- Las consultas y escrituras quedan limitadas al tenant autenticado; no se confía en un `businessId` enviado por el cliente.
+- La migración `0011_business_staff.sql` agrega el roster y la referencia opcional `scans.staff_id`; no está aplicada a D1 remota.
+- La atribución registra que se usó el QR del colaborador, no identifica al cliente ni condiciona su reseña. No se ofrecen premios a clientes por calificaciones.
