@@ -279,7 +279,6 @@ export interface StatsSummary {
   totalScans: number;
   nfcScans: number;
   qrScans: number;
-  potentialReviewsEstimate: number; // 28% de escaneos según benchmark gastronómico y comercial
   activeCartelesCount: number;
   scansByDay: {
     date: string; // dd/mm
