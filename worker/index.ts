@@ -115,6 +115,8 @@ function mapCartel(row: any) {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    scansCount: Number(row.scans_count || 0),
+    lastScannedAt: row.last_scanned_at || undefined,
     replacedByCartelId: row.replaced_by_cartel_id || undefined,
     replacedCartelId: row.replaced_cartel_id || undefined,
     replacementReason: row.replacement_reason || undefined,
@@ -133,7 +135,13 @@ app.get('/api/business/stands', async (c) => {
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a estos carteles.' } }, 403);
   const includeTrash = c.req.query('includeTrash') === 'true';
   const rows = await c.env.DB.prepare(
-    `SELECT * FROM cartels WHERE business_id = ? ${includeTrash ? '' : "AND status <> 'trash'"} ORDER BY created_at DESC`
+    `SELECT c.*, COUNT(s.id) AS scans_count, MAX(s.created_at) AS last_scanned_at
+     FROM cartels c
+     LEFT JOIN cartels related ON related.business_id = c.business_id
+       AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id)
+     LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0
+     WHERE c.business_id = ? ${includeTrash ? '' : "AND c.status NOT IN ('trash','replaced')"}
+     GROUP BY c.id ORDER BY c.created_at DESC`
   ).bind(user.tenant_id).all();
   return c.json((rows.results || []).map(mapCartel));
 });
@@ -240,7 +248,13 @@ app.get('/api/business/stands/:id', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a este cartel.' } }, 403);
   const row = await c.env.DB.prepare(
-    'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+    `SELECT c.*, COUNT(s.id) AS scans_count, MAX(s.created_at) AS last_scanned_at
+     FROM cartels c
+     LEFT JOIN cartels related ON related.business_id = c.business_id
+       AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id)
+     LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0
+     WHERE (c.id = ? OR c.short_code = ?) AND c.business_id = ?
+     GROUP BY c.id LIMIT 1`
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first();
   return row ? c.json(mapCartel(row)) : c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
 });
