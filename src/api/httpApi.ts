@@ -682,6 +682,11 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
+  async listManufacturerCarteles(): Promise<Cartel[]> {
+    const rows = await this.request<any[]>('/manufacturer/stands');
+    return (rows || []).map((raw) => this.normalizeCartel(raw));
+  }
+
   async listCarteles(businessId?: string, includeTrash = false): Promise<Cartel[]> {
     const params = new URLSearchParams();
     if (includeTrash) params.append('includeTrash', 'true');
