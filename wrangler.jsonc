@@ -1,35 +1,42 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "toque-app",
+  "name": "tabora-reviews",
   "main": "worker/index.ts",
-  "compatibility_date": "2025-03-01",
+  "compatibility_date": "2026-11-06",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // El Worker responde primero en estas rutas (si no, el SPA las intercepta).
     "run_worker_first": ["/r/*", "/api/*", "/healthz"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "toque-db", "database_id": "REEMPLAZAR_CON_EL_ID_DE_D1", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "tabora-reviews-db",
+      "database_id": "ad08a040-8417-46e3-96ed-159dd3f986f9",
+      "migrations_dir": "migrations"
+    }
   ],
   "kv_namespaces": [
-    { "binding": "KV", "id": "REEMPLAZAR_CON_EL_ID_DE_KV" }
+    {
+      "binding": "KV",
+      "id": "d40f3ec828634238ac84da5c9991e579"
+    }
   ],
-  "triggers": { "crons": ["0 6 1 * *"] },
+  "vars": {
+    "APP_BASE_URL": "https://reviews.tabora.ar",
+    "MAIL_FROM": "Tábora <hola@tabora.ar>"
+  },
   "observability": {
     "enabled": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 1,
-      "invocation_logs": true,
-      "persist": true
+      "invocation_logs": false,
+      "persist": false
     },
     "traces": {
-      "enabled": false,
-      "head_sampling_rate": 1,
-      "persist": true
+      "enabled": false
     }
   }
 }
