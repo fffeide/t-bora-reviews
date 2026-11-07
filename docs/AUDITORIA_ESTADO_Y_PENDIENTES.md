@@ -85,6 +85,7 @@ Pendiente: ampliar las pruebas cross-tenant a cada endpoint, especialmente fabri
 - Política de rotación de GOOGLE_TOKEN_ENCRYPTION_KEY y procedimiento de re-cifrado.
 - Recuperación/cambio de contraseña, cierre de todas las sesiones y gestión de dispositivos.
 - Exportación y eliminación de cuenta con reglas de retención.
+- Facturación, suscripciones y cobros todavía no están implementados; no activar textos de precios, períodos de gracia o SLA como compromisos operativos hasta construirlos y validarlos.
 - Revisar logs/alertas y definir retención sin guardar datos personales innecesarios.
 
 ## 5. Google Business Profile OAuth
@@ -153,6 +154,7 @@ No mostrar ni prometer reportes programados como funcionalidad activa hasta impl
 7. Resolver el bundle grande y revisar rendimiento en móvil.
 8. Ejecutar pruebas E2E y regresión de los flujos de registro, login, carteles, QR/NFC, fabricantes, personal, reportes y OAuth.
 9. Revisar CI, CodeQL, preview y rollback; recién entonces evaluar merge y despliegue por separado.
+10. Revisión legal profesional: validar titular, CUIT, domicilio y emails legales; los términos mencionan beta, precios, período de gracia y SLA que todavía no tienen facturación/medición operativa implementada. Todos los documentos legales siguen marcados como borrador.
 
 ## 10. Límite operativo
 
