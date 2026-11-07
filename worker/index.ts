@@ -664,7 +664,7 @@ app.patch('/api/business/reports/settings', async (c) => {
       !['email', 'whatsapp', 'both'].includes(channel) ||
       (['email', 'both'].includes(channel) &&
         (!email.includes('@') || email.lastIndexOf('@') !== email.indexOf('@') ||
-         !email.slice(email.indexOf('@') + 1).includes('.') || /[ \\t\\r\\n]/.test(email))) ||
+         !email.slice(email.indexOf('@') + 1).includes('.') || email.split('').some((character) => character.charCodeAt(0) <= 32))) ||
       (['whatsapp', 'both'].includes(channel) &&
         (!phone.startsWith('+') || !/^[1-9][0-9]{7,14}$/.test(phone.slice(1))))) {
     return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'Revisá el día, horario y los datos del canal elegido. WhatsApp debe incluir código de país.' } }, 400);
