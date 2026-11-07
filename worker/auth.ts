@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { sendTransactionalEmail } from './email';
+import { sendSecurityAlert, sendTransactionalEmail } from './email';
 
 export interface AuthBindings {
   DB: D1Database;
@@ -100,7 +100,19 @@ async function rateAllowed(env: AuthBindings, request: Request, email: string, a
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const key = `auth:${action}:${await sha256(email + ':' + ip)}`;
   const current = Number(await env.KV.get(key) || '0');
-  if (current >= 5) return false;
+  if (current >= 5) {
+    const alertKey = `security:auth-alert:${await sha256(email + ':' + ip)}`;
+    const alreadyAlerted = await env.KV.get(alertKey);
+    if (!alreadyAlerted) {
+      await env.KV.put(alertKey, 'sent', { expirationTtl: 3600 });
+      await sendSecurityAlert(
+        env,
+        'Se superó el límite de intentos de autenticación',
+        `Se superó el límite de intentos en el flujo "${action}". Momento: ${new Date().toISOString()}. La alerta no incluye direcciones IP, correos ni credenciales.`,
+      );
+    }
+    return false;
+  }
   await env.KV.put(key, String(current + 1), { expirationTtl: 900 });
   return true;
 }
