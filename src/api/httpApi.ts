@@ -346,6 +346,21 @@ class HttpApiImpl implements ToqueApi {
     return this.normalizeUser(res.user);
   }
 
+  async listMyTenants(): Promise<{ activeTenantId: string | null; tenants: Array<{ id: string; type: Tenant['type']; name: string; slug: string; role: UserRole }> }> {
+    return this.request('/auth/tenants');
+  }
+
+  async switchActiveTenant(tenantId: string): Promise<{ user: User; tenant: Tenant }> {
+    const identity = await this.request<{ user: any; tenant: any }>('/auth/active-tenant', {
+      method: 'POST',
+      body: JSON.stringify({ tenantId }),
+    });
+    return {
+      user: this.normalizeUser(identity.user),
+      tenant: this.normalizeTenant(identity.tenant),
+    };
+  }
+
   async getCurrentUser(): Promise<{ user: User; tenant: Tenant } | null> {
     try {
       const res = await this.request<{
