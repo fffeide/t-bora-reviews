@@ -36,7 +36,8 @@ import {
 } from 'lucide-react';
 
 export const StaffView: React.FC = () => {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const canManageStaff = user?.role === 'business_owner';
   const { success, error: toastError } = useToast();
   const businessId = tenant?.id || 'biz-default';
   const [selectedStaffForQr, setSelectedStaffForQr] = useState<StaffMember | null>(null);
@@ -112,6 +113,7 @@ export const StaffView: React.FC = () => {
 
         <Button
           variant="primary"
+          disabled={!canManageStaff}
           onClick={() => {
             setEditingStaff(null);
             setStaffName('');
@@ -155,6 +157,7 @@ export const StaffView: React.FC = () => {
           <div className="pt-2">
             <Button
               variant="primary"
+              disabled={!canManageStaff}
               onClick={() => {
                 setEditingStaff(null);
                 setStaffName('');
@@ -212,7 +215,7 @@ export const StaffView: React.FC = () => {
                 >
                   QR
                 </Button>
-                <button
+                {canManageStaff && <button
                   type="button"
                   onClick={() => {
                     setEditingStaff(member);
@@ -224,15 +227,15 @@ export const StaffView: React.FC = () => {
                   title="Editar datos"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <button
+                </button>}
+                {canManageStaff && <button
                   type="button"
                   onClick={() => setStaffToDelete(member)}
                   className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 transition cursor-pointer"
                   title="Eliminar colaborador"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                </button>}
               </div>
             </div>
           </Card>
