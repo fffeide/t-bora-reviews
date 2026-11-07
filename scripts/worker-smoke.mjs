@@ -319,7 +319,7 @@ try {
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ deliveryDay: 'friday', deliveryHour: '10:30', channel: 'email', emailRecipient: 'reports@example.test' }),
   });
-  assert.equal(updateReportSettings.status, 200, 'Owner may save report preferences.');
+  assert.equal(updateReportSettings.status, 200, 'Owner may save report preferences. Response: ' + await updateReportSettings.clone().text());
   const savedReportSettings = await updateReportSettings.json();
   assert.equal(savedReportSettings.deliveryDay, 'friday');
   assert.equal(savedReportSettings.deliveryHour, '10:30');
