@@ -283,7 +283,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
   const category = typeof body?.category === 'string' ? body.category.trim() : '';
   const reviewUrl = typeof body?.reviewUrl === 'string' ? body.reviewUrl.trim() : '';
   if (name.length < 2 || name.length > 100 ||
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
       phone.length < 8 || phone.length > 32 || category.length < 2 || category.length > 80 ||
       !isAllowedReviewDestination(reviewUrl)) {
     return c.json({ error: { code: 'INVALID_BUSINESS', message: 'Revisá nombre, email, teléfono, rubro y enlace HTTPS de Google Reseñas.' } }, 400);
@@ -294,7 +294,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
   const businessId = crypto.randomUUID();
   const userId = crypto.randomUUID();
   const cartelId = crypto.randomUUID();
-  const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
+  const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
   const slug = `${slugBase}-${businessId.slice(0, 8)}`;
   let shortCode = '';
   for (let attempt = 0; attempt < 8; attempt++) {
