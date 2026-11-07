@@ -98,7 +98,7 @@ async function redirectStaff(c: any, shortCode: string) {
     WHERE s.short_code = ? AND s.active = 1
       AND (t.qr_enabled = 1 OR t.nfc_enabled = 1)
     ORDER BY t.created_at DESC LIMIT 1
-  `).bind(shortCode).first<any>();
+  `).bind(shortCode).first();
   if (!staff || !isAllowedReviewDestination(staff.target_url)) return null;
   c.executionCtx.waitUntil(c.env.DB.prepare(
     "INSERT INTO scans (id, cartel_id, channel, created_at, staff_id) VALUES (?, ?, 'qr', datetime('now'), ?)"
