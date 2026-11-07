@@ -298,7 +298,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
             <div className="p-3 rounded-xl border border-[var(--border-subtle)]">
               <p className="text-small text-[var(--text-main)] font-medium">Privacidad de los visitantes</p>
               <p className="text-micro text-[var(--text-muted)] mt-1">
-                No registramos dispositivo ni ubicación. Solo guardamos el cartel, el canal de acceso y la fecha de cada interacción.
+                {detailStats.privacyMessage}
               </p>
             </div>
           </div>
