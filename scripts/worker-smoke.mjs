@@ -176,10 +176,24 @@ try {
   assert.equal(createdBusiness.cartel.manufacturerId, 'qa-manufacturer', 'The initial cartel must be attributed to the authenticated manufacturer.');
   assert.match(createdBusiness.inviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'The invitation must be a high-entropy magic-link token.');
 
+  const reissuedInvitation = await fetch(baseUrl + '/api/manufacturer/businesses/' + createdBusiness.business.id + '/invite', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(reissuedInvitation.status, 200, 'Manufacturer may issue a fresh invitation for its own business.');
+  const reissuedInvitationBody = await reissuedInvitation.json();
+  assert.match(reissuedInvitationBody.inviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Reissued invitation must be a high-entropy magic-link token.');
+
+  const foreignInvitation = await fetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant/invite', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(foreignInvitation.status, 404, 'Manufacturer must not invite a business outside its network.');
+
   const invitedBusinessLogin = await fetch(baseUrl + '/api/auth/callback', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: createdBusiness.inviteToken }),
+    body: JSON.stringify({ token: reissuedInvitationBody.inviteToken }),
   });
   assert.equal(invitedBusinessLogin.status, 200, 'Business invitation token must activate the invited account.');
   const invitedIdentity = await invitedBusinessLogin.json();
