@@ -20,7 +20,7 @@ const legacyBits = await webcrypto.subtle.deriveBits(
   legacyKey,
   256,
 );
-const legacyPasswordHash = 'pbkdf2$120000
+const legacyPasswordHash = ['pbkdf2', '120000', legacySalt.toString('base64'), Buffer.from(legacyBits).toString('base64')].join(String.fromCharCode(36));
 function wrangler(args) {
   return execFileSync('npx', ['wrangler', ...args], {
     encoding: 'utf8',
@@ -111,7 +111,7 @@ try {
     body: JSON.stringify({ username: 'legacy-password@example.test', pass: legacyPassword }),
   });
   assert.equal(legacyPasswordLogin.status, 200, 'Legacy PBKDF2 password hashes must remain compatible during upgrade.');
-  queryHasPass("SELECT CASE WHEN password_hash LIKE 'pbkdf2$600000$%' THEN 'PASS' ELSE 'FAIL' END FROM users WHERE id = 'qa-legacy-password-user';");
+  queryHasPass("SELECT CASE WHEN substr(password_hash, 1, 14) = 'pbkdf2' || char(36) || '600000' || char(36) THEN 'PASS' ELSE 'FAIL' END FROM users WHERE id = 'qa-legacy-password-user';");
 
   const unauthenticated = await fetch(baseUrl + '/api/business/stands');
   assert.equal(unauthenticated.status, 403, 'Business API must reject unauthenticated requests.');
