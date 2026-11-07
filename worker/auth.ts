@@ -240,7 +240,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       const mail = await sendTransactionalEmail(c.env, 'reviews', {
         to: email,
         subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
-        text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\\n\\nSi no solicitaste el acceso, ignorá este mensaje.`,
+        text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
       });
       if (!mail.ok) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
       return c.json({ success: true, pendingVerification: true }, 202);
