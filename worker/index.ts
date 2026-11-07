@@ -425,7 +425,6 @@ app.get('/api/business/summary', async (c) => {
     totalScans: total,
     nfcScans: Number(totals?.nfc || 0),
     qrScans: Number(totals?.qr || 0),
-    potentialReviewsEstimate: Math.round(total * 0.28),
     activeCartelesCount: Number(active?.count || 0),
     scansByDay: days.results || [],
     scansByHour: hours.results || [],
