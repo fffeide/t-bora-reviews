@@ -75,3 +75,10 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 ## Pendientes conocidos
 
 Google OAuth real, administración, fabricantes, personal, reportes, alertas del panel y operaciones de Mercado Tábora siguen fuera del alcance de esta primera entrega. No habilitarlos hasta que tengan backend y autorización multi-tenant completos.
+
+
+## CI y análisis estático
+
+- [ ] CodeQL analiza TypeScript y conserva el SARIF como artefacto descargable de Actions.
+- [ ] La publicación automática de alertas en la pestaña Security requiere GitHub Code Security habilitado para este repositorio privado; mientras tanto, revisar el artefacto SARIF de cada ejecución.
+- [ ] CI usa Node 24.12 o superior, requerido por las versiones actuales de Firebase.
