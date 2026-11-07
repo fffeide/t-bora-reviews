@@ -151,6 +151,41 @@ try {
   });
   assert.equal(businessCannotReadManufacturer.status, 403, 'Business owner must not access manufacturer endpoints.');
 
+  const invalidManufacturerBusiness = await fetch(baseUrl + '/api/manufacturer/businesses', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ name: 'X', email: 'invalid', phone: '1', category: '', reviewUrl: 'https://example.com' }),
+  });
+  assert.equal(invalidManufacturerBusiness.status, 400, 'Manufacturer onboarding must validate business details and Google destination.');
+
+  const createManufacturerBusiness = await fetch(baseUrl + '/api/manufacturer/businesses', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({
+      name: 'QA Newly Onboarded Business',
+      email: 'new-business@example.test',
+      phone: '+54 11 5555-0101',
+      category: 'Restaurante',
+      reviewUrl: targetUrl,
+      manufacturerId: 'qa-other-tenant',
+    }),
+  });
+  assert.equal(createManufacturerBusiness.status, 201, 'Manufacturer may create a linked business and its first cartel.');
+  const createdBusiness = await createManufacturerBusiness.json();
+  assert.equal(createdBusiness.business.manufacturerId, 'qa-manufacturer', 'Business ownership must use the authenticated manufacturer, not client input.');
+  assert.equal(createdBusiness.cartel.manufacturerId, 'qa-manufacturer', 'The initial cartel must be attributed to the authenticated manufacturer.');
+  assert.match(createdBusiness.inviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'The invitation must be a high-entropy magic-link token.');
+
+  const invitedBusinessLogin = await fetch(baseUrl + '/api/auth/callback', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: createdBusiness.inviteToken }),
+  });
+  assert.equal(invitedBusinessLogin.status, 200, 'Business invitation token must activate the invited account.');
+  const invitedIdentity = await invitedBusinessLogin.json();
+  assert.equal(invitedIdentity.tenant.type, 'business', 'Invitation must authenticate into the new business tenant.');
+  assert.equal(invitedIdentity.user.email, 'new-business@example.test', 'Invitation must authenticate the invited email.');
+
   const adminDenied = await fetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(ownerToken),
   });
