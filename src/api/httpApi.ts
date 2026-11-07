@@ -397,7 +397,7 @@ class HttpApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    mrr: number | null;
   }> {
     return this.request('/manufacturer/summary');
   }
