@@ -668,16 +668,20 @@ export const BusinessDashboard: React.FC = () => {
                 <Button
                   variant="primary"
                   onClick={() => {
-                    api.startGoogleBusinessOAuth?.()
-                      .then((result) => {
-                        if (!result?.authorizationUrl) {
-                          throw new Error('La conexión con Google no está configurada todavía.');
+                    void (async () => {
+                      try {
+                        if (!api.startGoogleBusinessOAuth) {
+                          throw new Error('La conexión con Google no está disponible en este entorno.');
+                        }
+                        const result = await api.startGoogleBusinessOAuth();
+                        if (!result.authorizationUrl) {
+                          throw new Error('Google no devolvió una dirección de autorización.');
                         }
                         window.location.assign(result.authorizationUrl);
-                      })
-                      .catch((err) => {
+                      } catch (err) {
                         toastError('No se pudo iniciar la conexión', err instanceof Error ? err.message : 'Error inesperado');
-                      });
+                      }
+                    })();
                   }}
                   icon={<ExternalLink className="w-4 h-4 text-slate-900" />}
                 >
