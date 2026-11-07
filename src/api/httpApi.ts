@@ -416,27 +416,8 @@ class HttpApiImpl implements ToqueApi {
     await this.request('/auth/logout', { method: 'POST' });
   }
 
-  async switchDemoRole(role: UserRole): Promise<{ user: User; tenant: Tenant }> {
-    try {
-      const res = await this.request<{ user: any; tenant: any; marca?: any }>(
-        '/auth/switch-demo-role',
-        {
-          method: 'POST',
-          body: JSON.stringify({ role }),
-        }
-      );
-      return {
-        user: this.normalizeUser(res.user),
-        tenant: this.normalizeTenant(res.tenant, res.marca),
-      };
-    } catch {
-      const current = await this.getCurrentUser();
-      if (current) {
-        current.user.role = role;
-        return current;
-      }
-      throw new HttpApiError('No se pudo cambiar el rol demo.', 401, 'UNAUTHORIZED');
-    }
+  async switchDemoRole(_role: UserRole): Promise<{ user: User; tenant: Tenant }> {
+    throw new HttpApiError('El cambio de rol de demostración está deshabilitado.', 403, 'DEMO_LOGIN_DISABLED');
   }
 
   // --- 2. Fabricante (Anexo A) ---
@@ -644,21 +625,9 @@ class HttpApiImpl implements ToqueApi {
     }
   }
 
-  async getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]> {
-    try {
-      const summary = await this.getManufacturerSummary();
-      const businesses = await this.listBusinesses(manufacturerId);
-      // Mapeo defensivo
-      return businesses.slice(0, 3).map((b) => ({
-        business: b,
-        cartelesCount: 2,
-        daysWithoutScans: 16,
-        phone: '11 4521-8900',
-        suggestedMessage: `Hola ${b.name}, notamos que tu cartel lleva unos días sin registrar toques. ¿Todo bien con la ubicación en el mostrador?`,
-      }));
-    } catch {
-      return [];
-    }
+  async getBusinessesAtRisk(_manufacturerId: string): Promise<BusinessAtRisk[]> {
+    // No se inventan comercios en riesgo: requiere el endpoint de analítica del fabricante.
+    return [];
   }
 
   // --- 3. Negocio (Anexo A) ---
@@ -893,56 +862,17 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async getCartelDetail(cartelId: string): Promise<CartelDetailStats | null> {
-    const cartel = await this.getCartel(cartelId);
-    if (!cartel) return null;
-
-    return {
-      cartel,
-      totalScans: 48,
-      monthScans: 28,
-      nfcScans: 20,
-      qrScans: 8,
-      peakHour: '13:00 hs y 21:30 hs',
-      peakDay: 'Viernes y Sábados',
-      devices: {
-        androidPercentage: 58,
-        iosPercentage: 42,
-      },
-      approximateCity: 'Buenos Aires (CABA)',
-      timeline: [
-        {
-          id: 'ev-1',
-          cartelId,
-          type: 'created',
-          title: 'Cartel activado',
-          description: 'Activación con chip NTAG215 y QR de contingencia',
-          timestamp: cartel.createdAt,
-        },
-      ],
-    };
+    try {
+      return await this.request<CartelDetailStats>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/detail`);
+    } catch {
+      return null;
+    }
   }
 
-  async listChannels(businessId: string): Promise<ChannelMetric[]> {
-    return [
-      {
-        id: 'ch-nfc',
-        name: 'Mostrador · Chip NFC',
-        shortCode: 'nfc-direct',
-        scansCount: 42,
-        estimatedReviews: 12,
-        conversionRate: 28,
-        icon: 'smartphone',
-      },
-      {
-        id: 'ch-qr',
-        name: 'Mesa · QR dinámico',
-        shortCode: 'qr-direct',
-        scansCount: 18,
-        estimatedReviews: 5,
-        conversionRate: 27,
-        icon: 'qr-code',
-      },
-    ];
+  async listChannels(_businessId: string): Promise<ChannelMetric[]> {
+    // Los canales agregados todavía no tienen una entidad propia persistida.
+    // No se muestran contadores de ejemplo como si fueran actividad real.
+    return [];
   }
 
   async listStaff(businessId: string): Promise<StaffMember[]> {
