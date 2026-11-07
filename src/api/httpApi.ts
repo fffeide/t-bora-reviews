@@ -193,7 +193,7 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/auth/logout
   // GET /api/me → usuario, rol, tenant, marca.
 
-  async requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }> {
+  async requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }> {
     const res = await this.request<{ success?: boolean; message?: string; link?: string; simulatedLink?: string; token?: string }>(
       '/auth/magic-link',
       {
@@ -203,6 +203,7 @@ class HttpApiImpl implements ToqueApi {
     );
     return {
       success: res.success ?? true,
+      message: res.message,
       simulatedLink: res.simulatedLink || res.link,
       token: res.token,
     };
