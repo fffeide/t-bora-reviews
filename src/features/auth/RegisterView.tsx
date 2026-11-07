@@ -38,7 +38,7 @@ type ActivityType = 'fabricante' | 'negocio';
 export const RegisterView: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { registerUser, loginDirect } = useAuth();
+  const { registerUser } = useAuth();
   const { success, error: toastError } = useToast();
 
   const planFromQuery = searchParams.get('plan') || undefined;
