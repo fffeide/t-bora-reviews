@@ -33,6 +33,14 @@ import {
   SystemHealthItem,
 } from './types';
 
+export interface TenantMembershipOption {
+  id: string;
+  type: Tenant['type'];
+  name: string;
+  slug: string;
+  role: UserRole;
+}
+
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
   requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
@@ -50,6 +58,8 @@ export interface ToqueApi {
   }): Promise<{ user: User; tenant: Tenant } | { pendingVerification: true }>;
   markUserOnboarded(userId: string): Promise<User>;
   getCurrentUser(): Promise<{ user: User; tenant: Tenant } | null>;
+  listMyTenants?(): Promise<{ activeTenantId: string | null; tenants: TenantMembershipOption[] }>;
+  switchActiveTenant?(tenantId: string): Promise<{ user: User; tenant: Tenant }>;
   logout(): Promise<void>;
   switchDemoRole(role: UserRole): Promise<{ user: User; tenant: Tenant }>;
 
