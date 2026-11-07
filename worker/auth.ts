@@ -233,7 +233,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string } | null>;
+    const existing = await (c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string } | null>);
     if (existing) {
       const token = await createMagicToken(c.env, existing.id, email);
       const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
@@ -302,9 +302,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const token = typeof body?.token === 'string' ? body.token : '';
     if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     const tokenHash = await sha256(token);
-    const consumed = await c.env.DB.prepare(
+    const consumed = await (c.env.DB.prepare(
       "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email",
-    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string } | null>;
+    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string } | null>);
     if (!consumed?.user_id) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
       .bind(consumed.user_id).run();
