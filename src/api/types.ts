@@ -271,8 +271,8 @@ export interface Report {
   totalScans: number;
   nfcScans: number;
   qrScans: number;
-  estimatedReviews: number;
-  topCartelId: string;
+  estimatedReviews?: number; // Solo se informa cuando existe una integración verificable con Google.
+  topCartelId?: string;
 }
 
 export interface StatsSummary {
