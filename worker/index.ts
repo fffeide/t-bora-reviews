@@ -407,12 +407,16 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   `).bind(user.tenant_id).all<any>();
   return c.json((rows.results || []).map((row: any) => ({
     business: {
-      id: row.id, type: 'business', name: row.name,
+      id: row.id, type: 'business', name: row.name, slug: row.id,
       contactEmail: row.contact_email, phone: row.phone || '',
-      status: row.status, createdAt: row.created_at,
+      status: row.status, createdAt: row.created_at, isDemo: false,
     },
     daysWithoutScans: row.days_without_scans == null ? null : Number(row.days_without_scans),
     cartelesCount: Number(row.carteles_count || 0),
+    phone: row.phone || '',
+    suggestedMessage: row.phone
+      ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`
+      : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
   })));
 });
 
