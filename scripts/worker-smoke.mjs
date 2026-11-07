@@ -70,7 +70,7 @@ wrangler([
     "('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'owner@example.test', 'active'), " +
     "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'), " +
     "('qa-zzz-tenant', 'business', 'QA Second Tenant', 'qa-second', 'second@example.test', 'active'), " +
-    "('qa-manufacturer", 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
+    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
