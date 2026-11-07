@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { registerAuthRoutes } from './auth';
+import { authenticateRequest, registerAuthRoutes } from './auth';
 
 type Env = {
   DB: D1Database;
@@ -43,21 +43,180 @@ async function redirectCartel(c: any, shortCode: string) {
     return c.text('Cartel no encontrado', 404);
   }
   const cartel = await c.env.DB.prepare(
-    "SELECT id, target_url FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
-  ).bind(shortCode).first<{ id: string; target_url: string }>();
-  if (!cartel || !isAllowedReviewDestination(cartel.target_url)) {
+    "SELECT id, target_url, nfc_enabled, qr_enabled FROM cartels WHERE short_code = ? AND status = 'active' LIMIT 1"
+  ).bind(shortCode).first<{ id: string; target_url: string; nfc_enabled: number; qr_enabled: number }>();
+  const requestedChannel = c.req.query('via');
+  const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
+  if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
+      (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
     return c.text('Cartel no encontrado', 404);
   }
   c.executionCtx.waitUntil(
     c.env.DB.prepare(
-      "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, 'unknown', datetime('now'))"
-    ).bind(crypto.randomUUID(), cartel.id).run().catch(() => undefined)
+      "INSERT INTO scans (id, cartel_id, channel, created_at) VALUES (?, ?, ?, datetime('now'))"
+    ).bind(crypto.randomUUID(), cartel.id, channel).run().catch(() => undefined)
   );
   return c.redirect(cartel.target_url, 302, {
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
   });
 }
+
+
+function makeShortCode(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(7));
+  return [...bytes].map((value) => alphabet[value % alphabet.length]).join('');
+}
+
+function mapCartel(row: any) {
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    businessId: row.business_id,
+    manufacturerId: row.manufacturer_id || undefined,
+    shortCode: row.short_code,
+    name: row.name,
+    locationDescription: row.location_description || '',
+    targetUrl: row.target_url,
+    nfcEnabled: Boolean(row.nfc_enabled),
+    qrEnabled: Boolean(row.qr_enabled),
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function businessIdentity(c: any) {
+  const user = await authenticateRequest(c.req.raw, c.env);
+  if (!user) return null;
+  if (!['business_owner', 'business_staff'].includes(user.role) || user.tenant_type !== 'business') return null;
+  return user;
+}
+
+app.get('/api/business/stands', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a estos carteles.' } }, 403);
+  const includeTrash = c.req.query('includeTrash') === 'true';
+  const rows = await c.env.DB.prepare(
+    `SELECT * FROM cartels WHERE business_id = ? ${includeTrash ? '' : "AND status <> 'trash'"} ORDER BY created_at DESC`
+  ).bind(user.tenant_id).all();
+  return c.json((rows.results || []).map(mapCartel));
+});
+
+app.post('/api/business/stands', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede crear carteles.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : '';
+  const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : '';
+  if (!name || name.length > 100 || location.length > 160 || !isAllowedReviewDestination(targetUrl)) {
+    return c.json({ error: { code: 'INVALID_CARTEL', message: 'Completá el nombre y usá un enlace HTTPS válido de Google Reseñas.' } }, 400);
+  }
+  const id = crypto.randomUUID();
+  let shortCode = '';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = makeShortCode();
+    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ?').bind(candidate).first();
+    if (!exists) { shortCode = candidate; break; }
+  }
+  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
+  await c.env.DB.prepare(`
+    INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+  `).bind(id, user.tenant_id, user.tenant_id, shortCode, name, location, targetUrl,
+    body?.nfcEnabled === false ? 0 : 1, body?.qrEnabled === false ? 0 : 1).run();
+  const row = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(id).first();
+  return c.json(mapCartel(row), 201);
+});
+
+app.get('/api/business/stands/:id/qr', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a este cartel.' } }, 403);
+  const row = await c.env.DB.prepare(
+    'SELECT short_code, qr_enabled FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<{ short_code: string; qr_enabled: number }>();
+  if (!row || !row.qr_enabled) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel o QR no disponible.' } }, 404);
+  return c.json({ qrUrl: `https://r.tabora.ar/${row.short_code}?via=qr` });
+});
+
+app.get('/api/business/stands/:id', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a este cartel.' } }, 403);
+  const row = await c.env.DB.prepare(
+    'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first();
+  return row ? c.json(mapCartel(row)) : c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
+});
+
+app.patch('/api/business/stands/:id', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para modificar carteles.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const row = await c.env.DB.prepare(
+    'SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
+  if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
+  const updates: string[] = [];
+  const values: unknown[] = [];
+  if (typeof body?.name === 'string') {
+    const value = body.name.trim();
+    if (!value || value.length > 100) return c.json({ error: { code: 'INVALID_NAME', message: 'El nombre del cartel no es válido.' } }, 400);
+    updates.push('name = ?'); values.push(value);
+  }
+  if (typeof body?.locationDescription === 'string') {
+    const value = body.locationDescription.trim();
+    if (value.length > 160) return c.json({ error: { code: 'INVALID_LOCATION', message: 'La ubicación es demasiado larga.' } }, 400);
+    updates.push('location_description = ?'); values.push(value);
+  }
+  if (typeof body?.targetUrl === 'string') {
+    const value = body.targetUrl.trim();
+    if (!isAllowedReviewDestination(value)) return c.json({ error: { code: 'INVALID_URL', message: 'Solo se permiten enlaces HTTPS oficiales de Google.' } }, 400);
+    updates.push('target_url = ?'); values.push(value);
+  }
+  if (typeof body?.nfcEnabled === 'boolean') { updates.push('nfc_enabled = ?'); values.push(body.nfcEnabled ? 1 : 0); }
+  if (typeof body?.qrEnabled === 'boolean') { updates.push('qr_enabled = ?'); values.push(body.qrEnabled ? 1 : 0); }
+  if (typeof body?.status === 'string') {
+    const status = body.status === 'retirado' || body.status === 'trash' ? 'trash' :
+      body.status === 'activo' || body.status === 'active' ? 'active' :
+      body.status === 'inactive' ? 'inactive' : null;
+    if (!status) return c.json({ error: { code: 'INVALID_STATUS', message: 'Estado de cartel no válido.' } }, 400);
+    updates.push('status = ?'); values.push(status);
+  }
+  if (!updates.length) return c.json(mapCartel(row));
+  updates.push("updated_at = datetime('now')");
+  values.push(row.id, user.tenant_id);
+  await c.env.DB.prepare(`UPDATE cartels SET ${updates.join(', ')} WHERE id = ? AND business_id = ?`).bind(...values).run();
+  const updated = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(row.id).first();
+  return c.json(mapCartel(updated));
+});
+
+app.get('/api/business/summary', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas métricas.' } }, 403);
+  const range = c.req.query('range') === '30d' ? '-30 days' : '-7 days';
+  const [totals, days, hours, top, recent, active] = await Promise.all([
+    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?)").bind(user.tenant_id, range).first<any>(),
+    c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
+    c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
+    c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, SUM(s.channel = 'nfc') AS nfc, SUM(s.channel = 'qr') AS qr FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
+    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
+    c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE business_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
+  ]);
+  const total = Number(totals?.total || 0);
+  return c.json({
+    totalScans: total,
+    nfcScans: Number(totals?.nfc || 0),
+    qrScans: Number(totals?.qr || 0),
+    potentialReviewsEstimate: Math.round(total * 0.28),
+    activeCartelesCount: Number(active?.count || 0),
+    scansByDay: days.results || [],
+    scansByHour: hours.results || [],
+    topCarteles: top.results || [],
+    recentScans: recent.results || [],
+  });
+});
 
 app.get('/r/:shortCode', (c) => redirectCartel(c, c.req.param('shortCode')));
 
