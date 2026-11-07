@@ -729,6 +729,8 @@ export const CartelesView: React.FC = () => {
               setIsRequestModalOpen(false);
               setRequestLocation('');
               setRequestTargetUrl('');
+            } catch {
+              toastError('No se pudo copiar la solicitud', 'Copiá el texto manualmente o intentá nuevamente.');
             } finally {
               setIsSubmittingRequest(false);
             }
