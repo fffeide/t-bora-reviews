@@ -22,6 +22,7 @@ Este checklist es requisito previo al merge y despliegue. No se deben marcar pru
 
 - [ ] Escrituras API sin Origin o con Origin distinto del host reciben 403.
 - [ ] Un rol distinto de business_owner/business_staff no accede a endpoints de comercios.
+- [ ] `business_staff` puede consultar carteles y métricas, pero no crear, editar, retirar, restaurar ni reemplazar carteles.
 - [ ] Un comercio A no puede listar, consultar, editar, reemplazar, borrar ni probar carteles de un comercio B.
 - [ ] El servidor ignora businessId/tenantId enviados por el cliente y usa la membership autenticada.
 - [ ] Los endpoints no implementados devuelven 503; nunca devuelven datos demo.
