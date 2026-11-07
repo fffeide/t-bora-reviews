@@ -349,7 +349,7 @@ export interface InvoiceItem {
 export interface BusinessAtRisk {
   business: Tenant;
   cartelesCount: number;
-  daysWithoutScans: number;
+  daysWithoutScans: number | null;
   phone: string;
   suggestedMessage: string;
 }
