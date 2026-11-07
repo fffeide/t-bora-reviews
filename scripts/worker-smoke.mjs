@@ -33,19 +33,19 @@ function queryHasPass(sql) {
   assert.match(output, /PASS/, 'La consulta D1 no devolvió PASS: ' + output);
 }
 
+wrangler(['d1', 'migrations', 'apply', 'tabora-reviews-db', '--local']);
+wrangler([
+  'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
+  "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES ('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'qa@example.test', 'active'); " +
+  "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, target_url, status, nfc_enabled, qr_enabled, lineage_id) VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
+]);
+
 const worker = spawn('npx', [
   'wrangler', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
   '--ip', '127.0.0.1', '--port', '8787',
 ], { stdio: 'ignore' });
 
 try {
-  wrangler(['d1', 'migrations', 'apply', 'tabora-reviews-db', '--local']);
-  wrangler([
-    'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
-    "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES ('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'qa@example.test', 'active'); " +
-    "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, target_url, status, nfc_enabled, qr_enabled, lineage_id) VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel');",
-  ]);
-
   await waitForWorker();
 
   const health = await fetch(baseUrl + '/healthz');
