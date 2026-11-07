@@ -425,6 +425,10 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
     WHERE t.status = 'trash'
       AND t.deleted_at IS NOT NULL
       AND t.deleted_at <= datetime('now', '-30 days')
+      AND (
+        SELECT MAX(member.deleted_at) FROM cartels member
+        WHERE COALESCE(member.lineage_id, member.id) = COALESCE(t.lineage_id, t.id)
+      ) <= datetime('now', '-30 days')
       AND NOT EXISTS (
         SELECT 1 FROM cartels active
         WHERE COALESCE(active.lineage_id, active.id) = COALESCE(t.lineage_id, t.id)
