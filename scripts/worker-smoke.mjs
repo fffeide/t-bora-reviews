@@ -17,7 +17,7 @@ async function smokeFetch(url, options = {}) {
   const timeout = setTimeout(() => controller.abort(), 10000);
   console.log(`[smoke] ${method} ${url}`);
   try {
-    const response = await smokeFetch(url, { ...options, signal: controller.signal });
+    const response = await globalThis.fetch(url, { ...options, signal: controller.signal });
     console.log(`[smoke] ${response.status} ${url}`);
     return response;
   } catch (error) {
