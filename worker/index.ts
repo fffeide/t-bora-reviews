@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { registerAuthRoutes } from './auth';
 
 type Env = {
   DB: D1Database;
@@ -11,6 +12,8 @@ type Env = {
 };
 
 const app = new Hono<{ Bindings: Env }>();
+
+registerAuthRoutes(app);
 
 app.get('/healthz', async (c) => {
   try {
