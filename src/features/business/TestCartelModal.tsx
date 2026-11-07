@@ -44,7 +44,7 @@ export const TestCartelModal: React.FC<TestCartelModalProps> = ({
       await api.recordScan(activeCartel.shortCode, channel);
       success(
         channel === 'nfc' ? 'Toque NFC simulado con éxito' : 'Escaneo QR simulado con éxito',
-        `El cartel "${activeCartel.name}" sumó una nueva interacción en tu panel.`
+        `La prueba de ${channel === 'nfc' ? 'NFC' : 'QR'} se registró sin alterar las métricas reales de visitantes.`
       );
       if (onScanRecorded) {
         onScanRecorded();
