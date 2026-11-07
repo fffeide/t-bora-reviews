@@ -146,8 +146,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(true);
     try {
       const res = await api.registerUser(data);
-      setUser(res.user);
-      setTenant(res.tenant);
+      if ('user' in res) {
+        setUser(res.user);
+        setTenant(res.tenant);
+      }
       return res;
     } finally {
       setIsLoading(false);
