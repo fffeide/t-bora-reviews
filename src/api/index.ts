@@ -1,6 +1,6 @@
 /**
  * Toque — Capa de Datos Unificada
- * Exporta el cliente activo con persistencia real en Google Cloud Firestore.
+ * Exporta el cliente activo conectado al Worker autenticado de Cloudflare.
  */
 
 import { ToqueApi } from './ToqueApi';
