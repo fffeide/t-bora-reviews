@@ -285,7 +285,7 @@ class HttpApiImpl implements ToqueApi {
     const res = await this.request<any>(`/business/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
-    }).catch(() => patch as any);
+    });
     return this.normalizeTenant(res);
   }
 
@@ -644,8 +644,9 @@ class HttpApiImpl implements ToqueApi {
     try {
       const res = await this.request<any>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(id)}`);
       return this.normalizeCartel(res);
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) return null;
+      throw error;
     }
   }
 
@@ -698,21 +699,17 @@ class HttpApiImpl implements ToqueApi {
     shortCode?: string,
     businessName?: string
   ): Promise<{ claimedCount: number; carteles: Cartel[] }> {
-    try {
-      const res = await this.request<{ claimedCount: number; carteles: any[] }>(
-        `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
-        }
-      );
-      return {
-        claimedCount: res.claimedCount || 0,
-        carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
-      };
-    } catch {
-      return { claimedCount: 0, carteles: [] };
-    }
+    const res = await this.request<{ claimedCount: number; carteles: any[] }>(
+      `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
+      }
+    );
+    return {
+      claimedCount: res.claimedCount || 0,
+      carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
+    };
   }
 
   async replaceCartel(
@@ -754,12 +751,8 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async listRecentScans(businessId: string, limit = 20): Promise<Scan[]> {
-    try {
-      const summary = await this.request<any>('/business/summary?range=7d');
-      return summary.recentScans || [];
-    } catch {
-      return [];
-    }
+    const summary = await this.request<any>('/business/summary?range=7d');
+    return (summary.recentScans || []).slice(0, Math.max(0, limit));
   }
 
   async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
@@ -821,8 +814,9 @@ class HttpApiImpl implements ToqueApi {
   async getCartelDetail(cartelId: string): Promise<CartelDetailStats | null> {
     try {
       return await this.request<CartelDetailStats>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/detail`);
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) return null;
+      throw error;
     }
   }
 
