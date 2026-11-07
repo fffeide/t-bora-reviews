@@ -24,7 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 
 interface ReplaceCartelSheetProps {
   isOpen: boolean;
