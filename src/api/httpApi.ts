@@ -273,63 +273,12 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async listManufacturers(): Promise<Tenant[]> {
-    return [
-      {
-        id: 'mfg-rexi',
-        type: 'manufacturer',
-        name: 'Rexi Tecnologies',
-        slug: 'rexi-tecnologies',
-        accountCode: 'RT-01',
-        city: 'CABA y GBA, Buenos Aires',
-        materials: ['Acrílico Cristal 3mm', 'Impresión UV Ultra HD', 'Chips NTAG215 Blindados', 'Tótems de Madera'],
-        phone: '+54 9 11 5821-4433',
-        contactEmail: 'ventas@rexitecnologies.com.ar',
-        description: 'Taller especializado en soportes acrílicos con chips NFC protegidos contra agua y rayones.',
-        brandColor: '#2563EB',
-        isDemo: true,
-        createdAt: '2026-01-15T00:00:00Z',
-      },
-      {
-        id: 'mfg-acrilicos-norte',
-        type: 'manufacturer',
-        name: 'Acrílicos Norte Taller',
-        slug: 'acrilicos-norte',
-        accountCode: 'AN-01',
-        city: 'Córdoba Capital, Córdoba',
-        materials: ['Acrílico Termoformado', 'Bases de Madera Petiribí', 'Chips NTAG215 Antimetal'],
-        phone: '+54 9 351 498-7711',
-        contactEmail: 'contacto@acrilicosnorte.com.ar',
-        description: 'Fabricación seriada y artesanal de carteles de mesa y mostrador con bases de madera natural tratada.',
-        brandColor: '#059669',
-        isDemo: true,
-        createdAt: '2026-02-10T00:00:00Z',
-      },
-      {
-        id: 'mfg-toque-saas',
-        type: 'manufacturer',
-        name: 'Toque™ SaaS (Fabricante Oficial)',
-        slug: 'toque-saas',
-        accountCode: 'TS-01',
-        city: 'Todo el país (Envíos nacionales)',
-        materials: ['Acrílico de Mostrador', 'Stickers NFC Blindados', 'Impresión Digital Directa'],
-        phone: '+54 9 11 5263-8900',
-        contactEmail: 'soporte@toque.ar',
-        description: 'Canal oficial de Toque para negocios que gestionan sus propios carteles directamente.',
-        brandColor: '#1E3A8A',
-        isDemo: false,
-        createdAt: '2026-01-01T00:00:00Z',
-      },
-    ];
+    const rows = await this.request<any[]>('/manufacturers');
+    return (rows || []).map((row) => this.normalizeTenant(row));
   }
 
   async listManufacturerReviews(manufacturerId: string): Promise<import('./types').ManufacturerReview[]> {
-    try {
-      const stored = localStorage.getItem(`toque_reviews_${manufacturerId}`);
-      if (stored) return JSON.parse(stored);
-    } catch {
-      // ignore
-    }
-    return [];
+    return this.request(`/manufacturer/reviews?manufacturerId=${encodeURIComponent(manufacturerId)}`);
   }
 
   async addManufacturerReview(data: {
@@ -339,24 +288,10 @@ class HttpApiImpl implements ToqueApi {
     rating: number;
     comment: string;
   }): Promise<import('./types').ManufacturerReview> {
-    const rev: import('./types').ManufacturerReview = {
-      id: 'rev-' + Date.now(),
-      manufacturerId: data.manufacturerId,
-      businessId: data.businessId,
-      businessName: data.businessName,
-      businessCode: 'VH-01',
-      rating: data.rating,
-      comment: data.comment,
-      createdAt: new Date().toISOString(),
-    };
-    try {
-      const stored = JSON.parse(localStorage.getItem(`toque_reviews_${data.manufacturerId}`) || '[]');
-      stored.unshift(rev);
-      localStorage.setItem(`toque_reviews_${data.manufacturerId}`, JSON.stringify(stored));
-    } catch {
-      // ignore
-    }
-    return rev;
+    return this.request('/manufacturer/reviews', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   async upgradeBusinessPlan(businessId: string, plan: 'free' | 'pro'): Promise<Tenant> {
@@ -364,33 +299,24 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async addStaff(businessId: string, member: { name: string; role: string }): Promise<StaffMember> {
-    return {
-      id: 'st-' + Date.now(),
-      businessId,
-      name: member.name,
-      role: member.role,
-      shortCode: 'stf' + Math.floor(Math.random() * 900 + 100),
-      scansThisMonth: 0,
-      rank: 1,
-      active: true,
-    };
+    return this.request('/business/staff', {
+      method: 'POST',
+      body: JSON.stringify({ businessId, ...member }),
+    });
   }
 
   async updateStaff(businessId: string, staffId: string, patch: { name?: string; role?: string }): Promise<StaffMember> {
-    return {
-      id: staffId,
-      businessId,
-      name: patch.name || 'Colaborador',
-      role: patch.role || 'Atención',
-      shortCode: 'stf' + staffId.slice(-3),
-      scansThisMonth: 0,
-      rank: 1,
-      active: true,
-    };
+    return this.request(`/business/staff/${encodeURIComponent(staffId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ businessId, ...patch }),
+    });
   }
 
   async deleteStaff(businessId: string, staffId: string): Promise<void> {
-    // no-op
+    await this.request(`/business/staff/${encodeURIComponent(staffId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ businessId }),
+    });
   }
 
   async markUserOnboarded(userId: string): Promise<User> {
@@ -826,18 +752,8 @@ class HttpApiImpl implements ToqueApi {
     return this.request('/business/reports');
   }
 
-  async getWeeklyReportPreview(businessId: string): Promise<WeeklyReportPreview> {
-    try {
-      return await this.request('/business/reports/weekly-preview');
-    } catch {
-      return {
-        period: 'Semana actual',
-        line1: 'Esta semana tu local sumó interacciones consistentes.',
-        line2: 'Tus clientes están completando el paso a Google Reviews.',
-        line3: 'Estimamos reseñas potenciales sumadas en tu ficha.',
-        suggestedAction: 'Mantené los carteles limpios y en la línea directa de visión al cobrar.',
-      };
-    }
+  async getWeeklyReportPreview(_businessId: string): Promise<WeeklyReportPreview> {
+    return this.request('/business/reports/weekly-preview');
   }
 
   async getReportConfig(businessId: string): Promise<ReportConfig> {
