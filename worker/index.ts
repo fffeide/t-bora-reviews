@@ -29,7 +29,7 @@ app.get('/api/healthz', async (c) => c.redirect('/healthz', 307));
 function isAllowedReviewDestination(value: string): boolean {
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:') return false;
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
     const host = url.hostname.toLowerCase();
     return host === 'google.com' || host.endsWith('.google.com') ||
       host === 'maps.app.goo.gl' || host === 'g.page';
