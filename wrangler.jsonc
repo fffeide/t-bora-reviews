@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "taborareviews",
   "main": "worker/index.ts",
-  "compatibility_date": "2026-11-06",
+  "compatibility_date": "2026-10-13",
   "triggers": { "crons": ["0 4 * * *"] },
   "compatibility_flags": ["nodejs_compat"],
   "routes": [
