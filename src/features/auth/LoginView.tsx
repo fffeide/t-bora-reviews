@@ -42,8 +42,12 @@ export const LoginView: React.FC = () => {
   const [verificationToken, setVerificationToken] = useState<string | null>(() => searchParams.get('token'));
   useEffect(() => {
     const token = searchParams.get('token');
-    if (token) setVerificationToken(token);
-  }, [searchParams]);
+    if (token) {
+      setVerificationToken(token);
+      // Keep the token in component state, not in browser history or subsequent request referrers.
+      navigate('/login', { replace: true });
+    }
+  }, [searchParams, navigate]);
 
   const handleVerifyEmail = async () => {
     if (!verificationToken) return;
