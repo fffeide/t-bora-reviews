@@ -91,7 +91,7 @@ Para todos los efectos legales emergentes del presente contrato, las partes se s
     id: 'privacidad',
     slug: 'privacidad',
     title: 'Política de Privacidad y No Tratamiento de Datos Personales',
-    subtitle: 'Nuestra promesa de privacidad: sin cookies en el cartel, sin guardar IPs y sin saber quién califica',
+    subtitle: 'Qué datos de visitantes, comercios, colaboradores e integraciones procesa la plataforma',
     badge: 'Borrador — pendiente de revisión legal',
     markdownContent: `
 # 12.2 Política de Privacidad y Protección de Datos
@@ -111,7 +111,7 @@ Nuestra propuesta comercial se fundamenta en un principio inquebrantable:
 
 ### 2. Qué NO recolectamos al escanear un cartel
 Cuando una persona apoya su teléfono sobre el chip NFC o escanea el código QR de un cartel Toque:
-- **NO almacenamos la dirección IP:** La dirección IP se procesa de manera efímera y no persistente en la memoria volátil del servidor para resolver el encabezado de geolocalización aproximada a nivel ciudad/provincia y se descarta de inmediato sin volcarse a disco.
+- **La aplicación no guarda la IP del visitante en D1:** la infraestructura de Cloudflare puede procesar direcciones IP para entregar y proteger el tráfico. La aplicación no las utiliza para crear perfiles ni para mostrar geolocalización de visitantes.
 - **NO utilizamos cookies de rastreo:** El endpoint de redirección rápida no deposita cookies de terceros, ni cookies de sesión, ni píxeles de seguimiento (Meta Pixel, Google Analytics o similares).
 - **NO accedemos a datos del dispositivo:** No solicitamos acceso a libreta de contactos, cámara, micrófono ni identificadores únicos de hardware (IMEI, IDFA, GAID).
 - **NO sabemos quién deja la reseña:** La interacción en Toque finaliza en la redirección directa hacia Google Maps / Google Reviews. La redacción de la reseña ocurre bajo el ecosistema y la cuenta personal del usuario en Google, a la cual Toque jamás tiene acceso.
@@ -122,23 +122,40 @@ Cuando una persona apoya su teléfono sobre el chip NFC o escanea el código QR 
 Para la prestación del panel de administración SaaS, tratamos exclusivamente los siguientes datos de contacto y facturación:
 - Nombre y apellido o razón social del titular o responsable.
 - Correo electrónico para acceso mediante enlaces mágicos de autenticación.
-- Número de WhatsApp o telefonía móvil para el envío opcional de resúmenes semanales y alertas operativas.
-- Datos de facturación (CUIT, condición fiscal, domicilio).
+- Número de WhatsApp o telefonía móvil, si el comercio lo proporciona para comunicaciones operativas.
+- Datos de colaboradores: nombre, función y código de equipo asignado. Si se utiliza un enlace individual de colaborador, el escaneo se atribuye a ese código; no identifica al visitante.
+- Datos de conexión de Google Business Profile: identificadores de cuenta y ubicación, credencial de actualización cifrada y métricas agregadas de calificación y cantidad de reseñas. No almacenamos el texto de las reseñas ni la identidad de sus autores.
+- Datos de facturación, únicamente cuando se habilite la facturación y el usuario los proporcione.
 
-Estos datos se almacenan en servidores con cifrado en reposo (AES-256) y en tránsito (TLS 1.3).
+Las credenciales OAuth de Google se cifran en la aplicación con AES-256-GCM antes de guardarse. El transporte utiliza HTTPS/TLS y la infraestructura aplica sus propios controles de cifrado y seguridad.
 
 ---
 
-### 4. Cumplimiento de la Ley 25.326 (República Argentina)
+### 4. Atribución de interacciones y Google Business Profile
+- En los escaneos se registra el cartel, el canal y la fecha. Si el comercio usa un código individual de colaborador, también se registra el identificador del colaborador para atribuir la interacción al equipo.
+- No se solicitan datos del visitante, no se lee su cuenta de Google y no se conoce quién redacta o publica una reseña.
+- Si el titular conecta Google Business Profile, Google recibe la solicitud de autorización y Tábora consulta los recursos a los que esa cuenta le da acceso. Tábora conserva la credencial OAuth cifrada y solo métricas agregadas de calificación y cantidad de reseñas.
+
+---
+
+### 5. Conservación y supresión
+- Las sesiones vencen a los 14 días; los enlaces mágicos vencen a los 15 minutos y se eliminan al vencer o consumirse.
+- Los registros de interacciones se conservan mientras el cartel permanece activo. Cuando una línea de carteles se envía a papelera y vence el plazo técnico de 30 días, se eliminan sus registros de escaneos junto con los carteles.
+- La conexión con Google y sus métricas se conservan hasta que el titular la desconecta o se elimina el tenant.
+- Los plazos de conservación de datos de colaboradores, alertas y registros administrativos requieren una política definitiva antes de producción. El titular puede solicitar acceso, rectificación o supresión escribiendo a **[EMAIL LEGAL]**, sujeto a obligaciones legales de conservación.
+
+---
+
+### 6. Cumplimiento de la Ley 25.326 (República Argentina)
 En cumplimiento de la Ley de Protección de los Datos Personales N° 25.326 y sus normas complementarias:
 - El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses.
 - El usuario puede solicitar la actualización, rectificación o supresión de sus datos de contacto en cualquier momento escribiendo a **[EMAIL LEGAL]**.
-- La Dirección Nacional de Protección de Datos Personales, Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que se interpongan con relación al incumplimiento de las normas sobre protección de datos personales.
+- La Agencia de Acceso a la Información Pública (AAIP) es la autoridad de control en materia de protección de datos personales.
 
 ---
 
-### 5. Transferencias a Terceros
-Toque no comercializa, no alquila y no comparte bases de datos con anunciantes ni centrales de riesgo crediticio. Los proveedores tecnológicos de infraestructura (alojamiento en la nube y correo transaccional) operan bajo estrictas cláusulas de confidencialidad y procesamiento de datos.
+### 7. Transferencias a Terceros
+Toque no comercializa ni alquila bases de datos. Para operar, comparte los datos estrictamente necesarios con proveedores tecnológicos: Cloudflare (infraestructura, almacenamiento y seguridad), Resend (correo transaccional) y Google (solo cuando el titular conecta Google Business Profile). Cada proveedor procesa datos conforme a sus propios términos y políticas.
     `,
   },
 
