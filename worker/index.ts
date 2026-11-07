@@ -19,6 +19,21 @@ type Env = {
 
 const app = new Hono<{ Bindings: Env }>();
 
+// Baseline browser security headers and private API cache policy.
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'no-referrer');
+  c.header('Cross-Origin-Opener-Policy', 'same-origin');
+  if (new URL(c.req.url).protocol === 'https:') {
+    c.header('Strict-Transport-Security', 'max-age=31536000');
+  }
+  if (new URL(c.req.url).pathname.startsWith('/api/')) {
+    c.header('Cache-Control', 'no-store');
+  }
+});
+
 async function securityAlertOnce(env: Env, key: string, subject: string, message: string): Promise<void> {
   try {
     if (await env.KV.get(key)) return;
