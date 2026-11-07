@@ -475,7 +475,7 @@ export const ManufacturerDashboard: React.FC = () => {
                       </h4>
                       <p className="text-xs text-white/70 flex items-center gap-1 mt-0.5">
                         <Clock className="w-3.5 h-3.5 text-amber-300" />
-                        <span>Sin actividad hace <strong className="text-white">{riskItem.daysWithoutScans} días</strong> ({riskItem.cartelesCount} carteles)</span>
+                        <span>{riskItem.daysWithoutScans == null ? 'Sin actividad registrada' : <>Sin actividad hace <strong className="text-white">{riskItem.daysWithoutScans} días</strong></>} ({riskItem.cartelesCount} carteles)</span>
                       </p>
                     </div>
 
