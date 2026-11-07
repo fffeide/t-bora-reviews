@@ -1,0 +1,8 @@
+{
+  "name": "Remix toque.",
+  "description": "Panel de control y analíticas en tiempo real para carteles NFC y códigos QR de reseñas de Google Maps, con gestión de suscripciones recurrentes de Mercado Pago.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "toque-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "wrangler dev --local --var COOKIE_INSECURE:1",
+    "build": "vite build",
+    "start": "node server.ts",
+    "deploy": "npm run build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply toque-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply toque-db --remote",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cloudflare/workers-types": "^5.20261011.1",
+    "@google/genai": "^2.28.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/qrcode": "^1.5.6",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^18.0.7",
+    "firebase": "^13.0.0",
+    "hono": "^4.13.13",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-router-dom": "^7.18.4",
+    "vite": "^8.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.149.0"
+  }
+}
