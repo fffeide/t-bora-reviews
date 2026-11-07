@@ -378,7 +378,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       FROM memberships m JOIN tenants t ON t.id = m.tenant_id
       WHERE m.user_id = ? AND t.status = 'active'
       ORDER BY t.name COLLATE NOCASE ASC, t.id ASC
-    `).bind(user.id).all<any>();
+    `).bind(user.id).all();
     return c.json({
       activeTenantId: user.tenant_id,
       tenants: (rows.results || []).map((row: any) => ({
