@@ -39,7 +39,7 @@ export const LoginView: React.FC = () => {
   const { success, error: toastError } = useToast();
 
   // No consumimos el enlace al abrirlo: algunos proveedores de correo lo previsualizan automáticamente.
-  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  const [verificationToken, setVerificationToken] = useState<string | null>(() => searchParams.get('token'));
   useEffect(() => {
     const token = searchParams.get('token');
     if (token) setVerificationToken(token);
@@ -61,7 +61,7 @@ export const LoginView: React.FC = () => {
 
   // Redirección si ya está autenticado
   useEffect(() => {
-    if (isAuthenticated && user && !isSubmitting) {
+    if (isAuthenticated && user && !isSubmitting && !verificationToken) {
       const from = searchParams.get('from');
       if (from) {
         navigate(from, { replace: true });
@@ -76,7 +76,7 @@ export const LoginView: React.FC = () => {
         navigate(`/resumen${welcomeSuffix}`, { replace: true });
       }
     }
-  }, [isAuthenticated, user, isSubmitting, navigate, searchParams, isRegistered]);
+  }, [isAuthenticated, user, isSubmitting, navigate, searchParams, isRegistered, verificationToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
