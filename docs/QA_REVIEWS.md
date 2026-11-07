@@ -100,3 +100,14 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] La tarea diaria genera alertas de inactividad tras 14 días sin escaneos reales y las deduplica por linaje y mes.
 - [ ] Cada comercio solo puede listar y marcar como leídas sus propias alertas.
 - [ ] Marcar una alerta ajena devuelve 404 sin revelar su existencia.
+
+## Reportes reales y preferencias de entrega
+
+- [ ] El resumen semanal usa exclusivamente escaneos reales de los últimos 7 días y excluye `is_test=1`.
+- [ ] La comparación semanal solo calcula variación cuando existe una semana anterior con datos.
+- [ ] El resumen no inventa reseñas de Google: indica explícitamente que no existe integración conectada.
+- [ ] Los reportes mensuales agregan QR/NFC desde D1 y no fabrican reseñas estimadas.
+- [ ] La lista de reportes y el resumen respetan el tenant autenticado.
+- [ ] Solo `business_owner` puede guardar preferencias de entrega; el personal recibe 403.
+- [ ] Horario, día, email y teléfono se validan; los cambios parciales conservan valores ya guardados.
+- [ ] Las preferencias quedan almacenadas, pero el envío automático programado todavía no está habilitado. No comunicar al comercio que ya recibirá emails o WhatsApp.
