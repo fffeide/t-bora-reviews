@@ -32,7 +32,7 @@ import {
 
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
-  requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }>;
+  requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
   verifyMagicLink(token: string): Promise<{ user: User; tenant: Tenant }>;
   loginDirect(email: string, role?: UserRole): Promise<{ user: User; tenant: Tenant }>;
   loginWithCredentials(user: string, pass: string): Promise<{ user: User; tenant: Tenant }>;
