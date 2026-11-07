@@ -89,7 +89,32 @@ function isAllowedReviewDestination(value: string): boolean {
   }
 }
 
+async function redirectStaff(c: any, shortCode: string) {
+  if (!/^[a-zA-Z0-9_-]{4,32}$/.test(shortCode)) return null;
+  const staff = await c.env.DB.prepare(`
+    SELECT s.id AS staff_id, s.tenant_id, t.target_url, t.id AS cartel_id
+    FROM business_staff s
+    JOIN cartels t ON t.business_id = s.tenant_id AND t.status = 'active'
+    WHERE s.short_code = ? AND s.active = 1
+      AND (t.qr_enabled = 1 OR t.nfc_enabled = 1)
+    ORDER BY t.created_at DESC LIMIT 1
+  `).bind(shortCode).first<any>();
+  if (!staff || !isAllowedReviewDestination(staff.target_url)) return null;
+  c.executionCtx.waitUntil(c.env.DB.prepare(
+    "INSERT INTO scans (id, cartel_id, channel, created_at, staff_id) VALUES (?, ?, 'qr', datetime('now'), ?)"
+  ).bind(crypto.randomUUID(), staff.cartel_id, staff.staff_id).run().catch(() => securityAlertOnce(
+    c.env, `security:staff-scan-write:${new Date().toISOString().slice(0, 13)}`,
+    'Falló el registro de una interacción de personal',
+    `El Worker no pudo guardar una interacción atribuida a un colaborador. Momento: ${new Date().toISOString()}. No se incluyeron datos personales.`,
+  )));
+  return new Response(null, { status: 302, headers: {
+    Location: staff.target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+  }});
+}
+
 async function redirectCartel(c: any, shortCode: string) {
+  const staffResponse = await redirectStaff(c, shortCode);
+  if (staffResponse) return staffResponse;
   if (!/^[a-zA-Z0-9_-]{4,32}$/.test(shortCode)) {
     return c.text('Cartel no encontrado', 404);
   }
@@ -531,6 +556,69 @@ app.post('/api/admin/tenants/:id/restore', async (c) => {
   if (results[0].meta.changes !== 1) {
     return c.json({ error: { code: 'NOT_FOUND_OR_UNCHANGED', message: 'No se encontró un comercio restaurable o ya estaba activo.' } }, 404);
   }
+  return c.json({ success: true });
+});
+
+app.get('/api/business/staff', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver el equipo.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT s.id, s.tenant_id, s.name, s.role, s.short_code, s.active,
+      COUNT(CASE WHEN sc.created_at >= datetime('now', 'start of month') AND sc.is_test = 0 THEN 1 END) AS scans_this_month
+    FROM business_staff s LEFT JOIN scans sc ON sc.staff_id = s.id
+    WHERE s.tenant_id = ? GROUP BY s.id ORDER BY scans_this_month DESC, s.created_at ASC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any, index: number) => ({
+    id: row.id, businessId: row.tenant_id, name: row.name, role: row.role,
+    shortCode: row.short_code, scansThisMonth: Number(row.scans_this_month || 0),
+    rank: index + 1, active: Boolean(row.active),
+  })));
+});
+
+app.post('/api/business/staff', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede agregar colaboradores.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const role = typeof body?.role === 'string' ? body.role.trim() : 'Atención';
+  if (!name || name.length > 80 || !role || role.length > 60) return c.json({ error: { code: 'INVALID_STAFF', message: 'Revisá el nombre y el puesto del colaborador.' } }, 400);
+  let shortCode = '';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = makeShortCode();
+    const [cartel, staff] = await Promise.all([
+      c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ?').bind(candidate).first(),
+      c.env.DB.prepare('SELECT id FROM business_staff WHERE short_code = ?').bind(candidate).first(),
+    ]);
+    if (!cartel && !staff) { shortCode = candidate; break; }
+  }
+  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare('INSERT INTO business_staff (id, tenant_id, name, role, short_code) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, user.tenant_id, name, role, shortCode).run();
+  return c.json({ id, businessId: user.tenant_id, name, role, shortCode, scansThisMonth: 0, rank: 1, active: true }, 201);
+});
+
+app.patch('/api/business/staff/:id', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar colaboradores.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const current = await c.env.DB.prepare('SELECT id, name, role FROM business_staff WHERE id = ? AND tenant_id = ? AND active = 1')
+    .bind(c.req.param('id'), user.tenant_id).first<any>();
+  if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'Colaborador no encontrado o inactivo.' } }, 404);
+  const name = body?.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const role = body?.role === undefined ? current.role : (typeof body.role === 'string' ? body.role.trim() : '');
+  if (!name || name.length > 80 || !role || role.length > 60) return c.json({ error: { code: 'INVALID_STAFF', message: 'Revisá el nombre y el puesto del colaborador.' } }, 400);
+  await c.env.DB.prepare("UPDATE business_staff SET name = ?, role = ?, updated_at = datetime('now') WHERE id = ? AND tenant_id = ? AND active = 1")
+    .bind(name, role, current.id, user.tenant_id).run();
+  return c.json({ id: current.id, businessId: user.tenant_id, name, role });
+});
+
+app.delete('/api/business/staff/:id', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede quitar colaboradores.' } }, 403);
+  const result = await c.env.DB.prepare("UPDATE business_staff SET active = 0, updated_at = datetime('now') WHERE id = ? AND tenant_id = ? AND active = 1")
+    .bind(c.req.param('id'), user.tenant_id).run();
+  if (result.meta.changes !== 1) return c.json({ error: { code: 'NOT_FOUND', message: 'Colaborador no encontrado o ya inactivo.' } }, 404);
   return c.json({ success: true });
 });
 
