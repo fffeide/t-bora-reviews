@@ -167,6 +167,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
     WHERE s.id_hash = ? AND s.expires_at > datetime('now')
+      AND s.active_tenant_id = m.tenant_id
       AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
     ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
     LIMIT 1
@@ -207,7 +208,7 @@ function publicIdentity(user: AuthUserRow) {
   };
 }
 
-async function issueSession(c: any, userId: string) {
+async function issueSession(c: any, userId: string, tenantId: string) {
   const previous = cookieValue(c.req.raw, 'tabora_session');
   if (previous) {
     await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?')
@@ -216,8 +217,8 @@ async function issueSession(c: any, userId: string) {
   const raw = randomToken();
   const hash = await sha256(raw);
   await c.env.DB.prepare(
-    "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
-  ).bind(hash, userId, `+${SESSION_SECONDS} seconds`).run();
+    "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES (?, ?, ?, datetime('now', ?))",
+  ).bind(hash, userId, tenantId, `+${SESSION_SECONDS} seconds`).run();
   c.header('Set-Cookie', sessionCookie(raw, SESSION_SECONDS, c.env.COOKIE_INSECURE === '1'));
 }
 
@@ -316,7 +317,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
-    await issueSession(c, user.id);
+    await issueSession(c, user.id, user.tenant_id);
     return c.json(publicIdentity(user));
   });
 
@@ -357,12 +358,65 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
       WHERE s.id_hash = ? AND s.expires_at > datetime('now')
+        AND s.active_tenant_id = m.tenant_id
         AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
       ORDER BY CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 ELSE 2 END
       LIMIT 1
     `).bind(hash).first() as Promise<AuthUserRow | null>);
     if (!row) return jsonError(c, 401, 'SESSION_EXPIRED', 'La sesión venció. Volvé a ingresar.');
     return c.json(publicIdentity(row));
+  });
+
+  app.get('/api/auth/tenants', async (c: any) => {
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+    const hash = await sha256(raw);
+    const session = await c.env.DB.prepare(
+      "SELECT user_id, active_tenant_id FROM sessions WHERE id_hash = ? AND expires_at > datetime('now')"
+    ).bind(hash).first() as { user_id: string; active_tenant_id: string | null } | null;
+    if (!session) return jsonError(c, 401, 'SESSION_EXPIRED', 'La sesión venció. Volvé a ingresar.');
+    const rows = await c.env.DB.prepare(`
+      SELECT t.id, t.type, t.name, t.slug, m.role
+      FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+      WHERE m.user_id = ? AND t.status = 'active'
+      ORDER BY t.name COLLATE NOCASE ASC
+    `).bind(session.user_id).all<any>();
+    return c.json({
+      activeTenantId: session.active_tenant_id,
+      tenants: (rows.results || []).map((row: any) => ({
+        id: row.id, type: row.type, name: row.name, slug: row.slug, role: row.role,
+      })),
+    });
+  });
+
+  app.post('/api/auth/active-tenant', async (c: any) => {
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+    const body = await c.req.json().catch(() => null) as any;
+    const tenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+    if (!tenantId || tenantId.length > 128) return jsonError(c, 400, 'INVALID_TENANT', 'Seleccioná un comercio válido.');
+    const hash = await sha256(raw);
+    const result = await c.env.DB.prepare(`
+      UPDATE sessions SET active_tenant_id = ?
+      WHERE id_hash = ? AND expires_at > datetime('now')
+        AND EXISTS (
+          SELECT 1 FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+          WHERE m.user_id = sessions.user_id AND m.tenant_id = ? AND t.status = 'active'
+        )
+      RETURNING user_id
+    `).bind(tenantId, hash, tenantId).first() as { user_id: string } | null;
+    if (!result) return jsonError(c, 403, 'TENANT_ACCESS_DENIED', 'No tenés acceso a ese comercio.');
+    const user = await c.env.DB.prepare(`
+      SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+             m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+      FROM users u JOIN memberships m ON m.user_id = u.id
+      JOIN tenants t ON t.id = m.tenant_id
+      WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active'
+        AND u.email_verified_at IS NOT NULL AND t.status = 'active'
+    `).bind(result.user_id, tenantId).first() as AuthUserRow | null;
+    if (!user) return jsonError(c, 403, 'TENANT_ACCESS_DENIED', 'La cuenta no está disponible en ese comercio.');
+    return c.json(publicIdentity(user));
   });
 
   app.post('/api/auth/logout', async (c: any) => {
