@@ -49,7 +49,8 @@ La prioridad operativa actual es Tábora Reviews. Mercado Tábora permanece dent
 - Límite de intentos por combinación de identidad/IP y por IP mediante KV. Las alertas de abuso se envían al destinatario fijo `acceso@tabora.ar`, sin incluir IP, email ni credenciales.
 - Correo transaccional de Reviews usa `reviews@tabora.ar`; alertas de seguridad usan `acceso@tabora.ar`.
 - La autorización multi-tenant se realiza en el Worker y filtra carteles por `business_id`; D1 no dispone de RLS nativa.
-- Los enlaces permanentes son `https://r.tabora.ar/<shortCode>`. El destino puede actualizarse sin cambiar el código. Para diferenciar el origen, usar `?via=qr` en el QR y `?via=nfc` en el chip NFC.
+- Los enlaces permanentes son `https://r.tabora.ar/<shortCode>`. El destino puede actualizarse sin cambiar el código. Los QR se generan con `?via=qr` y los chips NFC se programan con `?via=nfc`.
+- Los reemplazos físicos crean un código nuevo y conservan el historial mediante `lineage_id`; el código anterior deja de redirigir. Las pruebas manuales se guardan con `is_test=1` y nunca contaminan las métricas reales.
 - Los escaneos guardan solo cartel, canal y fecha. No registrar IP, User-Agent, fingerprint ni ubicación.
 
 ### Funciones aún no habilitadas
