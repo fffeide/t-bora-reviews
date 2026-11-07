@@ -195,6 +195,11 @@ function publicIdentity(user: AuthUserRow) {
 }
 
 async function issueSession(c: any, userId: string) {
+  const previous = cookieValue(c.req.raw, 'tabora_session');
+  if (previous) {
+    await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?')
+      .bind(await sha256(previous)).run();
+  }
   const raw = randomToken();
   const hash = await sha256(raw);
   await c.env.DB.prepare(
