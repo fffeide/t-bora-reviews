@@ -34,9 +34,22 @@ export const LoginView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistered = searchParams.get('registered') === '1';
 
-  const { user, isAuthenticated, loginDirect, loginWithCredentials } = useAuth();
+  const { user, isAuthenticated, verifyToken, loginWithCredentials } = useAuth();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
+
+  // El enlace de verificación inicia sesión una sola vez y luego limpia la URL.
+  useEffect(() => {
+    const token = searchParams.get('token');
+    if (!token) return;
+    let active = true;
+    setIsSubmitting(true);
+    verifyToken(token)
+      .then(() => { if (active) navigate('/panel', { replace: true }); })
+      .catch((err) => { if (active) toastError('Enlace inválido o vencido', err instanceof Error ? err.message : 'Solicitá uno nuevo.'); })
+      .finally(() => { if (active) setIsSubmitting(false); });
+    return () => { active = false; };
+  }, [searchParams, navigate]);
 
   // Redirección si ya está autenticado
   useEffect(() => {
@@ -81,26 +94,6 @@ export const LoginView: React.FC = () => {
       }
     } catch (err) {
       toastError('No pudimos iniciar sesión', err instanceof Error ? err.message : 'Verificá los datos ingresados');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleQuickDemoAccess = async (role: 'business_owner' | 'manufacturer_admin' | 'platform_admin') => {
-    setIsSubmitting(true);
-    try {
-      const email = role === 'platform_admin' ? 'admin@toque.ar' : role === 'manufacturer_admin' ? 'fabricante@toque.ar' : 'negocio@toque.ar';
-      const res = await loginDirect(email, role);
-      success('Acceso demo iniciado', `Sesión iniciada como ${res.user.name}`);
-      if (role === 'platform_admin') {
-        navigate('/admin');
-      } else if (role === 'manufacturer_admin') {
-        navigate('/fabricante');
-      } else {
-        navigate('/resumen');
-      }
-    } catch {
-      toastError('Error al iniciar demo', 'Intentá con credenciales');
     } finally {
       setIsSubmitting(false);
     }
@@ -200,43 +193,6 @@ export const LoginView: React.FC = () => {
             </Link>
           </div>
 
-          {/* Accesos rápidos de prueba */}
-          <div className="pt-3 border-t border-white/10">
-            <p className="text-[11px] font-medium text-white/50 uppercase tracking-wider text-center mb-2">
-              Ingreso directo de prueba
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('business_owner')}
-                className="p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-center transition cursor-pointer"
-                title="Acceder como Dueño de Comercio"
-              >
-                <Store className="w-3.5 h-3.5 text-emerald-300 mx-auto mb-1" />
-                <span className="text-[10px] text-emerald-200 font-medium block">Negocio</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('manufacturer_admin')}
-                className="p-2 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/30 text-center transition cursor-pointer"
-                title="Acceder como Fabricante"
-              >
-                <Factory className="w-3.5 h-3.5 text-blue-300 mx-auto mb-1" />
-                <span className="text-[10px] text-blue-200 font-medium block">Fabricante</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('platform_admin')}
-                className="p-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-center transition cursor-pointer"
-                title="Acceder como Super Administrador"
-              >
-                <Shield className="w-3.5 h-3.5 text-purple-300 mx-auto mb-1" />
-                <span className="text-[10px] text-purple-200 font-medium block">Admin</span>
-              </button>
-            </div>
-          </div>
         </Card>
 
         <p className="text-center text-xs text-white/50">
