@@ -30,3 +30,9 @@ Fabricantes y distribuidores publican productos mayoristas, mínimos, tramos por
 - No reutilizar sus Workers, D1 ni KV.
 - No desplegar producción ni cambiar DNS hasta validar build, migración, redirect y autenticación.
 - Los secretos se cargan en Cloudflare como secrets; nunca se guardan en el repositorio.
+
+## Identidades de correo
+- Comunicaciones propias de Tábora Reviews: `Tábora Reviews <reviews@tabora.ar>` (`MAIL_FROM_REVIEWS`).
+- Notificaciones y alertas de seguridad: `Tábora Seguridad <acceso@tabora.ar>` (`MAIL_FROM_SECURITY`).
+- Ambos remitentes requieren que el dominio `tabora.ar` esté verificado en Resend. La configuración de estos valores no significa que el envío esté activo: el Worker también necesita el secreto `RESEND_API_KEY` y una implementación de envío con validación, límites y registro seguro.
+- Nunca incluir tokens, contraseñas, códigos mágicos ni secretos en correos de alerta. En seguridad, enviar un resumen mínimo y un enlace autenticado al incidente cuando exista.
