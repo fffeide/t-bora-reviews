@@ -268,6 +268,22 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   return c.json({ old: mapCartel(oldUpdated), new: mapCartel(newCartel) }, 201);
 });
 
+app.post('/api/business/stands/:id/test-link', async (c) => {
+  const user = await businessIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este enlace.' } }, 403);
+  const row = await c.env.DB.prepare(
+    'SELECT short_code, target_url, status, nfc_enabled, qr_enabled FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
+  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
+  if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
+  const valid = row.status === 'active' && isAllowedReviewDestination(row.target_url) &&
+    (Boolean(row.nfc_enabled) || Boolean(row.qr_enabled));
+  return c.json({
+    valid,
+    httpStatus: valid ? 302 : 404,
+    finalUrl: valid ? row.target_url : '',
+  });
+});
+
 app.get('/api/business/stands/:id/qr', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para acceder a este cartel.' } }, 403);
