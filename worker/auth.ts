@@ -230,7 +230,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const phone = typeof body?.whatsapp === 'string' ? body.whatsapp.trim() : '';
     const activity = body?.activity;
     if (name.length < 2 || name.length > 100 || !EMAIL_RE.test(email) || email.length > 254 ||
-        password.length < 10 || password.length > 128 || phone.length < 8 || phone.length > 32 ||
+        password.length < 15 || password.length > 128 || phone.length < 8 || phone.length > 32 ||
         !['fabricante', 'negocio'].includes(activity)) {
       return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 10 caracteres.');
     }

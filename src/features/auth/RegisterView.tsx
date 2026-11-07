@@ -60,7 +60,7 @@ export const RegisterView: React.FC = () => {
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = 'Ingresá tu nombre y apellido.';
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Ingresá un correo electrónico válido.';
-    if (!password.trim() || password.length < 10) errs.password = 'La contraseña debe tener al menos 10 caracteres.';
+    if (!password.trim() || password.length < 15) errs.password = 'La contraseña debe tener al menos 15 caracteres.';
     if (!whatsapp.trim() || whatsapp.replace(/\D/g, '').length < 8) errs.whatsapp = 'Ingresá un WhatsApp con código de área (ej. 11 5263-8900).';
 
     setErrors(errs);
