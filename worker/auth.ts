@@ -212,11 +212,12 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (existing) {
       const token = await createMagicToken(c.env, existing.id, email);
       const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-      await sendTransactionalEmail(c.env, 'reviews', {
+      const mail = await sendTransactionalEmail(c.env, 'reviews', {
         to: email,
         subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
         text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\\n\\nSi no solicitaste el acceso, ignorá este mensaje.`,
       });
+      if (!mail.ok) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
       return c.json({ success: true, pendingVerification: true }, 202);
     }
     const userId = crypto.randomUUID();
