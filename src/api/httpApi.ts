@@ -795,12 +795,12 @@ class HttpApiImpl implements ToqueApi {
     }
   }
 
-  async recordScan(shortCode: string, _channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const cartel = await this.getCartel(shortCode);
-    if (!cartel || cartel.status !== 'active') {
-      throw new HttpApiError('El cartel no existe o está desactivado.', 404, 'CARTEL_NOT_FOUND');
-    }
-    return { targetUrl: cartel.targetUrl, cartel };
+  async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
+    const res = await this.request<{ targetUrl: string; cartel: any; test: boolean }>(
+      `/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(shortCode)}/test-scan`,
+      { method: 'POST', body: JSON.stringify({ channel }) }
+    );
+    return { targetUrl: res.targetUrl, cartel: this.normalizeCartel(res.cartel) };
   }
 
   async listAlerts(tenantId: string): Promise<Alert[]> {
