@@ -121,7 +121,8 @@ Cuando una persona apoya su teléfono sobre el chip NFC o escanea el código QR 
 ### 3. Datos que SÍ tratamos de Fabricantes y Comercios
 Para la prestación del panel de administración SaaS, tratamos exclusivamente los siguientes datos de contacto y facturación:
 - Nombre y apellido o razón social del titular o responsable.
-- Correo electrónico para acceso mediante enlaces mágicos de autenticación.
+- Correo electrónico para acceso, verificación de identidad, enlaces mágicos y comunicaciones operativas.
+- Credencial derivada de la contraseña mediante PBKDF2; la contraseña original no se almacena en texto plano.
 - Número de WhatsApp o telefonía móvil, si el comercio lo proporciona para comunicaciones operativas.
 - Datos de colaboradores: nombre, función y código de equipo asignado. Si se utiliza un enlace individual de colaborador, el escaneo se atribuye a ese código; no identifica al visitante.
 - Datos de conexión de Google Business Profile: identificadores de cuenta y ubicación, credencial de actualización cifrada y métricas agregadas de calificación y cantidad de reseñas. No almacenamos el texto de las reseñas ni la identidad de sus autores.
