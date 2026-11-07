@@ -79,7 +79,7 @@ async function redirectCartel(c: any, shortCode: string) {
   const requestedChannel = c.req.query('via');
   const channel = requestedChannel === 'nfc' ? 'nfc' : requestedChannel === 'qr' ? 'qr' : 'unknown';
   if (!cartel || !isAllowedReviewDestination(cartel.target_url) ||
-      (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
+      (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled) || (channel === 'unknown' && !cartel.nfc_enabled && !cartel.qr_enabled)) {
     return c.text('Cartel no encontrado', 404);
   }
   c.executionCtx.waitUntil(
