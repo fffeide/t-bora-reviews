@@ -83,3 +83,11 @@ Google OAuth real, administración, fabricantes, personal, reportes, alertas del
 - [ ] CodeQL analiza TypeScript y conserva el SARIF como artefacto descargable de Actions.
 - [ ] La publicación automática de alertas en la pestaña Security requiere GitHub Code Security habilitado para este repositorio privado; mientras tanto, revisar el artefacto SARIF de cada ejecución.
 - [ ] CI usa Node 24.12 o superior, requerido por las versiones actuales de Firebase.
+
+## Integridad de respuestas del frontend
+
+- [ ] Si una operación no está implementada, la API debe conservar el error 503; no convertirlo en una lista vacía.
+- [ ] No completar nombres, fechas, tokens de invitación, carteles ni métricas con valores de ejemplo cuando el backend no los devuelve.
+- [ ] Un reemplazo solo se considera confirmado si el servidor devuelve el cartel anterior y el nuevo con sus identificadores reales.
+- [ ] Las métricas se rechazan si faltan campos obligatorios; un error de respuesta no debe convertirse en cero actividad.
+- [ ] La bandeja de facturas, reposiciones y usuarios del fabricante debe distinguir entre «sin registros» y «módulo no disponible».
