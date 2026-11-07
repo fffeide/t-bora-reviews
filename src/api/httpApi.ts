@@ -458,11 +458,17 @@ class HttpApiImpl implements ToqueApi {
     const cartelRaw = res.cartel || res.stand || {};
     const shortCode = res.shortCode || res.slug || cartelRaw.shortCode || '';
 
+    if (typeof res.inviteToken !== 'string' || res.inviteToken.length < 20) {
+      throw new HttpApiError('El servidor creó el comercio, pero no confirmó un token de invitación válido. No se mostrará un enlace inventado.', 502, 'INVALID_INVITE_TOKEN');
+    }
+    if (!res.business || !cartelRaw.id || !shortCode) {
+      throw new HttpApiError('El servidor devolvió una respuesta incompleta al crear el comercio.', 502, 'INVALID_BUSINESS_CREATION_RESPONSE');
+    }
     return {
       business: this.normalizeTenant(res.business),
       cartel: this.normalizeCartel({ ...cartelRaw, shortCode }),
       shortCode,
-      inviteToken: res.inviteToken || `tok_${shortCode}`,
+      inviteToken: res.inviteToken,
     };
   }
 
@@ -593,13 +599,12 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async listInvoices(manufacturerId: string): Promise<InvoiceItem[]> {
-    try {
-      const res = await this.request<any>('/manufacturer/billing');
-      return res.invoices || [];
-    } catch {
-      return [];
+  async listInvoices(_manufacturerId: string): Promise<InvoiceItem[]> {
+    const res = await this.request<any>('/manufacturer/billing');
+    if (!Array.isArray(res?.invoices)) {
+      throw new HttpApiError('El servidor no devolvió una lista de facturas válida.', 502, 'INVALID_INVOICES_RESPONSE');
     }
+    return res.invoices;
   }
 
   async getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]> {
@@ -623,20 +628,31 @@ class HttpApiImpl implements ToqueApi {
     const range = days && days > 7 ? '30d' : '7d';
     const res = await this.request<any>(`/business/summary?range=${range}`);
 
+    if (
+      !Number.isFinite(res?.totalScans) ||
+      !Number.isFinite(res?.nfcScans) ||
+      !Number.isFinite(res?.qrScans) ||
+      !Number.isFinite(res?.activeCartelesCount) ||
+      !Array.isArray(res?.scansByDay) ||
+      !Array.isArray(res?.scansByHour) ||
+      !Array.isArray(res?.topCarteles)
+    ) {
+      throw new HttpApiError('El servidor devolvió métricas incompletas; no se mostrarán ceros como si fueran datos reales.', 502, 'INVALID_STATS_RESPONSE');
+    }
     return {
-      totalScans: res.totalScans ?? res.total ?? 0,
-      nfcScans: res.nfcScans ?? 0,
-      qrScans: res.qrScans ?? 0,
-      activeCartelesCount: res.activeCartelesCount ?? res.activeCount ?? 0,
-      scansByDay: res.scansByDay || [],
-      scansByHour: res.scansByHour || [],
-      topCarteles: (res.topCarteles || []).map((t: any) => ({
-        cartelId: t.cartelId || t.standId || t.slug || '',
-        name: t.name || 'Cartel',
-        scans: t.scans || 0,
-        nfc: t.nfc || 0,
-        qr: t.qr || 0,
-      })),
+      totalScans: res.totalScans,
+      nfcScans: res.nfcScans,
+      qrScans: res.qrScans,
+      activeCartelesCount: res.activeCartelesCount,
+      scansByDay: res.scansByDay,
+      scansByHour: res.scansByHour,
+      topCarteles: res.topCarteles.map((t: any) => {
+        if (typeof t?.cartelId !== 'string' || typeof t?.name !== 'string' ||
+            !Number.isFinite(t?.scans) || !Number.isFinite(t?.nfc) || !Number.isFinite(t?.qr)) {
+          throw new HttpApiError('El servidor devolvió un cartel con métricas incompletas.', 502, 'INVALID_TOP_CARTEL_RESPONSE');
+        }
+        return { cartelId: t.cartelId, name: t.name, scans: t.scans, nfc: t.nfc, qr: t.qr };
+      }),
     };
   }
 
@@ -743,9 +759,14 @@ class HttpApiImpl implements ToqueApi {
       }
     );
 
+    const oldRaw = res.old || res.oldCartel;
+    const newRaw = res.new || res.newCartel;
+    if (!oldRaw?.id || !newRaw?.id || !newRaw?.shortCode) {
+      throw new HttpApiError('El servidor no confirmó los dos carteles del reemplazo. Actualizá la lista antes de continuar.', 502, 'INVALID_REPLACEMENT_RESPONSE');
+    }
     return {
-      oldCartel: this.normalizeCartel(res.old || res.oldCartel || { id: oldCartelId, status: 'trash' }),
-      newCartel: this.normalizeCartel(res.new || res.newCartel || newCartelData),
+      oldCartel: this.normalizeCartel(oldRaw),
+      newCartel: this.normalizeCartel(newRaw),
     };
   }
 
