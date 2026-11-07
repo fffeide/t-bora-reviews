@@ -122,7 +122,7 @@ export const LoginView: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1 shrink-0 animate-pulse" />
               <div>
                 <strong className="text-white block font-semibold">¡Registro exitoso!</strong>
-                <span>Confirmá tu contraseña para entrar directamente a tu panel oficial.</span>
+                <span>Te enviamos un enlace para confirmar tu correo y activar la cuenta.</span>
               </div>
             </div>
           )}
@@ -130,7 +130,7 @@ export const LoginView: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-white/90 mb-1.5">
-                Correo electrónico o usuario
+                Correo electrónico
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/50">
