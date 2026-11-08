@@ -1,5 +1,5 @@
 /**
- * Toque — Vista de Documentos Legales (LegalPageView)
+ * Tábora Reviews — Vista de Documentos Legales (LegalPageView)
  * Renderiza textos en Markdown con reemplazo dinámico de variables legales,
  * diseño sobrio, navegación entre documentos, tipografía legible y botón de regreso.
  */
@@ -13,19 +13,15 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import {
   FileText,
   ShieldCheck,
-  Cookie,
-  RotateCcw,
   AlertTriangle,
   ArrowLeft,
   Calendar,
   Building,
-  Mail,
   Printer,
-  ChevronRight,
 } from 'lucide-react';
 
 interface LegalPageViewProps {
-  forcedDocId?: 'terminos' | 'privacidad' | 'cookies' | 'reembolso';
+  forcedDocId?: 'terminos' | 'privacidad';
 }
 
 export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => {
@@ -40,12 +36,9 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
   const renderedContent = useMemo(() => {
     let raw = doc.markdownContent;
     raw = raw.replace(/\[TITULAR\]/g, LEGAL_CONFIG.TITULAR);
-    raw = raw.replace(/\[CUIT\]/g, LEGAL_CONFIG.CUIT);
     raw = raw.replace(/\[DOMICILIO\]/g, LEGAL_CONFIG.DOMICILIO);
-    raw = raw.replace(/\[EMAIL LEGAL\]/g, LEGAL_CONFIG.EMAIL_LEGAL);
-    raw = raw.replace(/\[EMAIL_LEGAL\]/g, LEGAL_CONFIG.EMAIL_LEGAL);
     raw = raw.replace(/\[FECHA\]/g, LEGAL_CONFIG.FECHA_ACTUALIZACION);
-    raw = raw.replace(/\[JURISDICCION\]/g, LEGAL_CONFIG.JURISDICCION);
+    raw = raw.replace(/\[WHATSAPP\]/g, LEGAL_CONFIG.WHATSAPP_SOPORTE);
     return raw;
   }, [doc]);
 
@@ -128,14 +121,14 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <Link
               to="/"
               className="flex items-center gap-2 group text-small font-medium text-[var(--text-muted)] hover:text-[var(--brand)] transition"
-              title="Volver a la portada de Toque"
+              title="Volver a la portada de Tábora Reviews"
             >
               <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-              <span>Volver a Toque</span>
+              <span>Volver a Tábora Reviews</span>
             </Link>
             <div className="h-4 w-px bg-[var(--border-subtle)]" />
             <Link to="/" className="flex items-center gap-2">
-              <BrandLogo name="Toque" size="sm" />
+              <BrandLogo name="Tábora Reviews" size="sm" />
             </Link>
           </div>
 
@@ -185,35 +178,6 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <ShieldCheck className="w-4 h-4" />
             <span>Privacidad</span>
           </Link>
-          <Link
-            to="/cookies"
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
-              activeId === 'cookies'
-                ? 'bg-[var(--brand)] text-white shadow-sm'
-                : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]'
-            }`}
-          >
-            <Cookie className="w-4 h-4" />
-            <span>Cookies</span>
-          </Link>
-          <Link
-            to="/reembolso"
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
-              activeId === 'reembolso'
-                ? 'bg-[var(--brand)] text-white shadow-sm'
-                : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]'
-            }`}
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Reembolso y Garantía</span>
-          </Link>
-          <Link
-            to="/arrepentimiento"
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-semibold text-[var(--coral)] bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition ml-auto"
-          >
-            <AlertTriangle className="w-4 h-4" />
-            <span>Botón de Arrepentimiento</span>
-          </Link>
         </div>
 
         {/* Warning Banner: Borrador */}
@@ -223,14 +187,15 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <span className="font-bold uppercase tracking-wider text-micro bg-amber-500/20 px-2 py-0.5 rounded-full inline-block mr-2 text-amber-700 dark:text-amber-300">
               {doc.badge}
             </span>
-            Este texto constituye una versión preliminar de trabajo sujeta a revisión formal por asesores legales de la República Argentina antes de la salida de la fase beta. Para consultas jurídicas, comunicarse a{' '}
+            Este documento es un borrador operativo y requiere revisión de un profesional del derecho en Argentina antes de su publicación como versión definitiva. Para consultas, escribinos por WhatsApp al{' '}
             <a
-              href={`mailto:${LEGAL_CONFIG.EMAIL_LEGAL}`}
+              href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
               className="underline font-medium hover:text-[var(--brand)]"
             >
-              {LEGAL_CONFIG.EMAIL_LEGAL}
-            </a>
-            .
+              {LEGAL_CONFIG.WHATSAPP_SOPORTE}
+            </a>.
           </div>
         </div>
 
@@ -243,15 +208,11 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
               <span>{LEGAL_CONFIG.TITULAR}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono">CUIT: {LEGAL_CONFIG.CUIT}</span>
-            </div>
-            <div className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5" />
               <span>Vigencia: {LEGAL_CONFIG.FECHA_ACTUALIZACION}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5" />
-              <span>{LEGAL_CONFIG.EMAIL_LEGAL}</span>
+              <span>WhatsApp: {LEGAL_CONFIG.WHATSAPP_SOPORTE}</span>
             </div>
           </div>
 
@@ -268,15 +229,9 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             className="flex items-center gap-1.5 hover:text-[var(--brand)] transition font-medium"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Volver a toque.com</span>
+            <span>Volver a reviews.tabora.ar</span>
           </Link>
-          <Link
-            to="/arrepentimiento"
-            className="text-[var(--coral)] hover:underline flex items-center gap-1 font-medium"
-          >
-            <span>Revocar servicio (Arrepentimiento)</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
+
         </div>
       </main>
 
@@ -287,9 +242,6 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
           <div className="flex gap-4">
             <Link to="/terminos" className="hover:text-[var(--brand)]">Términos</Link>
             <Link to="/privacidad" className="hover:text-[var(--brand)]">Privacidad</Link>
-            <Link to="/cookies" className="hover:text-[var(--brand)]">Cookies</Link>
-            <Link to="/reembolso" className="hover:text-[var(--brand)]">Reembolso</Link>
-            <Link to="/arrepentimiento" className="text-[var(--coral)] hover:underline">Arrepentimiento</Link>
           </div>
         </div>
       </footer>
