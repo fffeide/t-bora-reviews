@@ -758,7 +758,7 @@ export const AccountView: React.FC = () => {
                 className="w-24 text-xs font-mono font-bold uppercase text-white bg-transparent focus:outline-none"
               />
             </div>
-            <svg viewBox="0 0 36 36" className="h-9 w-9 rounded-xl border border-white/20 shrink-0" title="Vista previa del acento">
+            <svg viewBox="0 0 36 36" className="h-9 w-9 rounded-xl border border-white/20 shrink-0" role="img" aria-label="Vista previa del acento">
               <rect width="36" height="36" rx="12" fill={brandColor} />
             </svg>
           </div>
