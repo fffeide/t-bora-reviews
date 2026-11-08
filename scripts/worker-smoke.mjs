@@ -177,6 +177,8 @@ try {
 
   const privacyPage = await smokeFetch(baseUrl + '/privacy');
   assert.equal(privacyPage.status, 200, 'The /privacy SPA route must load.');
+  assert.equal(privacyPage.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+  assert.ok((privacyPage.headers.get('content-security-policy') || '').includes("frame-ancestors 'self'"));
   const termsPage = await smokeFetch(baseUrl + '/terms');
   assert.equal(termsPage.status, 200, 'The /terms SPA route must load.');
   const eulaPage = await smokeFetch(baseUrl + '/eula');
@@ -188,6 +190,12 @@ try {
   const sitemap = await smokeFetch(baseUrl + '/sitemap.xml');
   assert.equal(sitemap.status, 200);
   assert.match(await sitemap.text(), /https:\\/\\/reviews\\.tabora\\.ar\\/privacy/);
+  const robots = await smokeFetch(baseUrl + '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /Sitemap: https:\\/\\/reviews\\.tabora\\.ar\\/sitemap\\.xml/);
+  const appleIcon = await smokeFetch(baseUrl + '/apple-touch-icon.svg');
+  assert.equal(appleIcon.status, 200);
+  assert.match(await appleIcon.text(), /<svg/);
   const securityTxt = await smokeFetch(baseUrl + '/.well-known/security.txt');
   assert.equal(securityTxt.status, 200);
   assert.match(await securityTxt.text(), /Contact: https:\\/\\/wa\\.me\\//);
