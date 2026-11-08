@@ -37,7 +37,6 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Hero } from '../../components/Hero';
-import { CookieBanner } from './CookieBanner';
 import { HomeManufacturersSection } from './HomeManufacturersSection';
 import { useAuth } from '../../lib/authContext';
 import { useToast } from '../../components/ui/Toast';
@@ -721,72 +720,9 @@ export const LandingView: React.FC = () => {
 
 
 
-        {/* 10. PIE DE PÁGINA INSTITUCIONAL & LEGAL */}
-        <footer className="w-full bg-white rounded-[2rem] sm:rounded-[2.5rem] border border-black/5 shadow-xs p-6 sm:p-10 md:p-14 text-xs text-slate-600">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-10">
-            <div className="md:col-span-4">
-              <Link to="/" className="text-xl font-bold tracking-tight text-slate-900 mb-2 block font-headline">
-                TOQUE
-              </Link>
-              <p className="text-xs text-slate-500 max-w-sm leading-relaxed mb-4">
-                La plataforma de carteles físicos inteligentes con chips NFC y QR directo a reseñas de Google. Tu cartel, con datos.
-              </p>
-              <div className="text-slate-500">{LEGAL_CONFIG.DOMICILIO}</div>
-            </div>
 
-            <div className="md:col-span-2">
-              <div className="font-semibold text-slate-900 mb-3">Plataforma</div>
-              <ul className="space-y-2">
-                <li><a href="#como-funciona" className="hover:text-slate-900">Cómo funciona</a></li>
-                <li><a href="#red-fabricantes" className="hover:text-slate-900 font-semibold text-blue-700">Red de Fabricantes</a></li>
-                <li><a href="#fabricantes" className="hover:text-slate-900">Para fabricantes</a></li>
-                <li><a href="#negocios" className="hover:text-slate-900">Para negocios</a></li>
-                <li><a href="#privacidad" className="hover:text-slate-900">Privacidad</a></li>
-                <li><Link to="/precios" className="hover:text-slate-900 font-semibold text-blue-700">Precios y Planes</Link></li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-3">
-              <div className="font-semibold text-slate-900 mb-3">Accesos directos</div>
-              <ul className="space-y-2">
-                <li><Link to="/login" className="hover:text-slate-900">Ingreso con enlace mágico</Link></li>
-                <li><Link to="/resumen" className="hover:text-slate-900">Panel de negocio (Demo)</Link></li>
-                <li><Link to="/fabricante" className="hover:text-slate-900">Panel de fabricante (Demo)</Link></li>
-                <li><Link to="/ui" className="hover:text-slate-900">Galería UI</Link></li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-3">
-              <div className="font-semibold text-slate-900 mb-3">Marco Legal (Argentina)</div>
-              <ul className="space-y-2 mb-4">
-                <li><Link to="/terminos" className="hover:text-slate-900">Términos y Condiciones</Link></li>
-                <li><Link to="/privacidad" className="hover:text-slate-900">Política de Privacidad</Link></li>
-                <li><a href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-slate-900">Contacto por WhatsApp</a></li>
-              </ul>
-
-              <Link
-                to="/arrepentimiento"
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Botón de Arrepentimiento</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>© {new Date().getFullYear()} {LEGAL_CONFIG.TITULAR} · Tábora Reviews.</p>
-            <div className="flex items-center gap-3">
-              <span>Buenos Aires, Argentina</span>
-              <span>•</span>
-              <span>SLA 99.8%</span>
-            </div>
-          </div>
-        </footer>
       </div>
 
-      {/* Banner de Cookies */}
-      <CookieBanner />
     </div>
   );
 };
