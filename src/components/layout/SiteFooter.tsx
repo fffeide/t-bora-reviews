@@ -14,7 +14,7 @@ export const SiteFooter: React.FC = () => (
         <Link to="/terms" className="hover:text-white underline-offset-4 hover:underline">Condiciones del Servicio</Link>
         <Link to="/eula" className="hover:text-white underline-offset-4 hover:underline">EULA</Link>
         <Link to="/cookies" className="hover:text-white underline-offset-4 hover:underline">Cookies</Link>
-        <a href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-white underline-offset-4 hover:underline">Contacto</a>
+        <a href={\`https://wa.me/\${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}\`} target="_blank" rel="noreferrer" className="hover:text-white underline-offset-4 hover:underline">Contacto</a>
       </nav>
     </div>
   </footer>
