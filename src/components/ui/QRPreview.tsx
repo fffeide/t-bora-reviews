@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import QRCode from 'qrcode';
-import { Download, QrCode as QrIcon } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Button } from './Button';
 
 export interface QRPreviewProps {
