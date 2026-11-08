@@ -38,6 +38,7 @@ const staffToken = randomBytes(32).toString('base64url');
 const otherToken = randomBytes(32).toString('base64url');
 const adminToken = randomBytes(32).toString('base64url');
 const manufacturerToken = randomBytes(32).toString('base64url');
+const deletionToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const legacyPassword = 'Legacy-Password-For-QA-123';
 const legacySalt = randomBytes(16);
@@ -143,6 +144,18 @@ wrangler([
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES ('" + hash(adminToken) + "', 'qa-platform-admin', 'qa-platform-tenant', datetime('now', '+1 hour'));",
 ]);
 
+wrangler([
+  'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
+  "INSERT INTO tenants (id, type, name, slug, contact_email, status) VALUES ('qa-delete-tenant', 'business', 'QA Delete Tenant', 'qa-delete-tenant', 'delete@example.test', 'active'); " +
+  "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES ('qa-delete-user', 'delete@example.test', 'QA Delete User', 'test-hash', datetime('now'), 'active'); " +
+  "INSERT INTO memberships (user_id, tenant_id, role) VALUES ('qa-delete-user', 'qa-delete-tenant', 'business_owner'); " +
+  "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES ('" + hash(deletionToken) + "', 'qa-delete-user', 'qa-delete-tenant', datetime('now', '+1 hour')); " +
+  "INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES ('qa-delete-magic', 'qa-delete-user', 'delete@example.test', datetime('now', '+15 minutes')); " +
+  "INSERT INTO google_business_connections (tenant_id, connected_by_user_id, refresh_token_ciphertext, scopes) VALUES ('qa-delete-tenant', 'qa-delete-user', 'not-a-valid-ciphertext', 'https://www.googleapis.com/auth/business.manage'); " +
+  "INSERT INTO google_review_metrics (tenant_id, average_rating, total_review_count) VALUES ('qa-delete-tenant', 4.8, 25); " +
+  "INSERT INTO google_oauth_states (state_hash, user_id, tenant_id, code_verifier_ciphertext, expires_at) VALUES ('qa-delete-state', 'qa-delete-user', 'qa-delete-tenant', 'invalid', datetime('now', '+10 minutes'));",
+]);
+
 const worker = spawn(process.execPath, [
   'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
   '--ip', '127.0.0.1', '--port', '8787',
@@ -154,7 +167,46 @@ try {
   const health = await smokeFetch(baseUrl + '/healthz');
   assert.equal(health.status, 200, 'Health check should succeed with local D1.');
   assert.equal(health.headers.get('x-content-type-options'), 'nosniff', 'Security headers must be present.');
-  assert.equal(health.headers.get('x-frame-options'), 'DENY', 'Framing must be disabled.');
+  assert.equal(health.headers.get('x-frame-options'), 'SAMEORIGIN', 'Only same-origin framing may be used.');
+  assert.equal(health.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+  const csp = health.headers.get('content-security-policy') || '';
+  for (const directive of ["base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'"]) {
+    assert.ok(csp.includes(directive), 'CSP must include ' + directive);
+  }
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\\*/i, 'CSP must not contain unsafe directives or wildcard sources.');
+
+  const privacyPage = await smokeFetch(baseUrl + '/privacy');
+  assert.equal(privacyPage.status, 200, 'The /privacy SPA route must load.');
+  const termsPage = await smokeFetch(baseUrl + '/terms');
+  assert.equal(termsPage.status, 200, 'The /terms SPA route must load.');
+  const eulaPage = await smokeFetch(baseUrl + '/eula');
+  assert.equal(eulaPage.status, 200, 'The /eula SPA route must load.');
+  const favicon = await smokeFetch(baseUrl + '/favicon.ico');
+  assert.equal(favicon.status, 200);
+  assert.match(favicon.headers.get('content-type') || '', /image\\/svg\\+xml/);
+  assert.match(await favicon.text(), /<svg/);
+  const sitemap = await smokeFetch(baseUrl + '/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(await sitemap.text(), /https:\\/\\/reviews\\.tabora\\.ar\\/privacy/);
+  const securityTxt = await smokeFetch(baseUrl + '/.well-known/security.txt');
+  assert.equal(securityTxt.status, 200);
+  assert.match(await securityTxt.text(), /Contact: https:\\/\\/wa\\.me\\//);
+  assert.match(await securityTxt.text(), /Expires: 2027-11-08T00:00:00\\.000Z/);
+
+  const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const footerSource = readFileSync(new URL('../src/components/layout/SiteFooter.tsx', import.meta.url), 'utf8');
+  const cookieSource = readFileSync(new URL('../src/features/public/CookieBanner.tsx', import.meta.url), 'utf8');
+  assert.match(footerSource, /to="\\/privacy"/, 'Global footer must link to the privacy page.');
+  assert.match(footerSource, /to="\\/terms"/, 'Global footer must link to terms.');
+  assert.match(footerSource, /to="\\/eula"/, 'Global footer must link to EULA.');
+  assert.match(cookieSource, /decidedAt: new Date\\(\\)\\.toISOString\\(\\)/, 'Consent must store a timestamp.');
+  assert.match(cookieSource, /saveChoice\\('accepted'\\)/);
+  assert.match(cookieSource, /saveChoice\\('rejected'\\)/);
+  assert.doesNotMatch(indexHtml, /googletagmanager|google-analytics|clarity\\.ms|hotjar/i, 'No analytics tags may load before consent.');
+  assert.match(indexHtml, /href="\\/favicon\\.ico"/);
+  assert.match(indexHtml, /rel="apple-touch-icon"/);
+  assert.match(indexHtml, /property="og:image"/);
+  assert.match(indexHtml, /name="twitter:card"/);
 
   const legacyPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
@@ -635,7 +687,37 @@ try {
   const unsafeDestination = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
-  console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
+  const deletionResponse = await smokeFetch(baseUrl + '/api/privacy/deletion-request', {
+    method: 'POST',
+    headers: sessionHeaders(deletionToken, true),
+    body: JSON.stringify({}),
+  });
+  assert.equal(deletionResponse.status, 200, 'Authenticated users may request and complete account deletion.');
+  const deletionResult = await deletionResponse.json();
+  assert.equal(deletionResult.accountAnonymized, true);
+  assert.equal(deletionResult.sessionsRevoked, true);
+  assert.equal(deletionResult.googleConnectionsRemoved, 1);
+  queryHasPass("SELECT CASE WHEN " +
+    "(SELECT COUNT(*) FROM users WHERE id = 'qa-delete-user' AND name = 'Usuario eliminado' AND status = 'suspended' AND password_hash IS NULL) = 1 " +
+    "AND (SELECT COUNT(*) FROM sessions WHERE user_id = 'qa-delete-user') = 0 " +
+    "AND (SELECT COUNT(*) FROM magic_link_tokens WHERE user_id = 'qa-delete-user') = 0 " +
+    "AND (SELECT COUNT(*) FROM memberships WHERE user_id = 'qa-delete-user') = 0 " +
+    "AND (SELECT COUNT(*) FROM google_business_connections WHERE connected_by_user_id = 'qa-delete-user') = 0 " +
+    "AND (SELECT COUNT(*) FROM google_review_metrics WHERE tenant_id = 'qa-delete-tenant') = 0 " +
+    "AND (SELECT COUNT(*) FROM google_oauth_states WHERE user_id = 'qa-delete-user') = 0 " +
+    "AND (SELECT status FROM tenants WHERE id = 'qa-delete-tenant') = 'paused' " +
+    "AND (SELECT COUNT(*) FROM privacy_deletion_audit) = 1 THEN 'PASS' ELSE 'FAIL' END;");
+
+  const unauthenticatedDeletion = await smokeFetch(baseUrl + '/api/privacy/deletion-request', {
+    method: 'POST', headers: { Origin: baseUrl, 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+  });
+  assert.equal(unauthenticatedDeletion.status, 401, 'Deletion must require an authenticated user.');
+  const platformDeletion = await smokeFetch(baseUrl + '/api/privacy/deletion-request', {
+    method: 'POST', headers: sessionHeaders(adminToken, true), body: JSON.stringify({}),
+  });
+  assert.equal(platformDeletion.status, 409, 'Platform admin deletion must require manual review.');
+
+  console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics and QR/NFC redirects.');
 } finally {
   try {
     if (worker.pid) process.kill(-worker.pid, 'SIGTERM');
