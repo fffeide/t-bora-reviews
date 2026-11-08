@@ -198,21 +198,23 @@ try {
   assert.equal(eulaPage.status, 200, 'The /eula SPA route must load.');
   const favicon = await smokeFetch(baseUrl + '/favicon.ico');
   assert.equal(favicon.status, 200);
-  assert.match(favicon.headers.get('content-type') || '', /image\\/svg\\+xml/);
-  assert.match(await favicon.text(), /<svg/);
+  assert.ok((favicon.headers.get('content-type') || '').includes('image/svg+xml'));
+  const faviconBody = await favicon.text();
+  assert.ok(faviconBody.includes('<svg'));
   const sitemap = await smokeFetch(baseUrl + '/sitemap.xml');
   assert.equal(sitemap.status, 200);
-  assert.match(await sitemap.text(), /https:\\/\\/reviews\\.tabora\\.ar\\/privacy/);
+  assert.ok((await sitemap.text()).includes('https://reviews.tabora.ar/privacy'));
   const robots = await smokeFetch(baseUrl + '/robots.txt');
   assert.equal(robots.status, 200);
-  assert.match(await robots.text(), /Sitemap: https:\\/\\/reviews\\.tabora\\.ar\\/sitemap\\.xml/);
+  assert.ok((await robots.text()).includes('Sitemap: https://reviews.tabora.ar/sitemap.xml'));
   const appleIcon = await smokeFetch(baseUrl + '/apple-touch-icon.svg');
   assert.equal(appleIcon.status, 200);
-  assert.match(await appleIcon.text(), /<svg/);
+  assert.ok((await appleIcon.text()).includes('<svg'));
   const securityTxt = await smokeFetch(baseUrl + '/.well-known/security.txt');
   assert.equal(securityTxt.status, 200);
-  assert.match(await securityTxt.text(), /Contact: https:\\/\\/wa\\.me\\//);
-  assert.match(await securityTxt.text(), /Expires: 2027-11-08T00:00:00\\.000Z/);
+  const securityTxtBody = await securityTxt.text();
+  assert.ok(securityTxtBody.includes('Contact: https://wa.me/'));
+  assert.ok(securityTxtBody.includes('Expires: 2027-11-08T00:00:00.000Z'));
 
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const footerSource = readFileSync(new URL('../src/components/layout/SiteFooter.tsx', import.meta.url), 'utf8');
@@ -221,17 +223,17 @@ try {
   const legalSource = readFileSync(new URL('../src/config/legal.ts', import.meta.url), 'utf8');
   assert.ok(appSource.includes('<SiteFooter />') && appSource.includes('<CookieBanner />'), 'Footer and consent must be mounted outside Routes for all app pages.');
   assert.ok(legalSource.includes('Datos que podemos tratar') && legalSource.includes('Conservación: cuánto tiempo') && legalSource.includes('Cómo solicitar la eliminación'), 'Privacy policy must cover collection, retention and deletion.');
-  assert.match(footerSource, /to="\\/privacy"/, 'Global footer must link to the privacy page.');
-  assert.match(footerSource, /to="\\/terms"/, 'Global footer must link to terms.');
-  assert.match(footerSource, /to="\\/eula"/, 'Global footer must link to EULA.');
-  assert.match(cookieSource, /decidedAt: new Date\\(\\)\\.toISOString\\(\\)/, 'Consent must store a timestamp.');
-  assert.match(cookieSource, /saveChoice\\('accepted'\\)/);
-  assert.match(cookieSource, /saveChoice\\('rejected'\\)/);
-  assert.doesNotMatch(indexHtml, /googletagmanager|google-analytics|clarity\\.ms|hotjar/i, 'No analytics tags may load before consent.');
-  assert.match(indexHtml, /href="\\/favicon\\.ico"/);
-  assert.match(indexHtml, /rel="apple-touch-icon"/);
-  assert.match(indexHtml, /property="og:image"/);
-  assert.match(indexHtml, /name="twitter:card"/);
+  assert.ok(footerSource.includes('to="/privacy"'), 'Global footer must link to the privacy page.');
+  assert.ok(footerSource.includes('to="/terms"'), 'Global footer must link to terms.');
+  assert.ok(footerSource.includes('to="/eula"'), 'Global footer must link to EULA.');
+  assert.ok(cookieSource.includes('decidedAt: new Date().toISOString()'), 'Consent must store a timestamp.');
+  assert.ok(cookieSource.includes("saveChoice('accepted')"));
+  assert.ok(cookieSource.includes("saveChoice('rejected')"));
+  assert.doesNotMatch(indexHtml, /googletagmanager|google-analytics|clarity[.]ms|hotjar/i, 'No analytics tags may load before consent.');
+  assert.ok(indexHtml.includes('href="/favicon.ico"'));
+  assert.ok(indexHtml.includes('rel="apple-touch-icon"'));
+  assert.ok(indexHtml.includes('property="og:image"'));
+  assert.ok(indexHtml.includes('name="twitter:card"'));
 
   const legacyPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
