@@ -73,7 +73,7 @@ async function waitForWorker(worker) {
       throw new Error(`Wrangler terminó antes de iniciar (código ${worker.exitCode}).\\n${output || 'Sin salida de diagnóstico.'}`);
     }
     try {
-      const response = await fetch(baseUrl + '/healthz');
+      const response = await smokeFetch(baseUrl + '/healthz');
       if (response.status === 200) return;
     } catch {
       // Wrangler is still starting.
@@ -146,12 +146,12 @@ const worker = spawn('npx', [
 try {
   await waitForWorker(worker);
 
-  const health = await fetch(baseUrl + '/healthz');
+  const health = await smokeFetch(baseUrl + '/healthz');
   assert.equal(health.status, 200, 'Health check should succeed with local D1.');
   assert.equal(health.headers.get('x-content-type-options'), 'nosniff', 'Security headers must be present.');
   assert.equal(health.headers.get('x-frame-options'), 'DENY', 'Framing must be disabled.');
 
-  const legacyPasswordLogin = await fetch(baseUrl + '/api/auth/login-credentials', {
+  const legacyPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'legacy-password@example.test', pass: legacyPassword }),
@@ -160,66 +160,66 @@ try {
   queryHasPass("SELECT CASE WHEN substr(password_hash, 1, 14) = 'pbkdf2' || char(36) || '600000' || char(36) THEN 'PASS' ELSE 'FAIL' END FROM users WHERE id = 'qa-legacy-password-user';");
 
 
-  const unauthenticated = await fetch(baseUrl + '/api/business/stands');
+  const unauthenticated = await smokeFetch(baseUrl + '/api/business/stands');
   assert.equal(unauthenticated.status, 403, 'Business API must reject unauthenticated requests.');
   assert.equal(unauthenticated.headers.get('cache-control'), 'no-store', 'Private API responses must not be cached.');
 
-  const csrf = await fetch(baseUrl + '/api/auth/register', {
+  const csrf = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   });
   assert.equal(csrf.status, 403, 'Write APIs must reject requests without a same-origin Origin header.');
 
-  const weakPasswordRegistration = await fetch(baseUrl + '/api/auth/register', {
+  const weakPasswordRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: baseUrl },
     body: JSON.stringify({ name: 'QA Weak Password', email: 'weak-password@example.test', password: '12345678901234', whatsapp: '1155555555', activity: 'negocio' }),
   });
   assert.equal(weakPasswordRegistration.status, 400, 'Registration must reject passwords shorter than 15 characters.');
 
-  const invalidRegistration = await fetch(baseUrl + '/api/auth/register', {
+  const invalidRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: baseUrl },
     body: JSON.stringify({}),
   });
   assert.equal(invalidRegistration.status, 400, 'Registration must validate input before creating an account.');
 
-  const directLogin = await fetch(baseUrl + '/api/auth/login-direct', {
+  const directLogin = await smokeFetch(baseUrl + '/api/auth/login-direct', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: baseUrl },
     body: JSON.stringify({ email: 'owner@example.test', role: 'business_owner' }),
   });
   assert.equal(directLogin.status, 403, 'Demo direct login must remain disabled.');
 
-  const tenantListResponse = await fetch(baseUrl + '/api/auth/tenants', { headers: sessionHeaders(ownerToken) });
+  const tenantListResponse = await smokeFetch(baseUrl + '/api/auth/tenants', { headers: sessionHeaders(ownerToken) });
   assert.equal(tenantListResponse.status, 200);
   const tenantList = await tenantListResponse.json();
   assert.equal(tenantList.activeTenantId, 'qa-smoke-tenant');
   assert.ok(tenantList.tenants.some((tenant) => tenant.id === 'qa-zzz-tenant'), 'Only memberships of the signed-in user may be listed.');
 
-  const switchTenant = await fetch(baseUrl + '/api/auth/active-tenant', {
+  const switchTenant = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-zzz-tenant' }),
   });
   assert.equal(switchTenant.status, 200, 'A user may switch to another tenant where they have membership.');
   assert.equal((await switchTenant.json()).tenant.id, 'qa-zzz-tenant');
-  const secondTenantStands = await fetch(baseUrl + '/api/business/stands', { headers: sessionHeaders(ownerToken) });
+  const secondTenantStands = await smokeFetch(baseUrl + '/api/business/stands', { headers: sessionHeaders(ownerToken) });
   assert.equal(secondTenantStands.status, 200);
   assert.equal((await secondTenantStands.json()).length, 0, 'The selected tenant must not see cartels from the previous tenant.');
 
-  const forbiddenTenantSwitch = await fetch(baseUrl + '/api/auth/active-tenant', {
+  const forbiddenTenantSwitch = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-other-tenant' }),
   });
   assert.equal(forbiddenTenantSwitch.status, 403, 'A user cannot switch into a tenant without membership.');
 
-  const switchBack = await fetch(baseUrl + '/api/auth/active-tenant', {
+  const switchBack = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-smoke-tenant' }),
   });
   assert.equal(switchBack.status, 200, 'The user may switch back to the original tenant.');
 
 
 
-  const manufacturerSummary = await fetch(baseUrl + '/api/manufacturer/summary', {
+  const manufacturerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerSummary.status, 200, 'Manufacturer admin may read its summary.');
@@ -228,7 +228,7 @@ try {
   assert.equal(manufacturerStats.activeCartelesCount, 1, 'Manufacturer summary counts only its active cartels.');
   assert.equal(manufacturerStats.mrr, null, 'Manufacturer MRR must remain unavailable until billing data exists.');
 
-  const manufacturerBusinesses = await fetch(baseUrl + '/api/manufacturer/businesses?manufacturerId=qa-other-tenant', {
+  const manufacturerBusinesses = await smokeFetch(baseUrl + '/api/manufacturer/businesses?manufacturerId=qa-other-tenant', {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerBusinesses.status, 200, 'Manufacturer admin may list linked businesses.');
@@ -236,7 +236,7 @@ try {
   assert.deepEqual(manufacturerBusinessRows.map((business) => business.id), ['qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
 
 
-  const pauseLinkedBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
+  const pauseLinkedBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
     method: 'PATCH',
     headers: sessionHeaders(manufacturerToken, true),
     body: JSON.stringify({ status: 'paused' }),
@@ -244,7 +244,7 @@ try {
   assert.equal(pauseLinkedBusiness.status, 200, 'Manufacturer may pause a business in its own network.');
   assert.equal((await pauseLinkedBusiness.json()).isPaused, true, 'Paused state must be persisted and returned.');
 
-  const restoreLinkedBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
+  const restoreLinkedBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
     method: 'PATCH',
     headers: sessionHeaders(manufacturerToken, true),
     body: JSON.stringify({ status: 'active' }),
@@ -252,38 +252,38 @@ try {
   assert.equal(restoreLinkedBusiness.status, 200, 'Manufacturer may reactivate a business in its own network.');
   assert.equal((await restoreLinkedBusiness.json()).isPaused, false, 'Active state must be persisted and returned.');
 
-  const cannotPauseForeignBusiness = await fetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant', {
+  const cannotPauseForeignBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant', {
     method: 'PATCH',
     headers: sessionHeaders(manufacturerToken, true),
     body: JSON.stringify({ status: 'paused' }),
   });
   assert.equal(cannotPauseForeignBusiness.status, 404, 'Manufacturer cannot pause a business outside its network.');
 
-  const manufacturerStands = await fetch(baseUrl + '/api/manufacturer/stands', {
+  const manufacturerStands = await smokeFetch(baseUrl + '/api/manufacturer/stands', {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerStands.status, 200, 'Manufacturer admin may list its own produced cartels.');
   assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id), ['qa-mfg-cartel'], 'Manufacturer cartel list must be tenant-scoped.');
 
-  const manufacturerAtRisk = await fetch(baseUrl + '/api/manufacturer/businesses/at-risk?manufacturerId=qa-other-tenant', {
+  const manufacturerAtRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk?manufacturerId=qa-other-tenant', {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerAtRisk.status, 200, 'Manufacturer admin may read at-risk business metrics.');
   assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-smoke-tenant'], 'At-risk metrics must use authenticated manufacturer scope.');
 
-  const businessCannotReadManufacturer = await fetch(baseUrl + '/api/manufacturer/businesses', {
+  const businessCannotReadManufacturer = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(businessCannotReadManufacturer.status, 403, 'Business owner must not access manufacturer endpoints.');
 
-  const invalidManufacturerBusiness = await fetch(baseUrl + '/api/manufacturer/businesses', {
+  const invalidManufacturerBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
     method: 'POST',
     headers: sessionHeaders(manufacturerToken, true),
     body: JSON.stringify({ name: 'X', email: 'invalid', phone: '1', category: '', reviewUrl: 'https://example.com' }),
   });
   assert.equal(invalidManufacturerBusiness.status, 400, 'Manufacturer onboarding must validate business details and Google destination.');
 
-  const createManufacturerBusiness = await fetch(baseUrl + '/api/manufacturer/businesses', {
+  const createManufacturerBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
     method: 'POST',
     headers: sessionHeaders(manufacturerToken, true),
     body: JSON.stringify({
@@ -301,7 +301,7 @@ try {
   assert.equal(createdBusiness.cartel.manufacturerId, 'qa-manufacturer', 'The initial cartel must be attributed to the authenticated manufacturer.');
   assert.match(createdBusiness.inviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'The invitation must be a high-entropy magic-link token.');
 
-  const reissuedInvitation = await fetch(baseUrl + '/api/manufacturer/businesses/' + createdBusiness.business.id + '/invite', {
+  const reissuedInvitation = await smokeFetch(baseUrl + '/api/manufacturer/businesses/' + createdBusiness.business.id + '/invite', {
     method: 'POST',
     headers: sessionHeaders(manufacturerToken, true),
   });
@@ -309,13 +309,13 @@ try {
   const reissuedInvitationBody = await reissuedInvitation.json();
   assert.match(reissuedInvitationBody.inviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Reissued invitation must be a high-entropy magic-link token.');
 
-  const foreignInvitation = await fetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant/invite', {
+  const foreignInvitation = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-other-tenant/invite', {
     method: 'POST',
     headers: sessionHeaders(manufacturerToken, true),
   });
   assert.equal(foreignInvitation.status, 404, 'Manufacturer must not invite a business outside its network.');
 
-  const invitedBusinessLogin = await fetch(baseUrl + '/api/auth/callback', {
+  const invitedBusinessLogin = await smokeFetch(baseUrl + '/api/auth/callback', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: reissuedInvitationBody.inviteToken }),
@@ -325,31 +325,31 @@ try {
   assert.equal(invitedIdentity.tenant.type, 'business', 'Invitation must authenticate into the new business tenant.');
   assert.equal(invitedIdentity.user.email, 'new-business@example.test', 'Invitation must authenticate the invited email.');
 
-  const adminDenied = await fetch(baseUrl + '/api/admin/tenants', {
+  const adminDenied = await smokeFetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(adminDenied.status, 403, 'Business owner must not access platform administration.');
 
-  const adminTenants = await fetch(baseUrl + '/api/admin/tenants', {
+  const adminTenants = await smokeFetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(adminToken),
   });
   assert.equal(adminTenants.status, 200, 'Platform admin may list tenants.');
   const tenants = await adminTenants.json();
   assert.ok(tenants.some((tenant) => tenant.id === 'qa-smoke-tenant'), 'Admin list must include tenant records.');
 
-  const suspendTenant = await fetch(baseUrl + '/api/admin/tenants/qa-other-tenant/suspend', {
+  const suspendTenant = await smokeFetch(baseUrl + '/api/admin/tenants/qa-other-tenant/suspend', {
     method: 'POST',
     headers: sessionHeaders(adminToken, true),
   });
   assert.equal(suspendTenant.status, 200, 'Platform admin may suspend a business tenant.');
 
-  const restoreTenant = await fetch(baseUrl + '/api/admin/tenants/qa-other-tenant/restore', {
+  const restoreTenant = await smokeFetch(baseUrl + '/api/admin/tenants/qa-other-tenant/restore', {
     method: 'POST',
     headers: sessionHeaders(adminToken, true),
   });
   assert.equal(restoreTenant.status, 200, 'Platform admin may restore a suspended tenant.');
 
-  const cannotSuspendPlatform = await fetch(baseUrl + '/api/admin/tenants/qa-platform-tenant/suspend', {
+  const cannotSuspendPlatform = await smokeFetch(baseUrl + '/api/admin/tenants/qa-platform-tenant/suspend', {
     method: 'POST',
     headers: sessionHeaders(adminToken, true),
   });
@@ -357,88 +357,88 @@ try {
 
   queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM platform_audit_logs WHERE target_tenant_id = 'qa-other-tenant') = 2 THEN 'PASS' ELSE 'FAIL' END;");
 
-  const googleConnectionUnauthenticated = await fetch(baseUrl + '/api/business/google/connection');
+  const googleConnectionUnauthenticated = await smokeFetch(baseUrl + '/api/business/google/connection');
   assert.equal(googleConnectionUnauthenticated.status, 401, 'Google connection must require an authenticated business owner.');
-  const googleOAuthStaffDenied = await fetch(baseUrl + '/api/business/google/oauth/start', {
+  const googleOAuthStaffDenied = await smokeFetch(baseUrl + '/api/business/google/oauth/start', {
     method: 'POST', headers: sessionHeaders(staffToken, true), body: JSON.stringify({}),
   });
   assert.equal(googleOAuthStaffDenied.status, 401, 'Business staff must not start Google OAuth.');
-  const googleOAuthMissingConfig = await fetch(baseUrl + '/api/business/google/oauth/start', {
+  const googleOAuthMissingConfig = await smokeFetch(baseUrl + '/api/business/google/oauth/start', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({}),
   });
   assert.equal(googleOAuthMissingConfig.status, 503, 'OAuth must fail closed until secrets are configured.');
 
   queryHasPass("INSERT INTO google_business_connections (tenant_id, connected_by_user_id, refresh_token_ciphertext, scopes) VALUES ('qa-smoke-tenant', 'qa-owner', 'v1.invalid.invalid', 'https://www.googleapis.com/auth/business.manage'); SELECT 'PASS';");
-  const googleOwnerConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(ownerToken) });
+  const googleOwnerConnection = await smokeFetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(ownerToken) });
   assert.equal(googleOwnerConnection.status, 200);
   assert.equal((await googleOwnerConnection.json()).isConnected, true);
-  const googleOtherTenantConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(otherToken) });
+  const googleOtherTenantConnection = await smokeFetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(otherToken) });
   assert.equal(googleOtherTenantConnection.status, 200);
   assert.equal((await googleOtherTenantConnection.json()).isConnected, false, 'Another tenant cannot see this connection.');
-  const googleOtherTenantDisconnect = await fetch(baseUrl + '/api/business/google/connection', {
+  const googleOtherTenantDisconnect = await smokeFetch(baseUrl + '/api/business/google/connection', {
     method: 'DELETE', headers: sessionHeaders(otherToken, true),
   });
   assert.equal(googleOtherTenantDisconnect.status, 200);
   queryHasPass("SELECT CASE WHEN EXISTS (SELECT 1 FROM google_business_connections WHERE tenant_id = 'qa-smoke-tenant') THEN 'PASS' ELSE 'FAIL' END;");
-  const googleStaffConnection = await fetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(staffToken) });
+  const googleStaffConnection = await smokeFetch(baseUrl + '/api/business/google/connection', { headers: sessionHeaders(staffToken) });
   assert.equal(googleStaffConnection.status, 401, 'Business staff cannot read the Google connection.');
 
   const oauthState = randomBytes(32).toString('base64url');
   queryHasPass("INSERT INTO google_oauth_states (state_hash, user_id, tenant_id, code_verifier_ciphertext, expires_at) VALUES ('" + hash(oauthState) + "', 'qa-owner', 'qa-smoke-tenant', 'v1.test.test', datetime('now', '+10 minutes')); SELECT 'PASS';");
-  const oauthCallbackFirstUse = await fetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
+  const oauthCallbackFirstUse = await smokeFetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
     headers: sessionHeaders(ownerToken), redirect: 'manual',
   });
   assert.equal(oauthCallbackFirstUse.status, 303, 'A valid OAuth state is consumed once.');
-  const oauthCallbackReplay = await fetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
+  const oauthCallbackReplay = await smokeFetch(baseUrl + '/api/oauth/google/callback?state=' + oauthState + '&code=fake-code', {
     headers: sessionHeaders(ownerToken), redirect: 'manual',
   });
   assert.equal(oauthCallbackReplay.status, 400, 'A consumed OAuth state cannot be reused.');
   queryHasPass("DELETE FROM google_business_connections WHERE tenant_id = 'qa-smoke-tenant'; DELETE FROM google_oauth_states WHERE tenant_id = 'qa-smoke-tenant'; SELECT 'PASS';");
 
-  const ownerList = await fetch(baseUrl + '/api/business/stands', {
+  const ownerList = await smokeFetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(ownerList.status, 200, 'Business owner must be able to list their cartels.');
 
-  const staffList = await fetch(baseUrl + '/api/business/stands', {
+  const staffList = await smokeFetch(baseUrl + '/api/business/stands', {
     headers: sessionHeaders(staffToken),
   });
   assert.equal(staffList.status, 200, 'Business staff must be able to read cartels.');
 
-  const staffCreate = await fetch(baseUrl + '/api/business/stands', {
+  const staffCreate = await smokeFetch(baseUrl + '/api/business/stands', {
     method: 'POST',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ name: 'Forbidden', targetUrl }),
   });
   assert.equal(staffCreate.status, 403, 'Staff must not create cartels.');
 
-  const staffEdit = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+  const staffEdit = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
     method: 'PATCH',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ name: 'Forbidden edit' }),
   });
   assert.equal(staffEdit.status, 403, 'Staff must not edit cartels.');
 
-  const staffTrash = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+  const staffTrash = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
     method: 'PATCH',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ status: 'trash' }),
   });
   assert.equal(staffTrash.status, 403, 'Staff must not trash or restore cartels.');
 
-  const staffReplace = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/replace', {
+  const staffReplace = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel/replace', {
     method: 'POST',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ name: 'Forbidden replacement' }),
   });
   assert.equal(staffReplace.status, 403, 'Staff must not replace cartels.');
 
-  const crossTenant = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+  const crossTenant = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
     headers: sessionHeaders(otherToken),
   });
   assert.equal(crossTenant.status, 404, 'A different tenant must not access this cartel.');
 
-  const ownerCreate = await fetch(baseUrl + '/api/business/stands', {
+  const ownerCreate = await smokeFetch(baseUrl + '/api/business/stands', {
     method: 'POST',
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({
@@ -451,43 +451,43 @@ try {
   });
   assert.equal(ownerCreate.status, 201, 'Business owner must be able to create a cartel.');
 
-  const ownerEdit = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
+  const ownerEdit = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
     method: 'PATCH',
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'QA Smoke Cartel Updated' }),
   });
   assert.equal(ownerEdit.status, 200, 'Business owner must be able to edit a cartel.');
 
-  const testScan = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-scan', {
+  const testScan = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-scan', {
     method: 'POST',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ channel: 'nfc' }),
   });
   assert.equal(testScan.status, 200, 'Staff may run a test scan without recording a real visitor.');
 
-  const detail = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/detail', {
+  const detail = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel/detail', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(detail.status, 200, 'Owner must be able to read cartel metrics and timeline.');
 
-  const summary = await fetch(baseUrl + '/api/business/summary', {
+  const summary = await smokeFetch(baseUrl + '/api/business/summary', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(summary.status, 200, 'Owner must be able to read business metrics.');
 
-  const qr = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/qr', {
+  const qr = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel/qr', {
     headers: sessionHeaders(staffToken),
   });
   assert.equal(qr.status, 200, 'Staff may retrieve the QR destination for printing.');
 
-  const linkTest = await fetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-link', {
+  const linkTest = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel/test-link', {
     method: 'POST',
     headers: sessionHeaders(ownerToken, true),
   });
   assert.equal(linkTest.status, 200, 'Owner must be able to test a cartel link without creating a scan.');
 
   for (const channel of ['qr', 'nfc']) {
-    const response = await fetch(baseUrl + '/r/' + shortCode + '?via=' + channel, { redirect: 'manual' });
+    const response = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=' + channel, { redirect: 'manual' });
     assert.equal(response.status, 302, channel.toUpperCase() + ' link should redirect.');
     assert.equal(response.headers.get('location'), targetUrl, 'Redirect destination must match the stored Google URL.');
     assert.equal(response.headers.get('cache-control'), 'no-store', 'Redirect must not be cached.');
@@ -496,7 +496,7 @@ try {
 
   let firstScanAlert;
   for (let attempt = 0; attempt < 10; attempt += 1) {
-    const alertsResponse = await fetch(baseUrl + '/api/business/alerts', {
+    const alertsResponse = await smokeFetch(baseUrl + '/api/business/alerts', {
       headers: sessionHeaders(ownerToken),
     });
     assert.equal(alertsResponse.status, 200, 'Owner must be able to list business alerts.');
@@ -508,35 +508,35 @@ try {
   assert.ok(firstScanAlert, 'The first real scan must create a persisted first-scan alert.');
   assert.equal(firstScanAlert.tenantId, 'qa-smoke-tenant', 'Alert must belong to the authenticated business tenant.');
   assert.equal(firstScanAlert.read, false, 'New alert must be unread.');
-  assert.equal((await (await fetch(baseUrl + '/api/business/alerts', { headers: sessionHeaders(ownerToken) })).json()).filter((alert) => alert.type === 'first_scan').length, 1, 'Repeated real scans must not duplicate the first-scan alert.');
+  assert.equal((await (await smokeFetch(baseUrl + '/api/business/alerts', { headers: sessionHeaders(ownerToken) })).json()).filter((alert) => alert.type === 'first_scan').length, 1, 'Repeated real scans must not duplicate the first-scan alert.');
 
-  const otherAlerts = await fetch(baseUrl + '/api/business/alerts', {
+  const otherAlerts = await smokeFetch(baseUrl + '/api/business/alerts', {
     headers: sessionHeaders(otherToken),
   });
   assert.equal(otherAlerts.status, 200, 'Other tenant may read its own alert inbox.');
   assert.deepEqual(await otherAlerts.json(), [], 'Alerts must not leak across tenants.');
 
-  const markRead = await fetch(baseUrl + '/api/business/alerts', {
+  const markRead = await smokeFetch(baseUrl + '/api/business/alerts', {
     method: 'PATCH',
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ alertId: firstScanAlert.id, read: true }),
   });
   assert.equal(markRead.status, 204, 'Owner must be able to mark their own alert as read.');
 
-  const alertsAfterRead = await fetch(baseUrl + '/api/business/alerts', {
+  const alertsAfterRead = await smokeFetch(baseUrl + '/api/business/alerts', {
     headers: sessionHeaders(ownerToken),
   });
   const updatedAlerts = await alertsAfterRead.json();
   assert.equal(updatedAlerts.find((alert) => alert.id === firstScanAlert.id)?.read, true, 'Read state must persist.');
 
-  const crossTenantMarkRead = await fetch(baseUrl + '/api/business/alerts', {
+  const crossTenantMarkRead = await smokeFetch(baseUrl + '/api/business/alerts', {
     method: 'PATCH',
     headers: sessionHeaders(otherToken, true),
     body: JSON.stringify({ alertId: firstScanAlert.id, read: true }),
   });
   assert.equal(crossTenantMarkRead.status, 404, 'A tenant must not mark another tenant alert as read.');
 
-  const reportPreview = await fetch(baseUrl + '/api/business/reports/weekly-preview', {
+  const reportPreview = await smokeFetch(baseUrl + '/api/business/reports/weekly-preview', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(reportPreview.status, 200, 'Owner must receive a real weekly report preview.');
@@ -545,22 +545,22 @@ try {
   assert.match(preview.line3, /no están conectadas/, 'Weekly preview must not invent Google review estimates.');
   assert.equal(typeof preview.suggestedAction, 'string');
 
-  const monthlyReports = await fetch(baseUrl + '/api/business/reports', {
+  const monthlyReports = await smokeFetch(baseUrl + '/api/business/reports', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(monthlyReports.status, 200, 'Owner must receive monthly aggregates.');
   const reportRows = await monthlyReports.json();
   assert.ok(reportRows.some((report) => report.totalScans >= 1), 'Monthly reports must include the real QR/NFC redirect.');
 
-  const staffListBefore = await fetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
+  const staffListBefore = await smokeFetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
   assert.equal(staffListBefore.status, 200, 'Owner may list staff.');
   assert.deepEqual(await staffListBefore.json(), [], 'New tenant starts with an empty staff roster.');
-  const staffAddDenied = await fetch(baseUrl + '/api/business/staff', {
+  const staffAddDenied = await smokeFetch(baseUrl + '/api/business/staff', {
     method: 'POST', headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ name: 'Staff forbidden', role: 'Atención' }),
   });
   assert.equal(staffAddDenied.status, 403, 'Staff cannot add other staff members.');
-  const staffRosterCreate = await fetch(baseUrl + '/api/business/staff', {
+  const staffRosterCreate = await smokeFetch(baseUrl + '/api/business/staff', {
     method: 'POST', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'QA Colaborador', role: 'Barista' }),
   });
@@ -568,42 +568,42 @@ try {
   const staffMember = await staffRosterCreate.json();
   assert.match(staffMember.shortCode, /^[a-z0-9]{7}$/);
   assert.equal(staffMember.scansThisMonth, 0);
-  const staffRosterEdit = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
+  const staffRosterEdit = await smokeFetch(baseUrl + '/api/business/staff/' + staffMember.id, {
     method: 'PATCH', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'QA Colaborador Editado', role: 'Encargado' }),
   });
   assert.equal(staffRosterEdit.status, 200, 'Owner may edit staff details.');
-  const staffRedirect = await fetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
+  const staffRedirect = await smokeFetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
   assert.equal(staffRedirect.status, 302, 'Staff QR link redirects to the business Google destination.');
   assert.equal(staffRedirect.headers.get('location'), targetUrl);
   await delay(100);
   const staffScan = await wrangler(['d1', 'execute', 'tabora-reviews-db', '--local', '--json', '--command',
     "SELECT COUNT(*) AS count FROM scans WHERE staff_id = '" + staffMember.id + "' AND is_test = 0;"]);
   assert.match(staffScan, /"count":\s*1/, 'Staff QR scan must be attributed to that staff member.');
-  const staffListAfter = await fetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
+  const staffListAfter = await smokeFetch(baseUrl + '/api/business/staff', { headers: sessionHeaders(ownerToken) });
   const staffMembers = await staffListAfter.json();
   assert.equal(staffMembers[0].scansThisMonth, 1, 'Staff monthly count must come from real scans.');
-  const staffDelete = await fetch(baseUrl + '/api/business/staff/' + staffMember.id, {
+  const staffDelete = await smokeFetch(baseUrl + '/api/business/staff/' + staffMember.id, {
     method: 'DELETE', headers: sessionHeaders(ownerToken, true),
   });
   assert.equal(staffDelete.status, 200, 'Owner may deactivate staff without deleting historical scans.');
-  const inactiveStaffRedirect = await fetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
+  const inactiveStaffRedirect = await smokeFetch(baseUrl + '/r/' + staffMember.shortCode, { redirect: 'manual' });
   assert.equal(inactiveStaffRedirect.status, 404, 'Inactive staff QR must stop redirecting.');
 
-  const defaultReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+  const defaultReportSettings = await smokeFetch(baseUrl + '/api/business/reports/settings', {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(defaultReportSettings.status, 200, 'Owner may read report preferences.');
   assert.equal((await defaultReportSettings.json()).deliveryDay, 'monday');
 
-  const staffReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+  const staffReportSettings = await smokeFetch(baseUrl + '/api/business/reports/settings', {
     method: 'PATCH',
     headers: sessionHeaders(staffToken, true),
     body: JSON.stringify({ deliveryDay: 'friday' }),
   });
   assert.equal(staffReportSettings.status, 403, 'Staff must not change report delivery preferences.');
 
-  const updateReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+  const updateReportSettings = await smokeFetch(baseUrl + '/api/business/reports/settings', {
     method: 'PATCH',
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ deliveryDay: 'friday', deliveryHour: '10:30', channel: 'email', emailRecipient: 'reports@example.test' }),
@@ -613,7 +613,7 @@ try {
   assert.equal(savedReportSettings.deliveryDay, 'friday');
   assert.equal(savedReportSettings.deliveryHour, '10:30');
 
-  const invalidReportSettings = await fetch(baseUrl + '/api/business/reports/settings', {
+  const invalidReportSettings = await smokeFetch(baseUrl + '/api/business/reports/settings', {
     method: 'PATCH',
     headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ channel: 'whatsapp', whatsappPhone: 'not-a-phone' }),
@@ -622,12 +622,12 @@ try {
 
   queryHasPass("UPDATE cartels SET nfc_enabled = 0 WHERE id = 'qa-smoke-cartel'; " +
     "SELECT CASE WHEN (SELECT nfc_enabled FROM cartels WHERE id = 'qa-smoke-cartel') = 0 THEN 'PASS' ELSE 'FAIL' END;");
-  const disabledNfc = await fetch(baseUrl + '/r/' + shortCode + '?via=nfc', { redirect: 'manual' });
+  const disabledNfc = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=nfc', { redirect: 'manual' });
   assert.equal(disabledNfc.status, 404, 'Disabled NFC channel must not redirect.');
 
   queryHasPass("UPDATE cartels SET target_url = 'https://example.invalid/review' WHERE id = 'qa-smoke-cartel'; " +
     "SELECT CASE WHEN (SELECT target_url FROM cartels WHERE id = 'qa-smoke-cartel') = 'https://example.invalid/review' THEN 'PASS' ELSE 'FAIL' END;");
-  const unsafeDestination = await fetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
+  const unsafeDestination = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
   console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
