@@ -722,6 +722,7 @@ try {
   assert.equal(deletionResult.accountAnonymized, true);
   assert.equal(deletionResult.sessionsRevoked, true);
   assert.equal(deletionResult.googleConnectionsRemoved, 1);
+  assert.match(deletionResponse.headers.get('set-cookie') || '', /Max-Age=0/, 'Deletion must clear the browser session cookie.');
   queryHasPass("SELECT CASE WHEN " +
     "(SELECT COUNT(*) FROM users WHERE id = 'qa-delete-user' AND name = 'Usuario eliminado' AND status = 'suspended' AND password_hash IS NULL) = 1 " +
     "AND (SELECT COUNT(*) FROM sessions WHERE user_id = 'qa-delete-user') = 0 " +
