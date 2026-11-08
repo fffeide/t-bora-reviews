@@ -111,6 +111,10 @@ function sessionCookie(value: string, maxAge: number, insecureLocal = false): st
   return `tabora_session=${encodeURIComponent(value)}; ${domain}Path=/; Max-Age=${maxAge}; HttpOnly; ${secure}SameSite=Lax`;
 }
 
+export function clearedSessionCookie(env: AuthBindings): string {
+  return sessionCookie('', 0, env.COOKIE_INSECURE === '1');
+}
+
 async function rateAllowed(env: AuthBindings, email: string, action: string): Promise<boolean> {
   // Atomic D1 counter keyed by a one-way hash; no raw email or IP is persisted.
   const keyHash = await sha256(`${action}:${email}`);
