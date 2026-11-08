@@ -1,5 +1,5 @@
 /**
- * Toque — Botón y Formulario de Arrepentimiento (ArrepentimientoView)
+ * Tábora Reviews — Botón y Formulario de Arrepentimiento (ArrepentimientoView)
  * Cumplimiento con el Art. 34 de la Ley 24.240 de Defensa del Consumidor
  * y Resolución 424/2020 de la Secretaría de Comercio Interior de la Nación (Argentina).
  * Permite a cualquier usuario revocar la aceptación del servicio contratado dentro de los 10 días corridos.
@@ -67,11 +67,11 @@ export const ArrepentimientoView: React.FC = () => {
               className="flex items-center gap-2 group text-small font-medium text-[var(--text-muted)] hover:text-[var(--brand)] transition"
             >
               <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-              <span>Volver a Toque</span>
+              <span>Volver a Tábora Reviews</span>
             </Link>
             <div className="h-4 w-px bg-[var(--border-subtle)]" />
             <Link to="/">
-              <BrandLogo name="Toque" size="sm" />
+              <BrandLogo name="Tábora Reviews" size="sm" />
             </Link>
           </div>
 
@@ -167,7 +167,7 @@ export const ArrepentimientoView: React.FC = () => {
                 Formulario de Revocación
               </h1>
               <p className="text-body text-[var(--text-muted)] mb-8">
-                Completá los datos a continuación para dar de baja tu contratación de Toque. La solicitud genera un número de trámite inmediato e irrevocable.
+                Completá los datos a continuación para dar de baja tu contratación de Tábora Reviews. La solicitud genera un número de trámite inmediato e irrevocable.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-5">
@@ -250,15 +250,12 @@ export const ArrepentimientoView: React.FC = () => {
           <div>
             <span className="font-semibold text-[var(--text-main)]">¿Tenés dudas o necesitás asistencia?</span>
             <p className="text-micro mt-0.5">
-              Podés escribir directamente a nuestro canal legal: <strong className="text-[var(--text-main)]">{LEGAL_CONFIG.EMAIL_LEGAL}</strong>
+              Podés escribir directamente a nuestro canal legal por WhatsApp: <a href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="font-semibold text-[var(--text-main)] underline">{LEGAL_CONFIG.WHATSAPP_SOPORTE}</a>
             </p>
           </div>
           <div className="flex items-center gap-3">
             <Link to="/terminos" className="hover:text-[var(--brand)] underline text-micro">
               Términos del servicio
-            </Link>
-            <Link to="/reembolso" className="hover:text-[var(--brand)] underline text-micro">
-              Política de reembolso
             </Link>
           </div>
         </div>
