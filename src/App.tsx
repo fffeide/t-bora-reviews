@@ -112,10 +112,10 @@ export default function App() {
               <Route path="/ui" element={<UiGalleryView />} />
 
               {/* Páginas Legales y Auxiliares */}
-              <Route path="/terminos" element={<LegalPageView forcedDocId="terminos" />} />
+              <Route path="/terminos" element={<Navigate to="/terms" replace />} />
               <Route path="/terms" element={<LegalPageView forcedDocId="terminos" />} />
               <Route path="/eula" element={<LegalPageView forcedDocId="eula" />} />
-              <Route path="/privacidad" element={<LegalPageView forcedDocId="privacidad" />} />
+              <Route path="/privacidad" element={<Navigate to="/privacy" replace />} />
               <Route path="/privacy" element={<LegalPageView forcedDocId="privacidad" />} />
               <Route path="/cookies" element={<Navigate to="/privacy" replace />} />
               <Route path="/arrepentimiento" element={<ArrepentimientoView />} />
