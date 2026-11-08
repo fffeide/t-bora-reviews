@@ -31,6 +31,8 @@ export const CookieBanner: React.FC = () => {
     const consent: Consent = { choice, decidedAt: new Date().toISOString(), version: 1 };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
+    } catch {
+      // The banner still closes for this page session if storage is unavailable.
     } finally {
       setIsVisible(false);
     }
