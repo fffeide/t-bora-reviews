@@ -19,7 +19,7 @@ function listFiles(directory) {
 }
 for (const file of listFiles('src').filter((path) => path.endsWith('.tsx'))) {
   const source = readFileSync(file, 'utf8');
-  assert.doesNotMatch(source, /\\bstyle\\s*=\\s*\\{\\{/,
+  assert.doesNotMatch(source, /\bstyle\s*=\s*\{\{/,
     'Strict CSP must not depend on React inline style attributes: ' + file);
 }
 
