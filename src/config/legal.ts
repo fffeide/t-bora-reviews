@@ -8,7 +8,7 @@ export const LEGAL_CONFIG = {
   PRODUCTO: 'Tábora Reviews',
   TITULAR: 'Mariela Lois Dierna',
   DOMICILIO: 'Hipólito Vieytes 619, Villa Martelli, Provincia de Buenos Aires, Argentina',
-  WHATSAPP_SOPORTE: '+5491173415385',
+  WHATSAPP_SOPORTE: '+54 9 11 7341-5385',
   FECHA_ACTUALIZACION: '8 de noviembre de 2026',
   AUTORIDAD_DATOS: 'Agencia de Acceso a la Información Pública (AAIP)',
 };
