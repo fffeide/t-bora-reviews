@@ -761,8 +761,7 @@ export const LandingView: React.FC = () => {
               <ul className="space-y-2 mb-4">
                 <li><Link to="/terminos" className="hover:text-slate-900">Términos y Condiciones</Link></li>
                 <li><Link to="/privacidad" className="hover:text-slate-900">Política de Privacidad</Link></li>
-                <li><Link to="/cookies" className="hover:text-slate-900">Política de Cookies</Link></li>
-                <li><Link to="/reembolso" className="hover:text-slate-900">Reembolso y Cancelación</Link></li>
+                <li><a href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-slate-900">Contacto por WhatsApp</a></li>
               </ul>
 
               <Link
@@ -776,7 +775,7 @@ export const LandingView: React.FC = () => {
           </div>
 
           <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>© {new Date().getFullYear()} {LEGAL_CONFIG.TITULAR}. CUIT {LEGAL_CONFIG.CUIT}.</p>
+            <p>© {new Date().getFullYear()} {LEGAL_CONFIG.TITULAR} · Tábora Reviews.</p>
             <div className="flex items-center gap-3">
               <span>Buenos Aires, Argentina</span>
               <span>•</span>
