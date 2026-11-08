@@ -204,6 +204,10 @@ try {
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const footerSource = readFileSync(new URL('../src/components/layout/SiteFooter.tsx', import.meta.url), 'utf8');
   const cookieSource = readFileSync(new URL('../src/features/public/CookieBanner.tsx', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const legalSource = readFileSync(new URL('../src/config/legal.ts', import.meta.url), 'utf8');
+  assert.ok(appSource.includes('<SiteFooter />') && appSource.includes('<CookieBanner />'), 'Footer and consent must be mounted outside Routes for all app pages.');
+  assert.ok(legalSource.includes('Datos que podemos tratar') && legalSource.includes('Conservación: cuánto tiempo') && legalSource.includes('Cómo solicitar la eliminación'), 'Privacy policy must cover collection, retention and deletion.');
   assert.match(footerSource, /to="\\/privacy"/, 'Global footer must link to the privacy page.');
   assert.match(footerSource, /to="\\/terms"/, 'Global footer must link to terms.');
   assert.match(footerSource, /to="\\/eula"/, 'Global footer must link to EULA.');
