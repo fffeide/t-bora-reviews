@@ -186,7 +186,7 @@ try {
   for (const directive of ["base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'"]) {
     assert.ok(csp.includes(directive), 'CSP must include ' + directive);
   }
-  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\\*/i, 'CSP must not contain unsafe directives or wildcard sources.');
+  assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval') && !csp.includes('*'), 'CSP must not contain unsafe directives or wildcard sources.');
 
   const privacyPage = await smokeFetch(baseUrl + '/privacy');
   assert.equal(privacyPage.status, 200, 'The /privacy SPA route must load.');
