@@ -25,6 +25,65 @@ export interface LegalDocument {
 const badge = 'Borrador — requiere revisión legal';
 
 export const LEGAL_DOCUMENTS: Record<string, LegalDocument> = {
+  eula: {
+    id: 'eula',
+    slug: 'eula',
+    title: 'Acuerdo de Licencia de Usuario Final (EULA)',
+    subtitle: 'Licencia de uso del software Tábora Reviews',
+    badge,
+    markdownContent: `
+# Acuerdo de Licencia de Usuario Final (EULA)
+
+**Última actualización: [FECHA]**
+
+## 1. Titular y aceptación
+Este Acuerdo de Licencia de Usuario Final (“EULA”) regula la licencia de uso del software Tábora Reviews (“Software”), operado por **[TITULAR]**, con domicilio en **[DOMICILIO]**. Al instalar, acceder, crear una cuenta o utilizar el Software, la persona usuaria acepta este EULA y las Condiciones del Servicio y la Política de Privacidad.
+
+## 2. Licencia otorgada
+Mientras la cuenta se encuentre habilitada y se cumplan las condiciones aplicables, Tábora concede una licencia limitada, no exclusiva, no transferible, revocable y sin derecho a sublicenciar para acceder y utilizar el Software con fines legítimos de gestión de un comercio o de las actividades autorizadas de un fabricante o colaborador.
+
+La licencia no implica venta ni transferencia del Software, su código fuente, marcas, diseño, interfaces o derechos de propiedad intelectual.
+
+## 3. Uso permitido
+El Software puede utilizarse únicamente para las funciones habilitadas en la cuenta y el plan correspondiente, como administrar comercios y carteles, consultar métricas autorizadas de Google Business Profile, gestionar enlaces QR/NFC y revisar estadísticas propias del espacio de trabajo.
+
+La persona usuaria debe contar con autorización para representar al comercio, administrar sus perfiles digitales y conectar cuentas o ubicaciones de terceros.
+
+## 4. Restricciones
+No está permitido:
+- Copiar, modificar, distribuir, alquilar, sublicenciar, vender o explotar comercialmente el Software fuera de las autorizaciones expresas.
+- Descompilar, realizar ingeniería inversa o intentar obtener el código fuente, salvo cuando una norma imperativa lo permita.
+- Eludir controles de autenticación, límites técnicos, permisos o medidas de seguridad.
+- Introducir malware, automatizaciones abusivas o código destinado a afectar el servicio.
+- Acceder a datos de otros comercios, usuarios o fabricantes sin autorización.
+- Utilizar el Software para actividades ilícitas, fraude, suplantación o manipulación de reseñas contraria a las políticas de Google.
+
+## 5. Cuenta y seguridad
+La persona usuaria debe tener al menos 18 años o capacidad legal suficiente, mantener actualizados sus datos y proteger sus credenciales. Es responsable de la actividad realizada desde su cuenta y debe informar de inmediato cualquier acceso no autorizado. Tábora puede suspender sesiones o cuentas cuando resulte necesario para proteger el servicio o cumplir la ley.
+
+## 6. Integraciones y servicios de terceros
+Algunas funciones dependen de Google Business Profile, Cloudflare, Resend u otros proveedores. Cada integración se utiliza conforme a los permisos concedidos y a las condiciones del proveedor. Tábora Reviews es independiente y no está afiliada, patrocinada ni respaldada por Google LLC. El usuario puede revocar el acceso de Google desde su Cuenta de Google.
+
+## 7. Datos y privacidad
+El tratamiento de datos personales, los datos de Google, los plazos de conservación y las solicitudes de eliminación se describen en la **Política de Privacidad** publicada en `/privacy`. El usuario conserva los derechos que tenga sobre los datos y contenidos que carga y autoriza su procesamiento técnico en la medida necesaria para prestar las funciones solicitadas.
+
+## 8. Actualizaciones, disponibilidad y soporte
+Tábora puede publicar actualizaciones, corregir errores o modificar funciones por motivos técnicos, de seguridad o normativos. No se garantiza disponibilidad ininterrumpida ni compatibilidad permanente con servicios externos. El soporte se brinda por WhatsApp: **[WHATSAPP]**.
+
+## 9. Suspensión y terminación de la licencia
+La licencia termina cuando la cuenta se cierra, se elimina o se suspende de forma definitiva. Tábora podrá suspender el acceso ante incumplimientos, riesgos de seguridad, requerimientos legales o uso abusivo. La terminación no afecta los derechos que la persona usuaria tenga sobre sus propios datos ni las obligaciones de conservación que correspondan.
+
+## 10. Propiedad intelectual
+El Software y sus componentes son propiedad de Tábora o de sus licenciantes. Todos los derechos no concedidos expresamente en este EULA quedan reservados. Las marcas y servicios de terceros pertenecen a sus respectivos titulares.
+
+## 11. Garantías y responsabilidad
+El Software se ofrece con las funciones y disponibilidad vigentes al momento del uso. En la medida permitida por la ley, Tábora no garantiza que los servicios de terceros permanezcan disponibles o sin cambios. Nada de este EULA limita derechos irrenunciables de consumidores ni responsabilidades que no puedan excluirse legalmente.
+
+## 12. Ley aplicable y contacto
+Este EULA se rige por las leyes de la República Argentina, respetando las normas imperativas y de protección al consumidor que correspondan. Para consultas o reclamos, contactar exclusivamente por WhatsApp: **[WHATSAPP]**.
+    `,
+  },
+
   terminos: {
     id: 'terminos',
     slug: 'terminos',
