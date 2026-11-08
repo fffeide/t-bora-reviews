@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
-import { authenticateRequest, registerAuthRoutes } from './auth';
+import { authenticateRequest, clearedSessionCookie, registerAuthRoutes } from './auth';
 import { sendSecurityAlert } from './email';
-import { registerGoogleBusinessRoutes } from './google-business';
+import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
 
 type Env = {
   DB: D1Database;
@@ -19,16 +19,33 @@ type Env = {
 
 const app = new Hono<{ Bindings: Env }>();
 
-// Baseline browser security headers and private API cache policy.
+// Security headers are applied after every route, including static assets and SPA fallbacks.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "form-action 'self' https://accounts.google.com",
+  "script-src 'self'",
+  "style-src 'self' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https://lh3.googleusercontent.com",
+  "connect-src 'self'",
+  "frame-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "upgrade-insecure-requests",
+].join('; ');
+
 app.use('*', async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
-  c.header('X-Frame-Options', 'DENY');
+  c.header('X-Frame-Options', 'SAMEORIGIN');
   c.header('Referrer-Policy', 'no-referrer');
   c.header('Cross-Origin-Opener-Policy', 'same-origin');
-  if (new URL(c.req.url).protocol === 'https:') {
-    c.header('Strict-Transport-Security', 'max-age=31536000');
-  }
+  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  c.header('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (new URL(c.req.url).pathname.startsWith('/api/')) {
     c.header('Cache-Control', 'no-store');
   }
@@ -67,6 +84,59 @@ app.use('/api/*', async (c, next) => {
 registerAuthRoutes(app);
 registerGoogleBusinessRoutes(app);
 
+// Authenticated, immediate privacy deletion: personal account identifiers are anonymized,
+// credentials/sessions are removed, and Google refresh tokens are revoked where possible.
+// Commerce records remain only where they are operational records of the business.
+app.post('/api/privacy/deletion-request', async (c) => {
+  const user = await authenticateRequest(c.req.raw, c.env);
+  if (!user) return c.json({ error: { code: 'UNAUTHENTICATED', message: 'Ingresá a tu cuenta para solicitar la eliminación.' } }, 401);
+  const platformMembership = await c.env.DB.prepare(
+    "SELECT 1 AS found FROM memberships WHERE user_id = ? AND role = 'platform_admin' LIMIT 1"
+  ).bind(user.id).first();
+  if (platformMembership) {
+    return c.json({ error: { code: 'MANUAL_REVIEW_REQUIRED', message: 'Las cuentas de administración de plataforma requieren una solicitud verificada por soporte.' } }, 409);
+  }
+
+  const userRow = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(user.id).first<{ email: string }>();
+  if (!userRow?.email) return c.json({ error: { code: 'ACCOUNT_NOT_FOUND', message: 'No se encontró la cuenta.' } }, 404);
+
+  const googleTenants = await revokeGoogleConnectionsForUser(c.env, user.id).catch(() => []);
+  const deletionId = crypto.randomUUID();
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "INSERT INTO privacy_deletion_audit (id, requested_at, completed_at, status) VALUES (?, datetime('now'), datetime('now'), 'completed')"
+    ).bind(deletionId),
+    c.env.DB.prepare(
+      "DELETE FROM google_review_metrics WHERE tenant_id IN (SELECT tenant_id FROM google_business_connections WHERE connected_by_user_id = ?)"
+    ).bind(user.id),
+    c.env.DB.prepare('DELETE FROM google_business_connections WHERE connected_by_user_id = ?').bind(user.id),
+    c.env.DB.prepare('DELETE FROM google_oauth_states WHERE user_id = ?').bind(user.id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(user.id),
+    c.env.DB.prepare(
+      "UPDATE tenants SET contact_email = 'deleted+' || lower(substr(id, 1, 12)) || '@privacy.invalid' WHERE lower(contact_email) = lower(?) AND id IN (SELECT tenant_id FROM memberships WHERE user_id = ?)"
+    ).bind(userRow.email, user.id),
+    c.env.DB.prepare(
+      "UPDATE tenants SET status = 'paused' WHERE type != 'platform' AND id IN (SELECT tenant_id FROM memberships WHERE user_id = ?) AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.tenant_id = tenants.id AND m.user_id != ?)"
+    ).bind(user.id, user.id),
+    c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(user.id),
+    c.env.DB.prepare(
+      "UPDATE users SET email = 'deleted+' || lower(substr(id, 1, 12)) || '@privacy.invalid', name = 'Usuario eliminado', password_hash = NULL, email_verified_at = NULL, status = 'suspended' WHERE id = ?"
+    ).bind(user.id),
+  ]);
+
+  c.header('Set-Cookie', clearedSessionCookie(c.env));
+  return c.json({
+    success: true,
+    deletionId,
+    accountAnonymized: true,
+    sessionsRevoked: true,
+    googleConnectionsRemoved: googleTenants.length,
+    message: 'La cuenta y sus datos personales de autenticación fueron eliminados o anonimizados. Los registros operativos del comercio que deban conservarse se mantienen separados.',
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
 app.onError(async (_error, c) => {
   c.executionCtx.waitUntil(securityAlertOnce(
     c.env,
@@ -93,6 +163,12 @@ app.get('/healthz', async (c) => {
 });
 
 app.get('/api/healthz', async (c) => c.redirect('/healthz', 307));
+
+app.get('/favicon.ico', (c) => c.body(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0B1030"/><path d="M32 7 38 24 56 25 42 37 47 55 32 45 17 55 22 37 8 25 26 24Z" fill="#FFC21A"/></svg>',
+  200,
+  { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+));
 
 function isAllowedReviewDestination(value: string): boolean {
   try {

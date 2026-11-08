@@ -11,6 +11,23 @@ async function hash(s:string){const d=await crypto.subtle.digest('SHA-256',new T
 async function key(e:Env){if(!e.GOOGLE_TOKEN_ENCRYPTION_KEY)throw Error('GOOGLE_OAUTH_NOT_CONFIGURED');const raw=unb64(e.GOOGLE_TOKEN_ENCRYPTION_KEY);if(raw.length!==32)throw Error('GOOGLE_OAUTH_NOT_CONFIGURED');return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);}
 async function enc(e:Env,s:string){const iv=crypto.getRandomValues(new Uint8Array(12));const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(e),new TextEncoder().encode(s));return 'v1.'+b64(iv)+'.'+b64(new Uint8Array(out));}
 async function dec(e:Env,s:string){const p=s.split('.');if(p.length!==3||p[0]!=='v1')throw Error('GOOGLE_TOKEN_UNAVAILABLE');const out=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(p[1])},await key(e),unb64(p[2]));return new TextDecoder().decode(out);}
+export async function revokeGoogleConnectionsForUser(e:Env,userId:string):Promise<string[]>{
+  const result=await e.DB.prepare('SELECT tenant_id,refresh_token_ciphertext FROM google_business_connections WHERE connected_by_user_id=?').bind(userId).all() as {results:Array<{tenant_id:string;refresh_token_ciphertext:string}>};
+  const rows=result.results||[];
+  await Promise.all(rows.map(async row=>{
+    try{
+      const token=await dec(e,row.refresh_token_ciphertext);
+      await fetch('https://oauth2.googleapis.com/revoke',{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({token}),
+      });
+    }catch{
+      // La eliminación local continúa aunque Google no responda; el usuario puede revocar desde su Cuenta de Google.
+    }
+  }));
+  return rows.map(row=>row.tenant_id);
+}
 function ready(e:Env){return !!(e.GOOGLE_CLIENT_ID&&e.GOOGLE_CLIENT_SECRET&&e.GOOGLE_TOKEN_ENCRYPTION_KEY&&(e.GOOGLE_REDIRECT_URI||e.APP_BASE_URL));}
 function redirect(e:Env,result:string){const u=new URL('/cuenta',e.APP_BASE_URL||'https://reviews.tabora.ar');u.searchParams.set('google',result);return new Response(null,{status:303,headers:{Location:u.toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});}
 async function owner(c:any):Promise<AuthUserRow|null>{const u=await authenticateRequest(c.req.raw,c.env);return u&&u.role==='business_owner'&&u.tenant_type==='business'&&u.tenant_status==='active'?u:null;}

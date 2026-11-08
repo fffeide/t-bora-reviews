@@ -105,18 +105,10 @@ export const ManufacturerBillingView: React.FC<ManufacturerBillingViewProps> = (
               </span>
             </div>
 
-            <div className="h-3 rounded-full bg-black/5 dark:bg-white/5 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  usagePercentage > 90
-                    ? 'bg-[var(--coral)]'
-                    : usagePercentage > 75
-                    ? 'bg-[var(--ambar)]'
-                    : 'bg-[var(--brand)]'
-                }`}
-                style={{ width: `${Math.min(100, usagePercentage)}%` }}
-              />
-            </div>
+            <svg viewBox="0 0 100 12" preserveAspectRatio="none" className="h-3 w-full rounded-full overflow-hidden" aria-label={`${Math.min(100, usagePercentage)} por ciento del cupo utilizado`}>
+              <rect width="100" height="12" rx="6" fill="rgba(128,128,128,0.15)" />
+              <rect width={Math.min(100, usagePercentage)} height="12" rx="6" fill={usagePercentage > 90 ? 'var(--coral)' : usagePercentage > 75 ? 'var(--ambar)' : 'var(--brand)'} />
+            </svg>
           </div>
 
           {/* Paquetes Extra de Carteles */}

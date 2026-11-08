@@ -151,3 +151,12 @@ La aplicación implementa el patrón **Repository / Adapter** mediante la interf
 2. **Registro de CNAME automático:** Integrar con Cloudflare API para verificación desatendida de dominios propios de fabricantes en el Plan Fábrica.
 3. **Escritura directa WebNFC:** Para dispositivos Android con Chrome, habilitar la grabación del chip NTAG215 directamente desde el navegador mediante la API experimental `NDEFReader`.
 4. **Firma legal definitiva:** Reemplazar el rótulo "Borrador — pendiente de revisión legal" en `/terminos`, `/privacidad`, `/cookies` y `/reembolso` una vez aprobados formalmente por el estudio legal de la empresa.
+
+
+## Privacy and browser security
+
+- Public legal pages: `/privacy`, `/terms`, and `/eula`.
+- The Worker applies HSTS and a restrictive Content Security Policy to application and asset responses.
+- Optional analytics are not currently loaded; cookie consent choices are stored locally with a timestamp.
+- Authenticated account deletion is available from the privacy page and anonymizes account identity while preserving business records that must remain operational or legally retained.
+- Security contact details are published at `/.well-known/security.txt`.

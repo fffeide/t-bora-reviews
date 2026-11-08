@@ -4,7 +4,7 @@
  * diseño sobrio, navegación entre documentos, tipografía legible y botón de regreso.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LEGAL_CONFIG, LEGAL_DOCUMENTS, LegalDocument } from '../../config/legal';
 import { BrandLogo } from '../../components/ui/Avatar';
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 interface LegalPageViewProps {
-  forcedDocId?: 'terminos' | 'privacidad';
+  forcedDocId?: 'terminos' | 'privacidad' | 'eula';
 }
 
 export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => {
@@ -157,7 +157,7 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
         {/* Document Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 mb-8 pb-3 border-b border-[var(--border-subtle)]">
           <Link
-            to="/terminos"
+            to="/terms"
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
               activeId === 'terminos'
                 ? 'bg-[var(--brand)] text-white shadow-sm'
@@ -168,7 +168,18 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <span>Términos y Condiciones</span>
           </Link>
           <Link
-            to="/privacidad"
+            to="/eula"
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
+              activeId === 'eula'
+                ? 'bg-[var(--brand)] text-white shadow-sm'
+                : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>EULA</span>
+          </Link>
+          <Link
+            to="/privacy"
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
               activeId === 'privacidad'
                 ? 'bg-[var(--brand)] text-white shadow-sm'
@@ -222,6 +233,8 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
           </div>
         </article>
 
+        {activeId === 'privacidad' && <DeletionRequestPanel />}
+
         {/* Back Link */}
         <div className="mt-8 flex justify-between items-center text-small text-[var(--text-muted)]">
           <Link
@@ -235,17 +248,57 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
         </div>
       </main>
 
-      {/* Footer legal */}
-      <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-card)] py-6 text-micro text-[var(--text-muted)]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} {LEGAL_CONFIG.TITULAR}. Todos los derechos reservados.</p>
-          <div className="flex gap-4">
-            <Link to="/terminos" className="hover:text-[var(--brand)]">Términos</Link>
-            <Link to="/privacidad" className="hover:text-[var(--brand)]">Privacidad</Link>
-          </div>
-        </div>
-      </footer>
+
     </div>
+  );
+};
+
+
+const DeletionRequestPanel: React.FC = () => {
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [completed, setCompleted] = useState(false);
+
+  const requestDeletion = async () => {
+    if (!window.confirm('Esto eliminará tu acceso, revocará las sesiones y anonimizará los datos personales de tu cuenta. Los registros operativos del comercio que deban conservarse no se borrarán. ¿Querés continuar?')) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/privacy/deletion-request', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const result = await response.json().catch(() => ({})) as any;
+      if (!response.ok) {
+        setMessage(result?.error?.message || (response.status === 401 ? 'Ingresá a tu cuenta para continuar.' : 'No pudimos procesar la solicitud.'));
+        return;
+      }
+      setCompleted(true);
+      setMessage('La cuenta fue anonimizada y las sesiones revocadas. Los datos operativos del comercio que deban conservarse permanecen separados.');
+    } catch {
+      setMessage('No pudimos conectar con el servicio. Intentá nuevamente o escribinos por WhatsApp.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="mt-8 rounded-2xl border border-rose-300/30 bg-rose-500/5 p-5 sm:p-7" aria-labelledby="deletion-heading">
+      <h2 id="deletion-heading" className="text-lg font-semibold text-[var(--text-main)]">Solicitar eliminación de tus datos</h2>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+        Si estás dentro de tu cuenta, podés eliminar tu acceso y anonimizar tus datos personales. Se eliminan las sesiones,
+        enlaces de acceso y conexiones de Google guardadas por tu usuario. Los registros comerciales o transaccionales que
+        deban conservarse por funcionamiento o exigencia legal no se eliminan automáticamente.
+      </p>
+      <button type="button" onClick={requestDeletion} disabled={loading || completed}
+        className="mt-4 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        {loading ? 'Procesando…' : completed ? 'Solicitud procesada' : 'Eliminar mi cuenta y datos personales'}
+      </button>
+      {!completed && <p className="mt-3 text-xs text-[var(--text-muted)]">¿No podés ingresar? Contactanos por WhatsApp para verificar tu identidad y tramitar la solicitud.</p>}
+      {message && <p role="status" className="mt-3 text-sm text-[var(--text-main)]">{message}</p>}
+    </section>
   );
 };
 

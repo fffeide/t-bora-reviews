@@ -5,6 +5,8 @@ import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AppLayout } from './components/layout/AppLayout';
 import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
+import { SiteFooter } from './components/layout/SiteFooter';
+import { CookieBanner } from './features/public/CookieBanner';
 
 const LandingView = lazy(() => import('./features/public/LandingView').then(m => ({ default: m.LandingView })));
 const PricingView = lazy(() => import('./features/public/PricingView').then(m => ({ default: m.PricingView })));
@@ -110,15 +112,20 @@ export default function App() {
               <Route path="/ui" element={<UiGalleryView />} />
 
               {/* Páginas Legales y Auxiliares */}
-              <Route path="/terminos" element={<LegalPageView forcedDocId="terminos" />} />
-              <Route path="/privacidad" element={<LegalPageView forcedDocId="privacidad" />} />
-              <Route path="/cookies" element={<Navigate to="/privacidad" replace />} />
+              <Route path="/terminos" element={<Navigate to="/terms" replace />} />
+              <Route path="/terms" element={<LegalPageView forcedDocId="terminos" />} />
+              <Route path="/eula" element={<LegalPageView forcedDocId="eula" />} />
+              <Route path="/privacidad" element={<Navigate to="/privacy" replace />} />
+              <Route path="/privacy" element={<LegalPageView forcedDocId="privacidad" />} />
+              <Route path="/cookies" element={<Navigate to="/privacy" replace />} />
               <Route path="/arrepentimiento" element={<ArrepentimientoView />} />
 
               {/* 404 No Encontrado */}
               <Route path="*" element={<NotFoundView />} />
             </Routes>
             </Suspense>
+            <SiteFooter />
+            <CookieBanner />
           </BrowserRouter>
         </ToastProvider>
       </AuthProvider>

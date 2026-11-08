@@ -176,12 +176,10 @@ export const ManufacturerOnboardingWizard: React.FC<ManufacturerOnboardingWizard
             </button>
           </div>
 
-          <div className="h-2 rounded-full bg-black/5 dark:bg-white/5 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
-              style={{ width: `${(currentStep / 9) * 100}%` }}
-            />
-          </div>
+          <svg viewBox="0 0 100 8" preserveAspectRatio="none" className="h-2 w-full rounded-full overflow-hidden" aria-label={`Paso ${currentStep} de 9`}>
+            <rect width="100" height="8" rx="4" fill="rgba(128,128,128,0.15)" />
+            <rect width={(currentStep / 9) * 100} height="8" rx="4" fill="var(--brand)" />
+          </svg>
         </div>
 
         {/* CONTENIDO SEGÚN PASO */}
