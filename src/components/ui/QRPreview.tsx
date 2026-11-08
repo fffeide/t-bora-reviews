@@ -52,16 +52,25 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
           <img
             src={dataUrl}
             alt={`Código QR para el cartel ${cartelName || shortCode}`}
-            style={{ width: size, height: size }}
+            width={size}
+            height={size}
             className="rounded-lg object-contain"
           />
         ) : (
-          <div
-            style={{ width: size, height: size }}
-            className="flex items-center justify-center bg-slate-100 rounded-lg text-slate-400"
+          <svg
+            width={size}
+            height={size}
+            viewBox="0 0 200 200"
+            className="rounded-lg bg-slate-100"
+            role="img"
+            aria-label="Preparando código QR"
           >
-            <QrIcon className="w-8 h-8 animate-pulse" />
-          </div>
+            <rect width="200" height="200" fill="#f1f5f9" rx="12" />
+            <g fill="#94a3b8">
+              <path d="M24 24h48v48H24z M32 32v32h32V32z M40 40h16v16H40z M128 24h48v48h-48z M136 32v32h32V32z M144 40h16v16h-16z M24 128h48v48H24z M32 136v32h32v-32z M40 144h16v16H40z" fillRule="evenodd" />
+              <path d="M88 24h12v12H88z M104 40h12v12h-12z M88 56h12v12H88z M104 72h12v12h-12z M128 88h12v12h-12z M152 96h12v12h-12z M88 104h12v12H88z M104 120h12v12h-12z M120 136h12v12h-12z M144 144h12v12h-12z M168 128h12v12h-12z M88 160h12v12H88z M104 176h12v12h-12z M128 168h12v12h-12z M160 168h12v12h-12z" />
+            </g>
+          </svg>
         )}
       </div>
 
