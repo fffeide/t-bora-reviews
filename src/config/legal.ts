@@ -65,7 +65,7 @@ La persona usuaria debe tener al menos 18 años o capacidad legal suficiente, ma
 Algunas funciones dependen de Google Business Profile, Cloudflare, Resend u otros proveedores. Cada integración se utiliza conforme a los permisos concedidos y a las condiciones del proveedor. Tábora Reviews es independiente y no está afiliada, patrocinada ni respaldada por Google LLC. El usuario puede revocar el acceso de Google desde su Cuenta de Google.
 
 ## 7. Datos y privacidad
-El tratamiento de datos personales, los datos de Google, los plazos de conservación y las solicitudes de eliminación se describen en la **Política de Privacidad** publicada en `/privacy`. El usuario conserva los derechos que tenga sobre los datos y contenidos que carga y autoriza su procesamiento técnico en la medida necesaria para prestar las funciones solicitadas.
+El tratamiento de datos personales, los datos de Google, los plazos de conservación y las solicitudes de eliminación se describen en la **Política de Privacidad** publicada en **/privacy**. El usuario conserva los derechos que tenga sobre los datos y contenidos que carga y autoriza su procesamiento técnico en la medida necesaria para prestar las funciones solicitadas.
 
 ## 8. Actualizaciones, disponibilidad y soporte
 Tábora puede publicar actualizaciones, corregir errores o modificar funciones por motivos técnicos, de seguridad o normativos. No se garantiza disponibilidad ininterrumpida ni compatibilidad permanente con servicios externos. El soporte se brinda por WhatsApp: **[WHATSAPP]**.
