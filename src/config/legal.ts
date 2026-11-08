@@ -42,7 +42,7 @@ Tábora Reviews (en adelante, el “Servicio”) es una plataforma digital opera
 Si una persona utiliza el Servicio en nombre de un comercio o empresa, declara contar con autorización suficiente para hacerlo y para vincular los recursos digitales de ese negocio.
 
 ## 2. Qué hace Tábora Reviews
-Tábora Reviews ofrece herramientas para que comercios puedan gestionar su presencia y consultar información de sus perfiles de Google Business Profile, incluyendo la conexión autorizada de una cuenta, la selección de una ubicación y la visualización de métricas disponibles, como la calificación promedio y la cantidad de reseñas.
+Tábora Reviews ofrece herramientas para que los comercios gestionen su presencia y consulten información de sus perfiles de Google Business Profile, incluyendo la conexión autorizada de una cuenta, la selección de una ubicación y la visualización de métricas disponibles, como la calificación promedio y la cantidad de reseñas. Según las funciones habilitadas, también puede ofrecer carteles o enlaces QR/NFC que redirigen a los clientes a destinos configurados por el comercio y registran estadísticas de interacción, como el cartel o canal utilizado y la fecha.
 
 Las funciones disponibles pueden cambiar, mejorarse, limitarse o discontinuarse por razones técnicas, de seguridad, disponibilidad de proveedores o cambios en servicios de terceros. No se garantiza la disponibilidad ininterrumpida ni que Google mantenga sin cambios sus APIs o funcionalidades.
 
