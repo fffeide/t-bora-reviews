@@ -44,10 +44,9 @@ export const BrandPreview: React.FC<BrandPreviewProps> = ({
       <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex items-center justify-between">
         <BrandLogo name={brandName || 'Tu Marca'} logoUrl={logoUrl} showToqueBadge={true} />
         <div className="flex items-center gap-2">
-          <div
-            style={{ backgroundColor: brandColor }}
-            className="w-4 h-4 rounded-full shadow-xs border border-white/20"
-          />
+          <svg viewBox="0 0 16 16" className="w-4 h-4 rounded-full shadow-xs border border-white/20" aria-label={`Color de marca ${brandColor}`}>
+            <circle cx="8" cy="8" r="7" fill={brandColor} />
+          </svg>
           <span className="text-micro font-mono text-[var(--text-muted)]">{brandColor}</span>
         </div>
       </div>
