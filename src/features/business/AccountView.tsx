@@ -722,16 +722,18 @@ export const AccountView: React.FC = () => {
                 key={color.hex}
                 type="button"
                 onClick={() => handleApplyHex(color.hex)}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer shadow-xs ${
+                className={`relative overflow-hidden w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer shadow-xs ${
                   brandColor.toLowerCase() === color.hex.toLowerCase()
                     ? 'ring-2 ring-offset-2 ring-white scale-105'
                     : 'opacity-85 hover:opacity-100'
                 }`}
-                style={{ backgroundColor: color.hex }}
                 title={color.name}
               >
+                <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                  <rect width="36" height="36" rx="12" fill={color.hex} />
+                </svg>
                 {brandColor.toLowerCase() === color.hex.toLowerCase() && (
-                  <Check className="w-4 h-4 text-white" />
+                  <Check className="relative z-10 w-4 h-4 text-white" />
                 )}
               </button>
             ))}
@@ -756,11 +758,9 @@ export const AccountView: React.FC = () => {
                 className="w-24 text-xs font-mono font-bold uppercase text-white bg-transparent focus:outline-none"
               />
             </div>
-            <div
-              className="h-9 w-9 rounded-xl border border-white/20 shrink-0"
-              style={{ backgroundColor: brandColor }}
-              title="Vista previa del acento"
-            />
+            <svg viewBox="0 0 36 36" className="h-9 w-9 rounded-xl border border-white/20 shrink-0" title="Vista previa del acento">
+              <rect width="36" height="36" rx="12" fill={brandColor} />
+            </svg>
           </div>
         </div>
       </Card>
