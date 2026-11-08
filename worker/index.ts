@@ -101,14 +101,12 @@ app.post('/api/privacy/deletion-request', async (c) => {
   if (!userRow?.email) return c.json({ error: { code: 'ACCOUNT_NOT_FOUND', message: 'No se encontró la cuenta.' } }, 404);
 
   const googleTenants = await revokeGoogleConnectionsForUser(c.env, user.id).catch(() => []);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user.id));
-  const userHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
   const deletionId = crypto.randomUUID();
 
   await c.env.DB.batch([
     c.env.DB.prepare(
-      "INSERT INTO privacy_deletion_audit (id, user_id_hash, requested_at, completed_at, status) VALUES (?, ?, datetime('now'), datetime('now'), 'completed')"
-    ).bind(deletionId, userHash),
+      "INSERT INTO privacy_deletion_audit (id, requested_at, completed_at, status) VALUES (?, datetime('now'), datetime('now'), 'completed')"
+    ).bind(deletionId),
     c.env.DB.prepare(
       "DELETE FROM google_review_metrics WHERE tenant_id IN (SELECT tenant_id FROM google_business_connections WHERE connected_by_user_id = ?)"
     ).bind(user.id),
