@@ -1,7 +1,6 @@
--- Minimal audit trail for completed privacy deletion requests. No direct identifiers are retained.
+-- Minimal audit trail for completed privacy deletion requests. No direct or hashed user identifier is retained.
 CREATE TABLE IF NOT EXISTS privacy_deletion_audit (
   id TEXT PRIMARY KEY,
-  user_id_hash TEXT NOT NULL,
   requested_at TEXT NOT NULL DEFAULT (datetime('now')),
   completed_at TEXT NOT NULL DEFAULT (datetime('now')),
   status TEXT NOT NULL CHECK (status IN ('completed'))
