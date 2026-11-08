@@ -151,15 +151,23 @@ Para prestar el Servicio podemos utilizar proveedores tecnológicos que procesan
 
 Estos proveedores pueden tratar datos técnicos necesarios para prestar sus servicios, conforme a sus propias condiciones y políticas. También podremos comunicar información cuando sea necesario para cumplir la ley, responder a una orden válida o proteger derechos y seguridad.
 
-## 7. Conservación
-Conservamos los datos mientras sean necesarios para prestar el Servicio, mantener la cuenta y cumplir los fines descritos. Los datos de autenticación temporal tienen los vencimientos indicados en esta política. Las credenciales y métricas de Google se mantienen mientras la integración permanezca conectada y sean necesarias para la función solicitada.
+## 7. Conservación: cuánto tiempo guardamos la información
+Aplicamos los siguientes plazos que están configurados actualmente:
+- **Sesiones de acceso:** hasta catorce (14) días; se eliminan antes si el usuario cierra sesión o solicita la eliminación de su cuenta.
+- **Enlaces mágicos:** quince (15) minutos; los enlaces usados o vencidos se eliminan mediante la limpieza programada.
+- **Estados temporales de OAuth:** diez (10) minutos; los estados usados o vencidos se eliminan en el flujo de autorización.
+- **Métricas de Google:** la respuesta agregada puede reutilizarse desde caché durante cinco (5) minutos. El registro guardado se conserva mientras la integración siga conectada y se elimina al desconectarla o al procesar la eliminación de la cuenta que la conectó.
+- **Interacciones QR/NFC y registros del comercio:** se conservan mientras el cartel y el espacio comercial sigan activos. Cuando un cartel se envía a la papelera, sus interacciones asociadas se eliminan después de treinta (30) días mediante una tarea automática diaria.
+- **Datos de cuenta:** se conservan mientras la cuenta esté activa. Al completar una solicitud autenticada de eliminación, las credenciales y sesiones se eliminan y los datos de identidad de la cuenta se anonimizan.
 
-Los períodos específicos de conservación de registros operativos, estadísticas, copias de seguridad y datos posteriores a la baja pueden depender de necesidades técnicas y obligaciones legales. No establecemos aquí un plazo fijo que todavía no esté implementado de manera verificable. Cuando ya no sean necesarios, los datos se eliminan o se disocian de forma razonable, salvo que deban conservarse por una obligación legal o para resolver reclamos.
+Los registros operativos, comerciales o transaccionales del comercio pueden mantenerse cuando sean necesarios para prestar el servicio, preservar la integridad de estadísticas o cumplir obligaciones legales y resolver reclamos. Las copias de respaldo del proveedor siguen sus ciclos técnicos de rotación; no afirmamos un plazo exacto que no podamos verificar.
 
-## 8. Derechos de las personas
-De acuerdo con la Ley 25.326 de Protección de los Datos Personales y normas complementarias, las personas pueden solicitar información sobre sus datos y, cuando corresponda, su actualización, rectificación o supresión. Para iniciar una solicitud, escribir por WhatsApp a **[WHATSAPP]**, indicando qué derecho desea ejercer y la información necesaria para verificar la identidad.
+## 8. Cómo solicitar la eliminación de datos
+Una persona con sesión iniciada puede usar el botón **“Eliminar mi cuenta y datos personales”** que aparece al final de esta página. La operación elimina las sesiones, enlaces de acceso, membresías y credenciales locales de Google asociadas al usuario; intenta revocar los tokens ante Google; y anonimiza el nombre, correo y credenciales de la cuenta. Si el correo personal también figura como correo de contacto de un comercio asociado, se reemplaza por una dirección técnica no operativa. Los registros propios del comercio que deban conservarse no se borran automáticamente.
 
-La Agencia de Acceso a la Información Pública (AAIP) es el órgano de control de la Ley 25.326 y tiene atribuciones para atender denuncias y reclamos en los términos de la normativa vigente.
+Si no podés ingresar, escribí por WhatsApp a **[WHATSAPP]**. Verificaremos tu identidad antes de tramitar la solicitud. También podés revocar el acceso de Tábora desde la configuración de seguridad de tu Cuenta de Google. Si Google no acepta la revocación automática, la eliminación local de las credenciales impide que Tábora vuelva a utilizarlas; completá también la revocación desde Google.
+
+De acuerdo con la Ley 25.326 de Protección de los Datos Personales y normas complementarias, las personas pueden solicitar información sobre sus datos y, cuando corresponda, su actualización, rectificación o supresión. La Agencia de Acceso a la Información Pública (AAIP) es el órgano de control de la Ley 25.326 y tiene atribuciones para atender denuncias y reclamos en los términos de la normativa vigente.
 
 ## 9. Menores de edad
 El Servicio está destinado a personas que actúan en representación de comercios u organizaciones y no está dirigido a menores de edad. Si se detecta que se han incorporado datos personales de un menor sin la autorización que corresponda, se podrá solicitar información adicional y adoptar medidas para su supresión.
