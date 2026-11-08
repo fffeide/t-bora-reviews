@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, webcrypto } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -9,6 +10,18 @@ const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.t
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
 assert.equal(loginSource.includes("searchParams.has('pass')"), true, 'Legacy URLs containing passwords must be sanitized.');
+
+function listFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? listFiles(path) : [path];
+  });
+}
+for (const file of listFiles('src').filter((path) => path.endsWith('.tsx'))) {
+  const source = readFileSync(file, 'utf8');
+  assert.doesNotMatch(source, /\\bstyle\\s*=\\s*\\{\\{/,
+    'Strict CSP must not depend on React inline style attributes: ' + file);
+}
 
 const baseUrl = 'http://127.0.0.1:8787';
 async function smokeFetch(url, options = {}) {
