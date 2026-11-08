@@ -15,6 +15,9 @@ import {
   Report,
   StatsSummary,
   GoogleReviewsProfile,
+  GoogleBusinessConnection,
+  GoogleBusinessAccount,
+  GoogleBusinessLocation,
   CartelDetailStats,
   ChannelMetric,
   StaffMember,
@@ -30,9 +33,17 @@ import {
   SystemHealthItem,
 } from './types';
 
+export interface TenantMembershipOption {
+  id: string;
+  type: Tenant['type'];
+  name: string;
+  slug: string;
+  role: UserRole;
+}
+
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
-  requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }>;
+  requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
   verifyMagicLink(token: string): Promise<{ user: User; tenant: Tenant }>;
   loginDirect(email: string, role?: UserRole): Promise<{ user: User; tenant: Tenant }>;
   loginWithCredentials(user: string, pass: string): Promise<{ user: User; tenant: Tenant }>;
@@ -44,9 +55,11 @@ export interface ToqueApi {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }): Promise<{ user: User; tenant: Tenant }>;
+  }): Promise<{ user: User; tenant: Tenant } | { pendingVerification: true }>;
   markUserOnboarded(userId: string): Promise<User>;
   getCurrentUser(): Promise<{ user: User; tenant: Tenant } | null>;
+  listMyTenants?(): Promise<{ activeTenantId: string | null; tenants: TenantMembershipOption[] }>;
+  switchActiveTenant?(tenantId: string): Promise<{ user: User; tenant: Tenant }>;
   logout(): Promise<void>;
   switchDemoRole(role: UserRole): Promise<{ user: User; tenant: Tenant }>;
 
@@ -70,6 +83,7 @@ export interface ToqueApi {
 
   // --- Carteles (stands en backend) ---
   listCarteles(businessId?: string, includeTrash?: boolean): Promise<Cartel[]>;
+  listManufacturerCarteles?(): Promise<Cartel[]>;
   getCartel(id: string): Promise<Cartel | null>;
   createCartel(data: {
     businessId: string;
@@ -120,8 +134,13 @@ export interface ToqueApi {
 
   // --- Reseñas de Google y Calibración ---
   getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile>;
-  connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile>;
-  calibrateReviews?(placeId?: string): Promise<GoogleReviewsProfile>;
+  startGoogleBusinessOAuth?(): Promise<{ authorizationUrl: string }>;
+  getGoogleBusinessConnection?(): Promise<GoogleBusinessConnection>;
+  listGoogleBusinessAccounts?(): Promise<GoogleBusinessAccount[]>;
+  selectGoogleBusinessAccount?(accountName: string): Promise<{ success: boolean }>;
+  listGoogleBusinessLocations?(): Promise<GoogleBusinessLocation[]>;
+  selectGoogleBusinessLocation?(locationName: string): Promise<{ success: boolean; locationName: string; locationTitle: string }>;
+  disconnectGoogleBusiness?(): Promise<void>;
 
   // --- Detalle Extendido de Cartel ---
   getCartelDetail(cartelId: string): Promise<CartelDetailStats | null>;
@@ -138,7 +157,7 @@ export interface ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    mrr: number | null;
   }>;
   getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]>;
   createBusinessQuick(data: {

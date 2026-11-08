@@ -21,6 +21,9 @@ import {
   Report,
   StatsSummary,
   GoogleReviewsProfile,
+  GoogleBusinessConnection,
+  GoogleBusinessAccount,
+  GoogleBusinessLocation,
   CartelDetailStats,
   ChannelMetric,
   StaffMember,
@@ -136,6 +139,7 @@ class HttpApiImpl implements ToqueApi {
   private normalizeCartel(raw: any): Cartel {
     const isTrash = raw.status === 'trash' || raw.estado === 'retirado' || Boolean(raw.deletedAt);
     const isActive = raw.status === 'active' || raw.estado === 'activo';
+    const isReplaced = raw.status === 'replaced';
 
     return {
       id: String(raw.id || raw.slug || ''),
@@ -148,8 +152,10 @@ class HttpApiImpl implements ToqueApi {
       targetUrl: String(raw.targetUrl || raw.destino_url || ''),
       nfcEnabled: raw.nfcEnabled !== false,
       qrEnabled: raw.qrEnabled !== false,
-      status: isTrash ? 'trash' : isActive ? 'active' : 'inactive',
-      replacedByCartelId: raw.replacedByCartelId || raw.replaced_by,
+      status: isTrash ? 'trash' : isReplaced ? 'replaced' : isActive ? 'active' : 'inactive',
+      replacedByCartelId: raw.replacedByCartelId || raw.replaced_by_cartel_id || raw.replaced_by,
+      replacedCartelId: raw.replacedCartelId || raw.replaced_cartel_id,
+      replacementReason: raw.replacementReason || raw.replacement_reason,
       deletedAt: raw.deletedAt || raw.deleted_at,
       createdAt: raw.createdAt || raw.created_at || raw.ts_utc || new Date().toISOString(),
       lastScannedAt: raw.lastScannedAt || raw.last_scanned_at,
@@ -158,28 +164,45 @@ class HttpApiImpl implements ToqueApi {
 
   private normalizeTenant(raw: any, rawBrand?: any): Tenant {
     const brand = rawBrand || raw?.marca_json || raw?.marca || {};
+    const id = raw?.id || raw?.tenantId;
+    const type = raw?.type || raw?.tipo;
+    const name = raw?.name || raw?.nombre;
+    const allowedTypes = ['platform', 'manufacturer', 'distributor', 'seller', 'business'];
+    if (typeof id !== 'string' || !id || !allowedTypes.includes(type) || typeof name !== 'string' || !name) {
+      throw new HttpApiError('El servidor devolvió una organización incompleta o inválida.', 502, 'INVALID_TENANT_RESPONSE');
+    }
     return {
-      id: String(raw.id || raw.tenantId || ''),
-      type: raw.type || raw.tipo || 'business',
-      name: String(raw.name || raw.nombre || 'Negocio'),
-      slug: String(raw.slug || raw.id || ''),
+      id,
+      type,
+      name,
+      slug: String(raw.slug || id),
       brandColor: brand.brandColor || brand.color || raw.brandColor || '#3A3FE0',
       brandLogo: brand.brandLogo || brand.logo || raw.brandLogo,
       contactEmail: String(raw.contactEmail || raw.email || ''),
       manufacturerId: raw.manufacturerId || raw.padre,
       isDemo: Boolean(raw.isDemo),
-      features: raw.features || { channels: true, staff: true },
-      createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
+      features: raw.features || { channels: false, staff: false },
+      createdAt: raw.createdAt || raw.created_at || '',
     };
   }
 
   private normalizeUser(raw: any): User {
+    const role = raw?.role || raw?.rol;
+    const allowedRoles = ['platform_admin', 'manufacturer_admin', 'distributor_admin', 'seller_admin', 'business_owner', 'business_staff'];
+    if (
+      typeof raw?.id !== 'string' || !raw.id ||
+      typeof raw?.tenantId !== 'string' || !raw.tenantId ||
+      typeof raw?.email !== 'string' || !raw.email ||
+      typeof role !== 'string' || !allowedRoles.includes(role)
+    ) {
+      throw new HttpApiError('El servidor devolvió una identidad incompleta o un rol no válido.', 502, 'INVALID_USER_RESPONSE');
+    }
     return {
-      id: String(raw.id || ''),
-      tenantId: String(raw.tenantId || ''),
-      email: String(raw.email || ''),
+      id: raw.id,
+      tenantId: raw.tenantId,
+      email: raw.email,
       name: String(raw.name || 'Usuario'),
-      role: raw.role || raw.rol || 'business_owner',
+      role: role as UserRole,
       avatarUrl: raw.avatarUrl,
     };
   }
@@ -190,7 +213,7 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/auth/logout
   // GET /api/me → usuario, rol, tenant, marca.
 
-  async requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }> {
+  async requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }> {
     const res = await this.request<{ success?: boolean; message?: string; link?: string; simulatedLink?: string; token?: string }>(
       '/auth/magic-link',
       {
@@ -200,6 +223,7 @@ class HttpApiImpl implements ToqueApi {
     );
     return {
       success: res.success ?? true,
+      message: res.message,
       simulatedLink: res.simulatedLink || res.link,
       token: res.token,
     };
@@ -211,7 +235,10 @@ class HttpApiImpl implements ToqueApi {
       tenant: any;
       role?: string;
       marca?: any;
-    }>(`/auth/callback?token=${encodeURIComponent(token)}`);
+    }>('/auth/callback', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
 
     return {
       user: this.normalizeUser(res.user),
@@ -249,86 +276,29 @@ class HttpApiImpl implements ToqueApi {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }): Promise<{ user: User; tenant: Tenant }> {
-    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/register', {
+  }): Promise<{ pendingVerification: true }> {
+    await this.request<{ success: boolean; pendingVerification: boolean }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
-    }).catch(() => {
-      // Fallback a login direct
-      return this.loginDirect(data.email, data.activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner');
     });
-    return {
-      user: this.normalizeUser(res.user),
-      tenant: this.normalizeTenant(res.tenant, (res as any).marca),
-    };
+    return { pendingVerification: true };
   }
 
   async updateTenant(id: string, patch: Partial<Tenant>): Promise<Tenant> {
     const res = await this.request<any>(`/business/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
-    }).catch(() => patch as any);
+    });
     return this.normalizeTenant(res);
   }
 
   async listManufacturers(): Promise<Tenant[]> {
-    return [
-      {
-        id: 'mfg-rexi',
-        type: 'manufacturer',
-        name: 'Rexi Tecnologies',
-        slug: 'rexi-tecnologies',
-        accountCode: 'RT-01',
-        city: 'CABA y GBA, Buenos Aires',
-        materials: ['Acrílico Cristal 3mm', 'Impresión UV Ultra HD', 'Chips NTAG215 Blindados', 'Tótems de Madera'],
-        phone: '+54 9 11 5821-4433',
-        contactEmail: 'ventas@rexitecnologies.com.ar',
-        description: 'Taller especializado en soportes acrílicos con chips NFC protegidos contra agua y rayones.',
-        brandColor: '#2563EB',
-        isDemo: true,
-        createdAt: '2026-01-15T00:00:00Z',
-      },
-      {
-        id: 'mfg-acrilicos-norte',
-        type: 'manufacturer',
-        name: 'Acrílicos Norte Taller',
-        slug: 'acrilicos-norte',
-        accountCode: 'AN-01',
-        city: 'Córdoba Capital, Córdoba',
-        materials: ['Acrílico Termoformado', 'Bases de Madera Petiribí', 'Chips NTAG215 Antimetal'],
-        phone: '+54 9 351 498-7711',
-        contactEmail: 'contacto@acrilicosnorte.com.ar',
-        description: 'Fabricación seriada y artesanal de carteles de mesa y mostrador con bases de madera natural tratada.',
-        brandColor: '#059669',
-        isDemo: true,
-        createdAt: '2026-02-10T00:00:00Z',
-      },
-      {
-        id: 'mfg-toque-saas',
-        type: 'manufacturer',
-        name: 'Toque™ SaaS (Fabricante Oficial)',
-        slug: 'toque-saas',
-        accountCode: 'TS-01',
-        city: 'Todo el país (Envíos nacionales)',
-        materials: ['Acrílico de Mostrador', 'Stickers NFC Blindados', 'Impresión Digital Directa'],
-        phone: '+54 9 11 5263-8900',
-        contactEmail: 'soporte@toque.ar',
-        description: 'Canal oficial de Toque para negocios que gestionan sus propios carteles directamente.',
-        brandColor: '#1E3A8A',
-        isDemo: false,
-        createdAt: '2026-01-01T00:00:00Z',
-      },
-    ];
+    const rows = await this.request<any[]>('/manufacturers');
+    return (rows || []).map((row) => this.normalizeTenant(row));
   }
 
   async listManufacturerReviews(manufacturerId: string): Promise<import('./types').ManufacturerReview[]> {
-    try {
-      const stored = localStorage.getItem(`toque_reviews_${manufacturerId}`);
-      if (stored) return JSON.parse(stored);
-    } catch {
-      // ignore
-    }
-    return [];
+    return this.request(`/manufacturer/reviews?manufacturerId=${encodeURIComponent(manufacturerId)}`);
   }
 
   async addManufacturerReview(data: {
@@ -338,24 +308,10 @@ class HttpApiImpl implements ToqueApi {
     rating: number;
     comment: string;
   }): Promise<import('./types').ManufacturerReview> {
-    const rev: import('./types').ManufacturerReview = {
-      id: 'rev-' + Date.now(),
-      manufacturerId: data.manufacturerId,
-      businessId: data.businessId,
-      businessName: data.businessName,
-      businessCode: 'VH-01',
-      rating: data.rating,
-      comment: data.comment,
-      createdAt: new Date().toISOString(),
-    };
-    try {
-      const stored = JSON.parse(localStorage.getItem(`toque_reviews_${data.manufacturerId}`) || '[]');
-      stored.unshift(rev);
-      localStorage.setItem(`toque_reviews_${data.manufacturerId}`, JSON.stringify(stored));
-    } catch {
-      // ignore
-    }
-    return rev;
+    return this.request('/manufacturer/reviews', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   async upgradeBusinessPlan(businessId: string, plan: 'free' | 'pro'): Promise<Tenant> {
@@ -363,33 +319,24 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async addStaff(businessId: string, member: { name: string; role: string }): Promise<StaffMember> {
-    return {
-      id: 'st-' + Date.now(),
-      businessId,
-      name: member.name,
-      role: member.role,
-      shortCode: 'stf' + Math.floor(Math.random() * 900 + 100),
-      scansThisMonth: 0,
-      rank: 1,
-      active: true,
-    };
+    return this.request('/business/staff', {
+      method: 'POST',
+      body: JSON.stringify({ businessId, ...member }),
+    });
   }
 
   async updateStaff(businessId: string, staffId: string, patch: { name?: string; role?: string }): Promise<StaffMember> {
-    return {
-      id: staffId,
-      businessId,
-      name: patch.name || 'Colaborador',
-      role: patch.role || 'Atención',
-      shortCode: 'stf' + staffId.slice(-3),
-      scansThisMonth: 0,
-      rank: 1,
-      active: true,
-    };
+    return this.request(`/business/staff/${encodeURIComponent(staffId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ businessId, ...patch }),
+    });
   }
 
   async deleteStaff(businessId: string, staffId: string): Promise<void> {
-    // no-op
+    await this.request(`/business/staff/${encodeURIComponent(staffId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ businessId }),
+    });
   }
 
   async markUserOnboarded(userId: string): Promise<User> {
@@ -397,6 +344,21 @@ class HttpApiImpl implements ToqueApi {
       method: 'POST',
     });
     return this.normalizeUser(res.user);
+  }
+
+  async listMyTenants(): Promise<{ activeTenantId: string | null; tenants: Array<{ id: string; type: Tenant['type']; name: string; slug: string; role: UserRole }> }> {
+    return this.request('/auth/tenants');
+  }
+
+  async switchActiveTenant(tenantId: string): Promise<{ user: User; tenant: Tenant }> {
+    const identity = await this.request<{ user: any; tenant: any }>('/auth/active-tenant', {
+      method: 'POST',
+      body: JSON.stringify({ tenantId }),
+    });
+    return {
+      user: this.normalizeUser(identity.user),
+      tenant: this.normalizeTenant(identity.tenant),
+    };
   }
 
   async getCurrentUser(): Promise<{ user: User; tenant: Tenant } | null> {
@@ -408,13 +370,23 @@ class HttpApiImpl implements ToqueApi {
         marca?: any;
       }>('/me');
 
-      if (!res || !res.user) return null;
+      if (!res || !res.user) {
+        throw new HttpApiError(
+          'El servidor devolvió una respuesta de sesión incompleta.',
+          502,
+          'INVALID_SESSION_RESPONSE'
+        );
+      }
       return {
         user: this.normalizeUser(res.user),
         tenant: this.normalizeTenant(res.tenant, res.marca),
       };
-    } catch {
-      return null;
+    } catch (error) {
+      // Solo una sesión realmente ausente o vencida equivale a "no autenticado".
+      // Errores de red, D1 o respuestas inválidas deben propagarse: ocultarlos como
+      // logout hace que una caída temporal parezca un cierre de sesión normal.
+      if (error instanceof HttpApiError && error.status === 401) return null;
+      throw error;
     }
   }
 
@@ -422,27 +394,8 @@ class HttpApiImpl implements ToqueApi {
     await this.request('/auth/logout', { method: 'POST' });
   }
 
-  async switchDemoRole(role: UserRole): Promise<{ user: User; tenant: Tenant }> {
-    try {
-      const res = await this.request<{ user: any; tenant: any; marca?: any }>(
-        '/auth/switch-demo-role',
-        {
-          method: 'POST',
-          body: JSON.stringify({ role }),
-        }
-      );
-      return {
-        user: this.normalizeUser(res.user),
-        tenant: this.normalizeTenant(res.tenant, res.marca),
-      };
-    } catch {
-      const current = await this.getCurrentUser();
-      if (current) {
-        current.user.role = role;
-        return current;
-      }
-      throw new HttpApiError('No se pudo cambiar el rol demo.', 401, 'UNAUTHORIZED');
-    }
+  async switchDemoRole(_role: UserRole): Promise<{ user: User; tenant: Tenant }> {
+    throw new HttpApiError('El cambio de rol de demostración está deshabilitado.', 403, 'DEMO_LOGIN_DISABLED');
   }
 
   // --- 2. Fabricante (Anexo A) ---
@@ -462,7 +415,7 @@ class HttpApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    mrr: number | null;
   }> {
     return this.request('/manufacturer/summary');
   }
@@ -474,13 +427,8 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async getTenant(id: string): Promise<Tenant> {
-    try {
-      const res = await this.request<any>(`/manufacturer/businesses/${encodeURIComponent(id)}`);
-      return this.normalizeTenant(res);
-    } catch {
-      const brand = await this.request<any>('/manufacturer/brand');
-      return this.normalizeTenant({ id, type: 'manufacturer', ...brand });
-    }
+    const res = await this.request<any>(`/manufacturer/businesses/${encodeURIComponent(id)}`);
+    return this.normalizeTenant(res);
   }
 
   async updateTenantBrand(
@@ -528,11 +476,17 @@ class HttpApiImpl implements ToqueApi {
     const cartelRaw = res.cartel || res.stand || {};
     const shortCode = res.shortCode || res.slug || cartelRaw.shortCode || '';
 
+    if (typeof res.inviteToken !== 'string' || res.inviteToken.length < 20) {
+      throw new HttpApiError('El servidor creó el comercio, pero no confirmó un token de invitación válido. No se mostrará un enlace inventado.', 502, 'INVALID_INVITE_TOKEN');
+    }
+    if (!res.business || !cartelRaw.id || !shortCode) {
+      throw new HttpApiError('El servidor devolvió una respuesta incompleta al crear el comercio.', 502, 'INVALID_BUSINESS_CREATION_RESPONSE');
+    }
     return {
       business: this.normalizeTenant(res.business),
       cartel: this.normalizeCartel({ ...cartelRaw, shortCode }),
       shortCode,
-      inviteToken: res.inviteToken || `tok_${shortCode}`,
+      inviteToken: res.inviteToken,
     };
   }
 
@@ -556,18 +510,40 @@ class HttpApiImpl implements ToqueApi {
     return this.request(`/manufacturer/kit/${encodeURIComponent(businessId)}`);
   }
 
-  async getManufacturerPlan(manufacturerId: string): Promise<ManufacturerPlan> {
+  async getManufacturerPlan(_manufacturerId: string): Promise<ManufacturerPlan> {
     const res = await this.request<any>('/manufacturer/billing');
+    const planName = res?.planName ?? res?.plan;
+    const cartelesUsed = res?.cartelesUsed ?? res?.cupo_usado;
+    const cartelesLimit = res?.cartelesLimit ?? res?.cupo;
+    const pricePerMonth = res?.pricePerMonth ?? res?.precio_mensual;
+    const status = res?.status ?? (res?.estado === 'gracia' ? 'grace_period' : undefined);
+    const paymentMethod = res?.paymentMethod;
+    if (
+      typeof planName !== 'string' ||
+      typeof cartelesUsed !== 'number' ||
+      typeof cartelesLimit !== 'number' ||
+      typeof pricePerMonth !== 'number' ||
+      typeof res?.currency !== 'string' ||
+      !['active', 'grace_period', 'past_due'].includes(status) ||
+      typeof res?.graceDaysRemaining !== 'number' ||
+      typeof res?.nextBillingDate !== 'string' ||
+      !paymentMethod ||
+      typeof paymentMethod.brand !== 'string' ||
+      typeof paymentMethod.last4 !== 'string' ||
+      typeof paymentMethod.expiry !== 'string'
+    ) {
+      throw new HttpApiError('La información del plan está incompleta; no se mostrarán valores estimados.', 502, 'INVALID_PLAN_RESPONSE');
+    }
     return {
-      planName: res.planName || res.plan || 'Plan Taller',
-      cartelesUsed: res.cartelesUsed || res.cupo_usado || 28,
-      cartelesLimit: res.cartelesLimit || res.cupo || 50,
-      pricePerMonth: res.pricePerMonth || res.precio_mensual || 24899,
-      currency: res.currency || 'ARS',
-      status: res.status || (res.estado === 'gracia' ? 'grace_period' : 'active'),
-      graceDaysRemaining: res.graceDaysRemaining || 15,
-      nextBillingDate: res.nextBillingDate || new Date(Date.now() + 25 * 86400000).toISOString(),
-      paymentMethod: res.paymentMethod || { brand: 'Mercado Pago', last4: 'preapproval', expiry: 'Autodébito' },
+      planName,
+      cartelesUsed,
+      cartelesLimit,
+      pricePerMonth,
+      currency: res.currency,
+      status,
+      graceDaysRemaining: res.graceDaysRemaining,
+      nextBillingDate: res.nextBillingDate,
+      paymentMethod,
     };
   }
 
@@ -586,20 +562,36 @@ class HttpApiImpl implements ToqueApi {
     return this.getManufacturerPlan(manufacturerId);
   }
 
-  async listReplacementOrders(manufacturerId: string): Promise<ReplacementOrder[]> {
+  async listReplacementOrders(_manufacturerId: string): Promise<ReplacementOrder[]> {
     const res = await this.request<any[]>('/manufacturer/restock-requests');
-    return (res || []).map((o) => ({
-      id: String(o.id || ''),
-      businessId: String(o.businessId || ''),
-      businessName: String(o.businessName || 'Comercio'),
-      cartelId: String(o.cartelId || o.standId || ''),
-      cartelName: String(o.cartelName || 'Cartel'),
-      shortCode: String(o.shortCode || ''),
-      reason: o.reason || 'broken',
-      status: o.status || 'pending',
-      requestedAt: o.requestedAt || o.created_at || new Date().toISOString(),
-      completedAt: o.completedAt,
-    }));
+    if (!Array.isArray(res)) {
+      throw new HttpApiError('El servidor no devolvió una lista de reposiciones válida.', 502, 'INVALID_REPLACEMENT_ORDERS_RESPONSE');
+    }
+    return res.map((o) => {
+      const reason = o?.reason;
+      const status = o?.status;
+      const requestedAt = o?.requestedAt || o?.created_at;
+      if (typeof o?.id !== 'string' || typeof o?.businessId !== 'string' ||
+          typeof o?.cartelId !== 'string' || typeof o?.cartelName !== 'string' ||
+          typeof o?.shortCode !== 'string' ||
+          !['broken', 'lost', 'chip_failure', 'design_update'].includes(reason) ||
+          !['pending', 'in_progress', 'completed'].includes(status) ||
+          typeof requestedAt !== 'string') {
+        throw new HttpApiError('El servidor devolvió una reposición con datos incompletos.', 502, 'INVALID_REPLACEMENT_ORDER');
+      }
+      return {
+        id: o.id,
+        businessId: o.businessId,
+        businessName: typeof o.businessName === 'string' ? o.businessName : '',
+        cartelId: o.cartelId,
+        cartelName: o.cartelName,
+        shortCode: o.shortCode,
+        reason,
+        status,
+        requestedAt,
+        completedAt: typeof o.completedAt === 'string' ? o.completedAt : undefined,
+      };
+    });
   }
 
   async updateReplacementOrderStatus(
@@ -613,16 +605,26 @@ class HttpApiImpl implements ToqueApi {
     return res;
   }
 
-  async listManufacturerStaff(manufacturerId: string): Promise<ManufacturerStaffUser[]> {
+  async listManufacturerStaff(_manufacturerId: string): Promise<ManufacturerStaffUser[]> {
     const res = await this.request<any[]>('/manufacturer/users');
-    return (res || []).map((u) => ({
-      id: String(u.id || ''),
-      name: String(u.name || ''),
-      email: String(u.email || ''),
-      role: u.role || 'viewer',
-      isBackupAdmin: Boolean(u.isBackupAdmin),
-      addedAt: u.addedAt || u.created_at || new Date().toISOString(),
-    }));
+    if (!Array.isArray(res)) {
+      throw new HttpApiError('El servidor no devolvió una lista de usuarios válida.', 502, 'INVALID_MANUFACTURER_STAFF_RESPONSE');
+    }
+    return res.map((u) => {
+      if (typeof u?.id !== 'string' || typeof u?.name !== 'string' ||
+          typeof u?.email !== 'string' || !['owner', 'admin', 'viewer'].includes(u?.role) ||
+          typeof (u?.addedAt || u?.created_at) !== 'string') {
+        throw new HttpApiError('El servidor devolvió un usuario de fabricante con datos incompletos.', 502, 'INVALID_MANUFACTURER_STAFF');
+      }
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        isBackupAdmin: u.isBackupAdmin === true,
+        addedAt: u.addedAt || u.created_at,
+      };
+    });
   }
 
   async addManufacturerStaff(
@@ -641,30 +643,16 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async listInvoices(manufacturerId: string): Promise<InvoiceItem[]> {
-    try {
-      const res = await this.request<any>('/manufacturer/billing');
-      return res.invoices || [];
-    } catch {
-      return [];
+  async listInvoices(_manufacturerId: string): Promise<InvoiceItem[]> {
+    const res = await this.request<any>('/manufacturer/billing');
+    if (!Array.isArray(res?.invoices)) {
+      throw new HttpApiError('El servidor no devolvió una lista de facturas válida.', 502, 'INVALID_INVOICES_RESPONSE');
     }
+    return res.invoices;
   }
 
   async getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]> {
-    try {
-      const summary = await this.getManufacturerSummary();
-      const businesses = await this.listBusinesses(manufacturerId);
-      // Mapeo defensivo
-      return businesses.slice(0, 3).map((b) => ({
-        business: b,
-        cartelesCount: 2,
-        daysWithoutScans: 16,
-        phone: '11 4521-8900',
-        suggestedMessage: `Hola ${b.name}, notamos que tu cartel lleva unos días sin registrar toques. ¿Todo bien con la ubicación en el mostrador?`,
-      }));
-    } catch {
-      return [];
-    }
+    return this.request(`/manufacturer/businesses/at-risk?manufacturerId=${encodeURIComponent(manufacturerId)}`);
   }
 
   // --- 3. Negocio (Anexo A) ---
@@ -684,22 +672,37 @@ class HttpApiImpl implements ToqueApi {
     const range = days && days > 7 ? '30d' : '7d';
     const res = await this.request<any>(`/business/summary?range=${range}`);
 
+    if (
+      !Number.isFinite(res?.totalScans) ||
+      !Number.isFinite(res?.nfcScans) ||
+      !Number.isFinite(res?.qrScans) ||
+      !Number.isFinite(res?.activeCartelesCount) ||
+      !Array.isArray(res?.scansByDay) ||
+      !Array.isArray(res?.scansByHour) ||
+      !Array.isArray(res?.topCarteles)
+    ) {
+      throw new HttpApiError('El servidor devolvió métricas incompletas; no se mostrarán ceros como si fueran datos reales.', 502, 'INVALID_STATS_RESPONSE');
+    }
     return {
-      totalScans: res.totalScans ?? res.total ?? 0,
-      nfcScans: res.nfcScans ?? 0,
-      qrScans: res.qrScans ?? 0,
-      potentialReviewsEstimate: res.potentialReviewsEstimate ?? Math.round((res.totalScans || 0) * 0.28),
-      activeCartelesCount: res.activeCartelesCount ?? res.activeCount ?? 0,
-      scansByDay: res.scansByDay || [],
-      scansByHour: res.scansByHour || [],
-      topCarteles: (res.topCarteles || []).map((t: any) => ({
-        cartelId: t.cartelId || t.standId || t.slug || '',
-        name: t.name || 'Cartel',
-        scans: t.scans || 0,
-        nfc: t.nfc || 0,
-        qr: t.qr || 0,
-      })),
+      totalScans: res.totalScans,
+      nfcScans: res.nfcScans,
+      qrScans: res.qrScans,
+      activeCartelesCount: res.activeCartelesCount,
+      scansByDay: res.scansByDay,
+      scansByHour: res.scansByHour,
+      topCarteles: res.topCarteles.map((t: any) => {
+        if (typeof t?.cartelId !== 'string' || typeof t?.name !== 'string' ||
+            !Number.isFinite(t?.scans) || !Number.isFinite(t?.nfc) || !Number.isFinite(t?.qr)) {
+          throw new HttpApiError('El servidor devolvió un cartel con métricas incompletas.', 502, 'INVALID_TOP_CARTEL_RESPONSE');
+        }
+        return { cartelId: t.cartelId, name: t.name, scans: t.scans, nfc: t.nfc, qr: t.qr };
+      }),
     };
+  }
+
+  async listManufacturerCarteles(): Promise<Cartel[]> {
+    const rows = await this.request<any[]>('/manufacturer/stands');
+    return (rows || []).map((raw) => this.normalizeCartel(raw));
   }
 
   async listCarteles(businessId?: string, includeTrash = false): Promise<Cartel[]> {
@@ -715,8 +718,9 @@ class HttpApiImpl implements ToqueApi {
     try {
       const res = await this.request<any>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(id)}`);
       return this.normalizeCartel(res);
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) return null;
+      throw error;
     }
   }
 
@@ -769,21 +773,17 @@ class HttpApiImpl implements ToqueApi {
     shortCode?: string,
     businessName?: string
   ): Promise<{ claimedCount: number; carteles: Cartel[] }> {
-    try {
-      const res = await this.request<{ claimedCount: number; carteles: any[] }>(
-        `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
-        }
-      );
-      return {
-        claimedCount: res.claimedCount || 0,
-        carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
-      };
-    } catch {
-      return { claimedCount: 0, carteles: [] };
-    }
+    const res = await this.request<{ claimedCount: number; carteles: any[] }>(
+      `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
+      }
+    );
+    return {
+      claimedCount: res.claimedCount || 0,
+      carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
+    };
   }
 
   async replaceCartel(
@@ -792,6 +792,7 @@ class HttpApiImpl implements ToqueApi {
       name: string;
       locationDescription: string;
       targetUrl?: string;
+      reason?: string;
     }
   ): Promise<{ oldCartel: Cartel; newCartel: Cartel }> {
     const res = await this.request<{ old?: any; new?: any; oldCartel?: any; newCartel?: any }>(
@@ -799,7 +800,7 @@ class HttpApiImpl implements ToqueApi {
       {
         method: 'POST',
         body: JSON.stringify({
-          reason: 'reemplazo',
+          reason: newCartelData.reason,
           name: newCartelData.name,
           locationDescription: newCartelData.locationDescription,
           targetUrl: newCartelData.targetUrl,
@@ -807,9 +808,14 @@ class HttpApiImpl implements ToqueApi {
       }
     );
 
+    const oldRaw = res.old || res.oldCartel;
+    const newRaw = res.new || res.newCartel;
+    if (!oldRaw?.id || !newRaw?.id || !newRaw?.shortCode) {
+      throw new HttpApiError('El servidor no confirmó los dos carteles del reemplazo. Actualizá la lista antes de continuar.', 502, 'INVALID_REPLACEMENT_RESPONSE');
+    }
     return {
-      oldCartel: this.normalizeCartel(res.old || res.oldCartel || { id: oldCartelId, status: 'trash' }),
-      newCartel: this.normalizeCartel(res.new || res.newCartel || newCartelData),
+      oldCartel: this.normalizeCartel(oldRaw),
+      newCartel: this.normalizeCartel(newRaw),
     };
   }
 
@@ -824,20 +830,16 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async listRecentScans(businessId: string, limit = 20): Promise<Scan[]> {
-    try {
-      const summary = await this.request<any>('/business/summary?range=7d');
-      return summary.recentScans || [];
-    } catch {
-      return [];
-    }
+    const summary = await this.request<any>('/business/summary?range=7d');
+    return (summary.recentScans || []).slice(0, Math.max(0, limit));
   }
 
   async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const cartel = await this.getCartel(shortCode);
-    return {
-      targetUrl: cartel?.targetUrl || 'https://maps.app.goo.gl/toque-directo',
-      cartel: cartel || ({} as Cartel),
-    };
+    const res = await this.request<{ targetUrl: string; cartel: any; test: boolean }>(
+      `/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(shortCode)}/test-scan`,
+      { method: 'POST', body: JSON.stringify({ channel }) }
+    );
+    return { targetUrl: res.targetUrl, cartel: this.normalizeCartel(res.cartel) };
   }
 
   async listAlerts(tenantId: string): Promise<Alert[]> {
@@ -855,18 +857,8 @@ class HttpApiImpl implements ToqueApi {
     return this.request('/business/reports');
   }
 
-  async getWeeklyReportPreview(businessId: string): Promise<WeeklyReportPreview> {
-    try {
-      return await this.request('/business/reports/weekly-preview');
-    } catch {
-      return {
-        period: 'Semana actual',
-        line1: 'Esta semana tu local sumó interacciones consistentes.',
-        line2: 'Tus clientes están completando el paso a Google Reviews.',
-        line3: 'Estimamos reseñas potenciales sumadas en tu ficha.',
-        suggestedAction: 'Mantené los carteles limpios y en la línea directa de visión al cobrar.',
-      };
-    }
+  async getWeeklyReportPreview(_businessId: string): Promise<WeeklyReportPreview> {
+    return this.request('/business/reports/weekly-preview');
   }
 
   async getReportConfig(businessId: string): Promise<ReportConfig> {
@@ -880,79 +872,35 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile> {
+  async startGoogleBusinessOAuth(): Promise<{ authorizationUrl: string }> { return this.request('/business/google/oauth/start', { method:'POST', body:JSON.stringify({}) }); }
+  async getGoogleBusinessConnection(): Promise<GoogleBusinessConnection> { return this.request('/business/google/connection'); }
+  async listGoogleBusinessAccounts(): Promise<GoogleBusinessAccount[]> { const r=await this.request<{accounts:GoogleBusinessAccount[]}>('/business/google/accounts'); return r.accounts||[]; }
+  async selectGoogleBusinessAccount(accountName:string):Promise<{success:boolean}>{return this.request('/business/google/account',{method:'POST',body:JSON.stringify({accountName})});}
+  async listGoogleBusinessLocations():Promise<GoogleBusinessLocation[]>{const r=await this.request<{locations:GoogleBusinessLocation[]}>('/business/google/locations');return r.locations||[];}
+  async selectGoogleBusinessLocation(locationName:string):Promise<{success:boolean;locationName:string;locationTitle:string}>{return this.request('/business/google/location',{method:'POST',body:JSON.stringify({locationName})});}
+  async disconnectGoogleBusiness():Promise<void>{await this.request('/business/google/connection',{method:'DELETE'});}
+
+  async getGoogleReviewsProfile(): Promise<GoogleReviewsProfile> {
     return this.request('/business/reviews');
   }
 
-  async connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile> {
-    return this.request('/business/reviews/calibration', {
-      method: 'POST',
-      body: JSON.stringify({ placeId }),
-    });
-  }
-
-  async calibrateReviews(placeId?: string): Promise<GoogleReviewsProfile> {
-    return this.request('/business/reviews/calibration', {
-      method: 'POST',
-      body: JSON.stringify({ placeId }),
-    });
-  }
-
   async getCartelDetail(cartelId: string): Promise<CartelDetailStats | null> {
-    const cartel = await this.getCartel(cartelId);
-    if (!cartel) return null;
-
-    return {
-      cartel,
-      totalScans: 48,
-      monthScans: 28,
-      nfcScans: 20,
-      qrScans: 8,
-      peakHour: '13:00 hs y 21:30 hs',
-      peakDay: 'Viernes y Sábados',
-      devices: {
-        androidPercentage: 58,
-        iosPercentage: 42,
-      },
-      approximateCity: 'Buenos Aires (CABA)',
-      timeline: [
-        {
-          id: 'ev-1',
-          cartelId,
-          type: 'created',
-          title: 'Cartel activado',
-          description: 'Activación con chip NTAG215 y QR de contingencia',
-          timestamp: cartel.createdAt,
-        },
-      ],
-    };
+    try {
+      return await this.request<CartelDetailStats>(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/detail`);
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) return null;
+      throw error;
+    }
   }
 
-  async listChannels(businessId: string): Promise<ChannelMetric[]> {
-    return [
-      {
-        id: 'ch-nfc',
-        name: 'Mostrador · Chip NFC',
-        shortCode: 'nfc-direct',
-        scansCount: 42,
-        estimatedReviews: 12,
-        conversionRate: 28,
-        icon: 'smartphone',
-      },
-      {
-        id: 'ch-qr',
-        name: 'Mesa · QR dinámico',
-        shortCode: 'qr-direct',
-        scansCount: 18,
-        estimatedReviews: 5,
-        conversionRate: 27,
-        icon: 'qr-code',
-      },
-    ];
+  async listChannels(_businessId: string): Promise<ChannelMetric[]> {
+    // Los canales agregados todavía no tienen una entidad propia persistida.
+    // No se muestran contadores de ejemplo como si fueran actividad real.
+    return [];
   }
 
   async listStaff(businessId: string): Promise<StaffMember[]> {
-    return [];
+    return this.request(`/business/staff?businessId=${encodeURIComponent(businessId)}`);
   }
 
   // --- 4. Plataforma / Admin Interno (Anexo A) ---

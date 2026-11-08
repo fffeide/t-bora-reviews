@@ -21,6 +21,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { BrandLogo } from '../../components/ui/Avatar';
 import { BusinessOnboardingModal } from './BusinessOnboardingModal';
+import { GoogleBusinessConnectionCard } from './GoogleBusinessConnectionCard';
 import { ManufacturerNetworkSection } from '../manufacturer/ManufacturerNetworkSection';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
@@ -674,6 +675,8 @@ export const AccountView: React.FC = () => {
           </div>
         </form>
       </Card>
+
+      {!isManufacturer && user?.role === 'business_owner' && <GoogleBusinessConnectionCard />}
 
       {/* 3. COLOR DE ACENTO DE MARCA CON PICKER Y HEX (Puntos 14) */}
       <Card className="p-6 space-y-6 border-white/20 bg-white/10 backdrop-blur-md">

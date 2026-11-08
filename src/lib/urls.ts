@@ -1,19 +1,26 @@
 /**
- * Toque — Generador Centralizado de Enlaces de Carteles y QRs
- * Resuelve dinámicamente la URL corta en el host y puerto activo de la aplicación
- * evitando dominios externos o no configurados (ej. toque.ar en desarrollo/preview).
+ * Enlaces permanentes de Tábora Reviews.
+ * En producción los códigos impresos siempre usan r.tabora.ar; en preview/local
+ * conservamos /r/:shortCode para poder probar sin depender del dominio productivo.
  */
-
-export const getShortUrl = (shortCode: string): string => {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/r/${shortCode}`;
+function permanentBase(shortCode: string): string {
+  const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  if (host === 'tabora.ar' || host.endsWith('.tabora.ar')) {
+    return `https://r.tabora.ar/${encodeURIComponent(shortCode)}`;
   }
-  return `/r/${shortCode}`;
-};
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/r/${encodeURIComponent(shortCode)}`;
+  }
+  return `/r/${encodeURIComponent(shortCode)}`;
+}
+
+export const getShortUrl = (shortCode: string): string => permanentBase(shortCode);
+export const getQrUrl = (shortCode: string): string => `${permanentBase(shortCode)}?via=qr`;
+export const getNfcUrl = (shortCode: string): string => `${permanentBase(shortCode)}?via=nfc`;
 
 export const getShortUrlDisplay = (shortCode: string): string => {
-  if (typeof window !== 'undefined' && window.location?.host) {
-    return `${window.location.host}/r/${shortCode}`;
-  }
-  return `toque.app/r/${shortCode}`;
+  const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  if (host === 'tabora.ar' || host.endsWith('.tabora.ar')) return `r.tabora.ar/${shortCode}`;
+  if (typeof window !== 'undefined' && window.location?.host) return `${window.location.host}/r/${shortCode}`;
+  return `r.tabora.ar/${shortCode}`;
 };

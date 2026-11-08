@@ -12,7 +12,7 @@ import { Cartel } from '../../api/types';
 import { api } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { Smartphone, QrCode, ExternalLink, Check, Copy } from 'lucide-react';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getShortUrlDisplay } from '../../lib/urls';
 
 interface TestCartelModalProps {
   isOpen: boolean;
@@ -44,7 +44,7 @@ export const TestCartelModal: React.FC<TestCartelModalProps> = ({
       await api.recordScan(activeCartel.shortCode, channel);
       success(
         channel === 'nfc' ? 'Toque NFC simulado con éxito' : 'Escaneo QR simulado con éxito',
-        `El cartel "${activeCartel.name}" sumó una nueva interacción en tu panel.`
+        `La prueba de ${channel === 'nfc' ? 'NFC' : 'QR'} se registró sin alterar las métricas reales de visitantes.`
       );
       if (onScanRecorded) {
         onScanRecorded();
@@ -58,7 +58,7 @@ export const TestCartelModal: React.FC<TestCartelModalProps> = ({
 
   const handleCopyLink = () => {
     if (!activeCartel) return;
-    const url = getShortUrl(activeCartel.shortCode);
+    const url = getNfcUrl(activeCartel.shortCode);
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -151,7 +151,7 @@ export const TestCartelModal: React.FC<TestCartelModalProps> = ({
                 <QrCode className="w-3.5 h-3.5" /> 2. Vía Código QR
               </span>
               <p className="text-[11px] leading-relaxed text-white/70">
-                Abre la cámara nativa de su teléfono y enfoca el código. El cartel imprime <strong className="text-white">toque.ar/{activeCartel?.shortCode}</strong> para redirigir dinámicamente en &lt;45 ms.
+                Abre la cámara nativa de su teléfono y enfoca el código. El cartel imprime <strong className="text-white">r.tabora.ar/{activeCartel?.shortCode}</strong> para redirigir dinámicamente en &lt;45 ms.
               </p>
             </div>
           </div>

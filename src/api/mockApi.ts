@@ -893,14 +893,11 @@ class MockApiImpl implements ToqueApi {
     }));
 
     const totalScans = relevantScans.length;
-    // Estimación fundamentada en benchmark de retail gastronómico (28% de escaneos derivan en reseña)
-    const potentialReviewsEstimate = Math.round(totalScans * 0.28);
 
     return {
       totalScans,
       nfcScans: nfcCount,
       qrScans: qrCount,
-      potentialReviewsEstimate,
       activeCartelesCount: activeCarteles.length,
       scansByDay,
       scansByHour,
@@ -1029,39 +1026,8 @@ class MockApiImpl implements ToqueApi {
 
   // --- Reseñas de Google Ficha Oficial ---
 
-  async getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile> {
-    const stored = sessionStorage.getItem(`toque_gprofile_${businessId}`);
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        // fallback
-      }
-    }
-    // Por defecto el negocio demo tiene su ficha conectada con datos verosímiles
-    return {
-      isConnected: true,
-      businessName: 'Café de la Esquina',
-      placeId: 'ChIJN1t_tDeuEmsRUsoyG83frY4',
-      rating: 4.8,
-      reviewCount: 432,
-      newReviewsThisMonth: 18,
-      ratingEvolution: 0.2,
-    };
-  }
-
-  async connectGoogleReviewsProfile(businessId: string, placeId: string): Promise<GoogleReviewsProfile> {
-    const profile: GoogleReviewsProfile = {
-      isConnected: true,
-      businessName: 'Café de la Esquina',
-      placeId,
-      rating: 4.8,
-      reviewCount: 432,
-      newReviewsThisMonth: 18,
-      ratingEvolution: 0.1,
-    };
-    sessionStorage.setItem(`toque_gprofile_${businessId}`, JSON.stringify(profile));
-    return profile;
+  async getGoogleReviewsProfile(): Promise<GoogleReviewsProfile> {
+    return { isConnected: false };
   }
 
   // --- Detalle Extendido de Cartel ---
@@ -1118,11 +1084,7 @@ class MockApiImpl implements ToqueApi {
       qrScans,
       peakHour: '13:00 a 15:30 h y 20:30 a 22:30 h',
       peakDay: 'Viernes, Sábados y Domingos',
-      devices: {
-        androidPercentage,
-        iosPercentage,
-      },
-      approximateCity: 'Buenos Aires (CABA y alrededores)',
+      privacyMessage: 'Los datos de dispositivo y ubicación no están disponibles en este entorno. Solo se muestran interacciones registradas.',
       timeline,
     };
   }
@@ -1136,8 +1098,8 @@ class MockApiImpl implements ToqueApi {
         name: 'Mesa y Barra física',
         shortCode: 'mesa1',
         scansCount: 412,
-        estimatedReviews: 45,
-        conversionRate: 11,
+        estimatedReviews: 0,
+        conversionRate: 0,
         icon: 'Table',
       },
       {
@@ -1145,8 +1107,8 @@ class MockApiImpl implements ToqueApi {
         name: 'WhatsApp atención post-visita',
         shortCode: 'wa-post',
         scansCount: 184,
-        estimatedReviews: 32,
-        conversionRate: 17,
+        estimatedReviews: 0,
+        conversionRate: 0,
         icon: 'MessageCircle',
       },
       {
@@ -1154,8 +1116,8 @@ class MockApiImpl implements ToqueApi {
         name: 'Ticket y Factura impresa',
         shortCode: 'tkt-qr',
         scansCount: 95,
-        estimatedReviews: 12,
-        conversionRate: 13,
+        estimatedReviews: 0,
+        conversionRate: 0,
         icon: 'Receipt',
       },
       {
@@ -1163,8 +1125,8 @@ class MockApiImpl implements ToqueApi {
         name: 'Instagram Link en Bio',
         shortCode: 'ig-bio',
         scansCount: 62,
-        estimatedReviews: 6,
-        conversionRate: 10,
+        estimatedReviews: 0,
+        conversionRate: 0,
         icon: 'Instagram',
       },
     ];

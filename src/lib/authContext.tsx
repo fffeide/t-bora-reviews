@@ -5,14 +5,17 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { User, Tenant, UserRole } from '../api/types';
+import { TenantMembershipOption } from '../api/ToqueApi';
 import { api } from '../api';
 
 interface AuthContextType {
   user: User | null;
   tenant: Tenant | null;
+  tenantOptions: TenantMembershipOption[];
+  switchTenant: (tenantId: string) => Promise<void>;
   isLoading: boolean;
   isAuthenticated: boolean;
-  loginWithMagicLink: (email: string) => Promise<{ simulatedLink?: string }>;
+  loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
   verifyToken: (token: string) => Promise<void>;
   loginDirect: (email: string, role?: UserRole) => Promise<{ user: User; tenant: Tenant }>;
   loginWithCredentials: (username: string, pass: string) => Promise<{ user: User; tenant: Tenant }>;
@@ -24,7 +27,7 @@ interface AuthContextType {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }) => Promise<{ user: User; tenant: Tenant }>;
+  }) => Promise<{ user: User; tenant: Tenant } | { pendingVerification: true }>;
   updateTenantState: (patch: Partial<Tenant>) => void;
   markUserOnboarded: (userId?: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -36,7 +39,17 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [tenantOptions, setTenantOptions] = useState<TenantMembershipOption[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const refreshTenantOptions = useCallback(async () => {
+    if (!api.listMyTenants) {
+      setTenantOptions([]);
+      return;
+    }
+    const result = await api.listMyTenants();
+    setTenantOptions(result.tenants || []);
+  }, []);
 
   const initAuth = useCallback(async () => {
     try {
@@ -45,14 +58,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (current) {
         setUser(current.user);
         setTenant(current.tenant);
+        await refreshTenantOptions();
+      } else {
+        setTenantOptions([]);
       }
     } catch {
       setUser(null);
       setTenant(null);
+      setTenantOptions([]);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [refreshTenantOptions]);
 
   useEffect(() => {
     initAuth();
@@ -60,7 +77,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const loginWithMagicLink = async (email: string) => {
     const res = await api.requestMagicLink(email);
-    return { simulatedLink: res.simulatedLink };
+    return { message: res.message, simulatedLink: res.simulatedLink };
   };
 
   const verifyToken = async (token: string) => {
@@ -69,6 +86,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const result = await api.verifyMagicLink(token);
       setUser(result.user);
       setTenant(result.tenant);
+      await refreshTenantOptions();
     } finally {
       setIsLoading(false);
     }
@@ -80,6 +98,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const res = await api.loginDirect(email, role);
       setUser(res.user);
       setTenant(res.tenant);
+      await refreshTenantOptions();
       return res;
     } finally {
       setIsLoading(false);
@@ -92,6 +111,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const res = await api.loginWithCredentials(username, pass);
       setUser(res.user);
       setTenant(res.tenant);
+      await refreshTenantOptions();
       return res;
     } finally {
       setIsLoading(false);
@@ -101,15 +121,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const markUserOnboarded = async (userId?: string) => {
     const idToMark = userId || user?.id;
     if (!idToMark) return;
-    try {
-      const updatedUser = await api.markUserOnboarded(idToMark);
-      setUser(updatedUser);
-    } catch {
-      // fallback local
-      if (user) {
-        setUser({ ...user, hasSeenOnboarding: true });
-      }
-    }
+    const updatedUser = await api.markUserOnboarded(idToMark);
+    setUser(updatedUser);
   };
 
   const logout = async () => {
@@ -118,6 +131,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await api.logout();
       setUser(null);
       setTenant(null);
+      setTenantOptions([]);
     } finally {
       setIsLoading(false);
     }
@@ -129,6 +143,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const res = await api.switchDemoRole(role);
       setUser(res.user);
       setTenant(res.tenant);
+      await refreshTenantOptions();
     } finally {
       setIsLoading(false);
     }
@@ -146,9 +161,25 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(true);
     try {
       const res = await api.registerUser(data);
-      setUser(res.user);
-      setTenant(res.tenant);
+      if ('user' in res) {
+        setUser(res.user);
+        setTenant(res.tenant);
+        await refreshTenantOptions();
+      }
       return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const switchTenant = async (tenantId: string) => {
+    if (!api.switchActiveTenant) throw new Error('El cambio de comercio no está disponible en este entorno.');
+    setIsLoading(true);
+    try {
+      const result = await api.switchActiveTenant(tenantId);
+      setUser(result.user);
+      setTenant(result.tenant);
+      await refreshTenantOptions();
     } finally {
       setIsLoading(false);
     }
@@ -165,6 +196,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         user,
         tenant,
+        tenantOptions,
+        switchTenant,
         isLoading,
         isAuthenticated: !!user,
         loginWithMagicLink,

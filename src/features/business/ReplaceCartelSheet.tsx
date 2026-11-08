@@ -24,7 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 
 interface ReplaceCartelSheetProps {
   isOpen: boolean;
@@ -87,7 +87,7 @@ export const ReplaceCartelSheet: React.FC<ReplaceCartelSheetProps> = ({
   };
 
   const activeCartel = replacedCartel || cartel;
-  const shortUrl = getShortUrl(activeCartel.shortCode);
+  const shortUrl = getNfcUrl(activeCartel.shortCode);
   const shortUrlDisplay = getShortUrlDisplay(activeCartel.shortCode);
 
   const handleCopyLink = () => {
@@ -197,7 +197,7 @@ export const ReplaceCartelSheet: React.FC<ReplaceCartelSheetProps> = ({
 
             {/* QR y Enlace */}
             <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-[var(--border-subtle)] space-y-4">
-              <QRPreview url={shortUrl} size={180} />
+              <QRPreview url={getQrUrl(activeCartel.shortCode)} size={180} />
 
               <div className="text-center space-y-1">
                 <p className="font-semibold text-small text-[var(--text-main)]">

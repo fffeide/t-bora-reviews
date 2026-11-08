@@ -4,17 +4,6 @@
  * Prohibido el review-gating y redirecciones a dominios terceros no verificados.
  */
 
-const ALLOWED_GOOGLE_DOMAINS = [
-  'google.com',
-  'google.com.ar',
-  'search.google.com',
-  'maps.google.com',
-  'maps.google.com.ar',
-  'maps.app.goo.gl',
-  'g.page',
-  'goo.gl',
-];
-
 export interface UrlValidationResult {
   isValid: boolean;
   error?: string;
@@ -36,16 +25,22 @@ export function validateGoogleReviewUrl(inputUrl: string): UrlValidationResult {
     const url = new URL(toValidate);
 
     // Debe ser HTTPS estrictamente
-    if (url.protocol !== 'https:') {
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) {
       return { isValid: false, error: 'El enlace debe comenzar con https:// por seguridad.' };
     }
 
     const hostname = url.hostname.toLowerCase();
 
-    // Comprobar si el hostname coincide o termina con alguno de los dominios permitidos
-    const isAllowed = ALLOWED_GOOGLE_DOMAINS.some(domain => {
-      return hostname === domain || hostname.endsWith('.' + domain);
-    });
+    // Aceptar solo destinos de Maps o enlaces directos de reseñas, no cualquier URL alojada en Google.
+    const path = url.pathname.toLowerCase();
+    const isAllowed =
+      hostname === 'maps.app.goo.gl' ||
+      hostname === 'g.page' ||
+      ((hostname === 'search.google.com') && path.startsWith('/local/writereview')) ||
+      hostname === 'maps.google.com' ||
+      hostname === 'maps.google.com.ar' ||
+      ((['google.com', 'google.com.ar', 'www.google.com', 'www.google.com.ar'].includes(hostname)) &&
+        (path === '/maps' || path.startsWith('/maps/')));
 
     if (!isAllowed) {
       return {

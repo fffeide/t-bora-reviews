@@ -1,7 +1,7 @@
 /**
  * Toque — Detalle Completo de Cartel (CartelDetailModal)
  * Muestra:
- * - Estadísticas avanzadas: hora pico, día pico, dispositivos (Android/iOS), ciudad aproximada
+ * - Estadísticas de actividad y aviso claro sobre los datos mínimos que se recopilan
  * - Línea de tiempo de eventos (primer escaneo, avisos, reemplazos)
  * - Enlace de reseñas editable en línea con botón "Probar" y validación de dominios de Google
  * - Código corto visible y copiable
@@ -18,7 +18,7 @@ import { api } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatNumber, formatDateTime } from '../../lib/formatters';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 import {
   Smartphone,
   QrCode,
@@ -42,6 +42,7 @@ interface CartelDetailModalProps {
   cartel: Cartel | null;
   onCartelUpdated?: () => void;
   onRequestReplacement?: (cartel: Cartel) => void;
+  canManageCartels?: boolean;
 }
 
 export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
@@ -50,6 +51,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
   cartel,
   onCartelUpdated,
   onRequestReplacement,
+  canManageCartels = false,
 }) => {
   const { success, error: toastError } = useToast();
   const [detailStats, setDetailStats] = useState<CartelDetailStats | null>(null);
@@ -80,7 +82,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
   if (!cartel) return null;
 
   const urlValidation = validateGoogleReviewUrl(targetUrl);
-  const shortUrl = getShortUrl(cartel.shortCode);
+  const shortUrl = getNfcUrl(cartel.shortCode);
   const shortUrlDisplay = getShortUrlDisplay(cartel.shortCode);
 
   const handleCopyShortCode = () => {
@@ -90,10 +92,36 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
     success('Enlace copiado', shortUrl);
   };
 
-  const handleTestLink = () => {
-    if (!urlValidation.isValid) return;
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
-    success('Enlace verificado', 'Se abrió la ficha de reseñas en Google.');
+  const handleTestLink = async (urlToTest = cartel.targetUrl) => {
+    if (!validateGoogleReviewUrl(urlToTest).isValid) return;
+    if (urlToTest !== cartel.targetUrl) {
+      window.open(urlToTest, '_blank', 'noopener,noreferrer');
+      success('Enlace abierto', 'Se abrió el nuevo destino para que puedas comprobarlo antes de guardarlo.');
+      return;
+    }
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+      toastError('Ventana bloqueada', 'Permití las ventanas emergentes para probar el enlace.');
+      return;
+    }
+    try {
+      if (!api.testCartelLink) {
+        popup.close();
+        toastError('Prueba no disponible', 'Esta conexión no admite el diagnóstico de carteles.');
+        return;
+      }
+      const result = await api.testCartelLink(cartel.id);
+      if (!result.valid || !result.finalUrl) {
+        popup.close();
+        toastError('El enlace no está disponible', 'El cartel está inactivo o no tiene ningún canal habilitado.');
+        return;
+      }
+      popup.location.href = result.finalUrl;
+      success('Enlace verificado', 'El servidor confirmó que el cartel puede redirigir a Google.');
+    } catch (err) {
+      popup.close();
+      toastError('No se pudo probar el enlace', err instanceof Error ? err.message : 'Error inesperado');
+    }
   };
 
   const handleSaveUrl = async () => {
@@ -154,7 +182,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onRequestReplacement && (
+            {canManageCartels && onRequestReplacement && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -177,7 +205,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               <Sparkles className="w-4 h-4 text-[var(--estrella)]" />
               <span>Destino de reseñas en Google Maps</span>
             </h4>
-            {!isEditingUrl ? (
+            {canManageCartels && !isEditingUrl ? (
               <button
                 type="button"
                 onClick={() => setIsEditingUrl(true)}
@@ -185,7 +213,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               >
                 Cambiar enlace
               </button>
-            ) : (
+            ) : canManageCartels ? (
               <button
                 type="button"
                 onClick={() => {
@@ -196,10 +224,10 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               >
                 Cancelar
               </button>
-            )}
+            ) : null}
           </div>
 
-          {!isEditingUrl ? (
+          {!canManageCartels || !isEditingUrl ? (
             <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-black/5 dark:bg-white/5">
               <span className="text-micro font-mono text-[var(--text-main)] truncate" title={cartel.targetUrl}>
                 {cartel.targetUrl}
@@ -207,7 +235,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleTestLink}
+                onClick={() => { void handleTestLink(); }}
                 icon={<ExternalLink className="w-3.5 h-3.5" />}
                 className="shrink-0"
               >
@@ -229,7 +257,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={handleTestLink}
+                  onClick={() => handleTestLink(targetUrl)}
                   disabled={!urlValidation.isValid}
                   icon={<ExternalLink className="w-3.5 h-3.5" />}
                 >
@@ -265,13 +293,9 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               </div>
 
               <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border-subtle)]">
-                <p className="text-micro text-[var(--text-muted)]">Opiniones estimadas</p>
-                <p className="font-display text-title-3 font-bold text-amber-300 mt-0.5">
-                  ~{Math.round(detailStats.totalScans * 0.28)}
-                </p>
-                <p className="text-micro text-[var(--text-muted)]">
-                  ~28% conversión típica
-                </p>
+                <p className="text-micro text-[var(--text-muted)]">Reseñas verificadas</p>
+                <p className="font-display text-title-3 font-bold text-[var(--text-main)] mt-0.5">No disponible</p>
+                <p className="text-micro text-[var(--text-muted)]">No tenemos conexión oficial con Google para medirlas.</p>
               </div>
 
               <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border-subtle)]">
@@ -295,27 +319,11 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               </div>
             </div>
 
-            {/* Dispositivos y Ciudad */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span className="text-small text-[var(--text-main)] font-medium">Dispositivos</span>
-                </div>
-                <div className="text-micro text-[var(--text-muted)]">
-                  Android <strong className="text-[var(--text-main)]">{detailStats.devices.androidPercentage}%</strong> • iOS <strong className="text-[var(--text-main)]">{detailStats.devices.iosPercentage}%</strong>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span className="text-small text-[var(--text-main)] font-medium">Ubicación aprox.</span>
-                </div>
-                <span className="text-micro font-medium text-[var(--text-main)]">
-                  {detailStats.approximateCity}
-                </span>
-              </div>
+            <div className="p-3 rounded-xl border border-[var(--border-subtle)]">
+              <p className="text-small text-[var(--text-main)] font-medium">Privacidad de los visitantes</p>
+              <p className="text-micro text-[var(--text-muted)] mt-1">
+                {detailStats.privacyMessage}
+              </p>
             </div>
           </div>
         )}
@@ -329,7 +337,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
 
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0">
-              <QRPreview url={shortUrl} size={130} />
+              <QRPreview url={getQrUrl(cartel.shortCode)} size={130} />
             </div>
 
             <div className="space-y-3 flex-1 text-small">

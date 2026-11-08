@@ -29,18 +29,50 @@ import { useToast } from '../../components/ui/Toast';
 
 export const LoginView: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [identifier, setIdentifier] = useState(searchParams.get('email') || '');
-  const [password, setPassword] = useState(searchParams.get('pass') || '');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistered = searchParams.get('registered') === '1';
 
-  const { user, isAuthenticated, loginDirect, loginWithCredentials } = useAuth();
+  const { user, isAuthenticated, verifyToken, loginWithCredentials, loginWithMagicLink } = useAuth();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
 
+  // No consumimos el enlace al abrirlo: algunos proveedores de correo lo previsualizan automáticamente.
+  const [verificationToken, setVerificationToken] = useState<string | null>(() => searchParams.get('token'));
+  useEffect(() => {
+    const token = searchParams.get('token');
+    if (token) {
+      setVerificationToken(token);
+      // Keep the token in component state, not in browser history or subsequent request referrers.
+      navigate('/login', { replace: true });
+    }
+  }, [searchParams, navigate]);
+
+  // Nunca conservar credenciales ni datos personales de registro en la URL.
+  useEffect(() => {
+    if (searchParams.has('pass') || searchParams.has('email')) {
+      navigate('/login?registered=1', { replace: true });
+    }
+  }, [searchParams, navigate]);
+
+  const handleVerifyEmail = async () => {
+    if (!verificationToken) return;
+    setIsSubmitting(true);
+    try {
+      await verifyToken(verificationToken);
+      setVerificationToken(null);
+      navigate('/panel', { replace: true });
+    } catch (err) {
+      toastError('Enlace inválido o vencido', err instanceof Error ? err.message : 'Solicitá uno nuevo.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Redirección si ya está autenticado
   useEffect(() => {
-    if (isAuthenticated && user && !isSubmitting) {
+    if (isAuthenticated && user && !isSubmitting && !verificationToken) {
       const from = searchParams.get('from');
       if (from) {
         navigate(from, { replace: true });
@@ -55,15 +87,15 @@ export const LoginView: React.FC = () => {
         navigate(`/resumen${welcomeSuffix}`, { replace: true });
       }
     }
-  }, [isAuthenticated, user, isSubmitting, navigate, searchParams, isRegistered]);
+  }, [isAuthenticated, user, isSubmitting, navigate, searchParams, isRegistered, verificationToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanId = identifier.trim();
-    const cleanPass = password.trim();
+    const cleanPass = password;
 
     if (!cleanId || !cleanPass) {
-      toastError('Datos incompletos', 'Ingresá tu correo o usuario y tu contraseña.');
+      toastError('Datos incompletos', 'Ingresá tu correo electrónico y tu contraseña.');
       return;
     }
 
@@ -86,21 +118,18 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  const handleQuickDemoAccess = async (role: 'business_owner' | 'manufacturer_admin' | 'platform_admin') => {
+  const handleMagicLink = async () => {
+    const email = identifier.trim();
+    if (!email) {
+      toastError('Falta el correo', 'Ingresá tu correo electrónico para enviarte un enlace de acceso.');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const email = role === 'platform_admin' ? 'admin@toque.ar' : role === 'manufacturer_admin' ? 'fabricante@toque.ar' : 'negocio@toque.ar';
-      const res = await loginDirect(email, role);
-      success('Acceso demo iniciado', `Sesión iniciada como ${res.user.name}`);
-      if (role === 'platform_admin') {
-        navigate('/admin');
-      } else if (role === 'manufacturer_admin') {
-        navigate('/fabricante');
-      } else {
-        navigate('/resumen');
-      }
-    } catch {
-      toastError('Error al iniciar demo', 'Intentá con credenciales');
+      const result = await loginWithMagicLink(email);
+      success('Revisá tu correo', result.message || 'Si el correo corresponde a una cuenta activa, recibirás un enlace de acceso.');
+    } catch (err) {
+      toastError('No pudimos enviar el enlace', err instanceof Error ? err.message : 'Intentá más tarde.');
     } finally {
       setIsSubmitting(false);
     }
@@ -116,7 +145,7 @@ export const LoginView: React.FC = () => {
             </Link>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Iniciar sesión en Toque
+            Iniciar sesión en Tábora Reviews
           </h1>
           <p className="text-xs text-white/70 max-w-sm mx-auto">
             Ingresá a tu cuenta registrada para gestionar carteles, métricas y reseñas.
@@ -124,12 +153,23 @@ export const LoginView: React.FC = () => {
         </div>
 
         <Card className="p-6 sm:p-7 space-y-5 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl">
+          {verificationToken && (
+            <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-100 space-y-3">
+              <div>
+                <strong className="block text-white">Confirmá tu correo</strong>
+                <span className="text-xs text-emerald-100/80">El enlace está listo. Tocá el botón para verificar tu cuenta e ingresar.</span>
+              </div>
+              <Button type="button" onClick={handleVerifyEmail} disabled={isSubmitting} className="w-full">
+                {isSubmitting ? 'Verificando…' : 'Confirmar correo y entrar'}
+              </Button>
+            </div>
+          )}
           {isRegistered && (
             <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs text-emerald-200 flex items-start gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1 shrink-0 animate-pulse" />
               <div>
                 <strong className="text-white block font-semibold">¡Registro exitoso!</strong>
-                <span>Confirmá tu contraseña para entrar directamente a tu panel oficial.</span>
+                <span>Te enviamos un enlace para confirmar tu correo y activar la cuenta.</span>
               </div>
             </div>
           )}
@@ -137,7 +177,7 @@ export const LoginView: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-white/90 mb-1.5">
-                Correo electrónico o usuario
+                Correo electrónico
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/50">
@@ -175,6 +215,15 @@ export const LoginView: React.FC = () => {
               </div>
             </div>
 
+            <button
+              type="button"
+              onClick={handleMagicLink}
+              disabled={isSubmitting}
+              className="w-full text-xs text-white/70 hover:text-white underline underline-offset-4 disabled:opacity-50"
+            >
+              Enviarme un enlace de acceso por correo
+            </button>
+
             <Button
               type="submit"
               variant="primary"
@@ -189,7 +238,7 @@ export const LoginView: React.FC = () => {
           {/* Enlace claro para registrarse si es nuevo */}
           <div className="pt-3 border-t border-white/10 text-center space-y-2">
             <p className="text-xs text-white/60">
-              ¿No tenés una cuenta en Toque?
+              ¿Todavía no tenés una cuenta en Tábora Reviews?
             </p>
             <Link
               to="/registro"
@@ -200,47 +249,10 @@ export const LoginView: React.FC = () => {
             </Link>
           </div>
 
-          {/* Accesos rápidos de prueba */}
-          <div className="pt-3 border-t border-white/10">
-            <p className="text-[11px] font-medium text-white/50 uppercase tracking-wider text-center mb-2">
-              Ingreso directo de prueba
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('business_owner')}
-                className="p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-center transition cursor-pointer"
-                title="Acceder como Dueño de Comercio"
-              >
-                <Store className="w-3.5 h-3.5 text-emerald-300 mx-auto mb-1" />
-                <span className="text-[10px] text-emerald-200 font-medium block">Negocio</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('manufacturer_admin')}
-                className="p-2 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/30 text-center transition cursor-pointer"
-                title="Acceder como Fabricante"
-              >
-                <Factory className="w-3.5 h-3.5 text-blue-300 mx-auto mb-1" />
-                <span className="text-[10px] text-blue-200 font-medium block">Fabricante</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemoAccess('platform_admin')}
-                className="p-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-center transition cursor-pointer"
-                title="Acceder como Super Administrador"
-              >
-                <Shield className="w-3.5 h-3.5 text-purple-300 mx-auto mb-1" />
-                <span className="text-[10px] text-purple-200 font-medium block">Admin</span>
-              </button>
-            </div>
-          </div>
         </Card>
 
         <p className="text-center text-xs text-white/50">
-          Toque™ • Más opiniones reales en tu local.
+          Tábora Reviews • Más opiniones reales para tu negocio.
         </p>
       </div>
     </div>

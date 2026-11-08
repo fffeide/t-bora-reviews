@@ -3,7 +3,7 @@
  * Modelo multi-tenant de 3 niveles: Plataforma, Fabricante, Negocio.
  */
 
-export type TenantType = 'platform' | 'manufacturer' | 'business';
+export type TenantType = 'platform' | 'manufacturer' | 'distributor' | 'seller' | 'business';
 
 export interface TenantFeatures {
   channels?: boolean;
@@ -56,6 +56,8 @@ export interface Tenant {
 export type UserRole = 
   | 'platform_admin' 
   | 'manufacturer_admin' 
+  | 'distributor_admin'
+  | 'seller_admin'
   | 'business_owner' 
   | 'business_staff';
 
@@ -185,6 +187,10 @@ export interface Invoice {
   pdfUrl?: string;
 }
 
+export interface GoogleBusinessAccount { name:string; accountName?:string; type?:string; }
+export interface GoogleBusinessLocation { name:string; title?:string; websiteUri?:string; }
+export interface GoogleBusinessConnection { isConnected:boolean; accountName?:string; locationName?:string; locationTitle?:string; connectedAt?:string; }
+
 export interface GoogleReviewsProfile {
   isConnected: boolean;
   businessName?: string;
@@ -198,7 +204,7 @@ export interface GoogleReviewsProfile {
 export interface CartelTimelineEvent {
   id: string;
   cartelId: string;
-  type: 'created' | 'first_scan' | 'alert' | 'replaced' | 'url_updated';
+  type: 'created' | 'first_scan' | 'scan' | 'alert' | 'replaced' | 'url_updated';
   title: string;
   description: string;
   timestamp: string;
@@ -212,11 +218,7 @@ export interface CartelDetailStats {
   qrScans: number;
   peakHour: string; // ej. "13:30 h y 21:00 h"
   peakDay: string;  // ej. "Viernes y Sábados"
-  devices: {
-    androidPercentage: number;
-    iosPercentage: number;
-  };
-  approximateCity: string; // ej. "Buenos Aires (CABA)"
+  privacyMessage: string;
   timeline: CartelTimelineEvent[];
 }
 
@@ -273,15 +275,14 @@ export interface Report {
   totalScans: number;
   nfcScans: number;
   qrScans: number;
-  estimatedReviews: number;
-  topCartelId: string;
+  estimatedReviews?: number; // Solo se informa cuando existe una integración verificable con Google.
+  topCartelId?: string;
 }
 
 export interface StatsSummary {
   totalScans: number;
   nfcScans: number;
   qrScans: number;
-  potentialReviewsEstimate: number; // 28% de escaneos según benchmark gastronómico y comercial
   activeCartelesCount: number;
   scansByDay: {
     date: string; // dd/mm
@@ -352,7 +353,7 @@ export interface InvoiceItem {
 export interface BusinessAtRisk {
   business: Tenant;
   cartelesCount: number;
-  daysWithoutScans: number;
+  daysWithoutScans: number | null;
   phone: string;
   suggestedMessage: string;
 }
@@ -414,3 +415,40 @@ export interface PlatformStats {
   }>;
 }
 
+
+/** Mercado Tábora — catálogo mayorista integrado al mismo ecosistema. */
+export interface MarketplaceListing {
+  id: string;
+  publisherTenantId: string;
+  productName: string;
+  description: string;
+  category: string;
+  unitPriceArs: number;
+  minQuantity: number;
+  stockQuantity?: number | null;
+  leadTimeDays?: number | null;
+  status: 'draft' | 'published' | 'paused' | 'archived';
+  priceTiers: Array<{ minQuantity: number; unitPriceArs: number }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WholesaleOrder {
+  id: string;
+  buyerTenantId: string;
+  sellerTenantId: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'processing' | 'shipped' | 'completed' | 'cancelled';
+  currency: 'ARS';
+  subtotalArs: number;
+  notes?: string;
+  items: Array<{
+    id: string;
+    listingId: string;
+    productName: string;
+    quantity: number;
+    unitPriceArs: number;
+    lineTotalArs: number;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+}

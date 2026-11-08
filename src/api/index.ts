@@ -1,10 +1,9 @@
 /**
  * Toque — Capa de Datos Unificada
- * Exporta el cliente activo con persistencia real en Google Cloud Firestore.
+ * Exporta el cliente activo conectado al Worker autenticado de Cloudflare.
  */
 
 import { ToqueApi } from './ToqueApi';
-import { firestoreApi } from './firestoreApi';
 import { mockApi } from './mockApi';
 import { httpApi } from './httpApi';
 
@@ -13,7 +12,7 @@ export * from './ToqueApi';
 
 const apiMode = import.meta.env.VITE_API_MODE;
 
-export const api: ToqueApi =
-  apiMode === 'http' ? httpApi : apiMode === 'mock' ? mockApi : firestoreApi;
+// Producción siempre usa el backend autenticado. Mock solo se habilita explícitamente para desarrollo.
+export const api: ToqueApi = apiMode === 'mock' ? mockApi : httpApi;
 
-export { firestoreApi, mockApi, httpApi };
+export { mockApi, httpApi };

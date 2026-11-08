@@ -896,7 +896,6 @@ export class FirestoreApiAdapter implements ToqueApi {
   async getStats(businessId: string, days = 30): Promise<StatsSummary> {
     const carteles = await this.listCarteles(businessId, false);
     const totalScans = carteles.reduce((acc, c) => acc + (c.scansCount || 0), 0);
-    const potentialReviewsEstimate = Math.round(totalScans * 0.28);
 
     const now = new Date();
     const scansByDay: { date: string; nfc: number; qr: number; total: number }[] = [];
@@ -942,7 +941,6 @@ export class FirestoreApiAdapter implements ToqueApi {
       totalScans,
       nfcScans: 0,
       qrScans: totalScans,
-      potentialReviewsEstimate,
       activeCartelesCount: carteles.filter((c) => c.status === 'active').length,
       scansByDay,
       scansByHour,
@@ -996,7 +994,7 @@ export class FirestoreApiAdapter implements ToqueApi {
       line2: stats.topCarteles[0]
         ? `Tu cartel '${stats.topCarteles[0].name}' es el más activo con ${stats.topCarteles[0].scans} interacciones.`
         : 'Mostrá tu cartel en las mesas o mostrador para sumar opiniones.',
-      line3: `Estimamos ~${stats.potentialReviewsEstimate} opiniones potenciales generadas en Google Maps.`,
+      line3: `Se registraron ${stats.totalScans} interacciones. Tábora no estima reseñas sin datos verificables.`,
       suggestedAction: 'Ubicá el cartel a la altura de la vista del cliente o cerca de la caja.',
     };
   }
@@ -1084,13 +1082,9 @@ export class FirestoreApiAdapter implements ToqueApi {
       monthScans: scansCount,
       nfcScans: Math.round(scansCount * 0.6),
       qrScans: Math.round(scansCount * 0.4),
-      peakHour: '13:00 - 15:30 y 20:30 - 22:30',
-      peakDay: 'Viernes, Sábados y Domingos',
-      devices: {
-        androidPercentage: 65,
-        iosPercentage: 35,
-      },
-      approximateCity: 'Argentina',
+      peakHour: 'Sin datos suficientes',
+      peakDay: 'Sin datos suficientes',
+      privacyMessage: 'No se recopilan datos de dispositivo ni ubicación. Solo se registra el cartel, el canal y la fecha de la interacción.',
       timeline,
     };
   }
@@ -1104,8 +1098,8 @@ export class FirestoreApiAdapter implements ToqueApi {
         name: 'Mesa / Barra Principal',
         shortCode: 'mesa1',
         scansCount: stats.totalScans,
-        estimatedReviews: stats.potentialReviewsEstimate,
-        conversionRate: stats.totalScans > 0 ? 28 : 0,
+        estimatedReviews: 0,
+        conversionRate: 0,
         icon: 'Store',
       },
     ];

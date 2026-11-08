@@ -1,3 +1,6 @@
+> [!CAUTION]
+> **Aclaración vigente del producto (noviembre de 2026):** Este documento conserva decisiones históricas y contiene instrucciones visuales y funcionales que ya no están vigentes. No rediseñar la interfaz ni reemplazar el panel actual: se debe conservar exactamente el sistema visual y la UI existente en el proyecto. Tábora Reviews y Mercado Tábora se desarrollan juntos dentro de una sola plataforma, con una sola cuenta y acceso, módulos y permisos diferenciados. Para la arquitectura actual, usar `docs/ARQUITECTURA_INTEGRADA.md` como fuente de verdad. Las decisiones comerciales actuales de planes y precios prevalecen sobre cualquier valor anterior de este documento.
+
 # Módulo Recibo de Toque — Plan de Implementación
 
 > Módulo integral de cobranza en caja, emisión de comprobantes digitales efímeros, club de fidelidad y captación transparente de reseñas en Google a través de carteles físicos inteligentes con NFC y QR.

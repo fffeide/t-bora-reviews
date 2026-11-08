@@ -25,7 +25,7 @@ import { OneTimeInfoModal } from '../../components/ui/OneTimeInfoModal';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatDateTime, formatRelativeTime, formatNumber } from '../../lib/formatters';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getNfcUrl, getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 import { CartelDetailModal } from './CartelDetailModal';
 import { ReplaceCartelSheet } from './ReplaceCartelSheet';
 import { TestCartelModal } from './TestCartelModal';
@@ -51,7 +51,8 @@ import {
 } from 'lucide-react';
 
 export const CartelesView: React.FC = () => {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const canManageCartels = user?.role === 'business_owner';
   const { success, error: toastError, info } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
@@ -90,14 +91,14 @@ export const CartelesView: React.FC = () => {
 
   // Auto-abrir si viene con ?crear=1
   React.useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.search.includes('crear')) {
+    if (canManageCartels && typeof window !== 'undefined' && window.location.search.includes('crear')) {
       if (isAssociatedWithManufacturer) {
         setIsRequestModalOpen(true);
       } else {
         setIsCreateSheetOpen(true);
       }
     }
-  }, [isAssociatedWithManufacturer]);
+  }, [canManageCartels, isAssociatedWithManufacturer]);
 
   // Consulta de carteles
   const {
@@ -273,7 +274,7 @@ export const CartelesView: React.FC = () => {
     );
   }
 
-  const trashCount = carteles?.filter((s) => s.status === 'trash').length || 0;
+  const trashCount = canManageCartels ? (carteles?.filter((s) => s.status === 'trash').length || 0) : 0;
 
   return (
     <div className="space-y-6">
@@ -289,16 +290,7 @@ export const CartelesView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="secondary"
-            onClick={() => setIsClaimModalOpen(true)}
-            icon={<QrCode className="w-4 h-4 text-cyan-300" />}
-            className="text-xs bg-white/10 hover:bg-white/20 border-white/20"
-          >
-            Vincular cartel por código
-          </Button>
-
-          {isAssociatedWithManufacturer ? (
+          {canManageCartels && (isAssociatedWithManufacturer ? (
             <Button
               variant="primary"
               onClick={() => setIsRequestModalOpen(true)}
@@ -316,7 +308,7 @@ export const CartelesView: React.FC = () => {
             >
               Crear nuevo cartel
             </Button>
-          )}
+          ))}
         </div>
       </div>
 
@@ -420,15 +412,15 @@ export const CartelesView: React.FC = () => {
               ? 'Los carteles eliminados permanecen aquí por 30 días.'
               : 'Creá tu primer cartel para empezar a recibir reseñas de tus clientes.'
           }
-          actionLabel={searchQuery || selectedFilter === 'trash' ? undefined : 'Crear cartel ahora'}
-          onAction={searchQuery || selectedFilter === 'trash' ? undefined : () => setIsCreateSheetOpen(true)}
+          actionLabel={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : 'Crear cartel ahora'}
+          onAction={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : () => setIsCreateSheetOpen(true)}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredCartels.map((cartel) => {
             const state = getCartelState(cartel);
             const StateIcon = state.icon;
-            const shortUrl = getShortUrl(cartel.shortCode);
+            const shortUrl = getNfcUrl(cartel.shortCode);
             const shortUrlDisplay = getShortUrlDisplay(cartel.shortCode);
 
             return (
@@ -465,7 +457,7 @@ export const CartelesView: React.FC = () => {
                         success('Copiado', shortUrl);
                       }}
                       className="p-1 hover:text-[var(--text-main)] transition cursor-pointer text-[var(--text-muted)]"
-                      title="Copiar enlace corto"
+                      title="Copiar enlace para NFC"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -488,7 +480,7 @@ export const CartelesView: React.FC = () => {
 
                 {/* Acción única: Ver detalles para acceder a todas las funciones */}
                 <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between">
-                  {cartel.status === 'trash' ? (
+                  {cartel.status === 'trash' ? (canManageCartels ? (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -498,7 +490,7 @@ export const CartelesView: React.FC = () => {
                     >
                       Restaurar cartel
                     </Button>
-                  ) : (
+                    ) : <span className="text-xs text-[var(--text-muted)]">En papelera · solo titular puede restaurar</span>) : (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -523,10 +515,11 @@ export const CartelesView: React.FC = () => {
           onClose={() => setDetailCartelTarget(null)}
           cartel={detailCartelTarget}
           onCartelUpdated={refetch}
-          onRequestReplacement={(st) => {
+          canManageCartels={canManageCartels}
+          onRequestReplacement={canManageCartels ? (st) => {
             setDetailCartelTarget(null);
             setReplaceCartelTarget(st);
-          }}
+          } : undefined}
         />
       )}
 
@@ -561,7 +554,7 @@ export const CartelesView: React.FC = () => {
         >
           <div className="space-y-4 text-center py-2">
             <div className="p-4 bg-white rounded-xl shadow-xs border border-slate-200 inline-block">
-              <QRPreview url={getShortUrl(quickQrCartel.shortCode)} size={160} />
+              <QRPreview url={getQrUrl(quickQrCartel.shortCode)} size={160} />
             </div>
 
             <div className="text-micro text-[var(--text-muted)] space-y-1">
@@ -717,17 +710,18 @@ export const CartelesView: React.FC = () => {
         size="md"
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             setIsSubmittingRequest(true);
             try {
-              const text = `Hola! Desde ${tenant?.name || 'mi negocio'} queremos solicitar ${requestCount} cartel(es) físico(s) para: ${requestLocation || 'Salón'}. Link de reseñas: ${requestTargetUrl || 'Mismo del perfil'}.`;
-              const phone = '5491152638900';
-              window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
-              success('Solicitud enviada', `Se envió el pedido de ${requestCount} cartel(es) a ${manufacturerName}.`);
+              const message = `Hola! Desde ${tenant?.name || 'mi negocio'} queremos solicitar ${requestCount} cartel(es) físico(s) para: ${requestLocation || 'Salón'}. Link de reseñas: ${requestTargetUrl || 'Mismo del perfil'}.`;
+              await navigator.clipboard.writeText(message);
+              success('Solicitud copiada', 'Pegá el mensaje en el canal habitual de contacto de tu fabricante y confirmá el envío desde ahí.');
               setIsRequestModalOpen(false);
               setRequestLocation('');
               setRequestTargetUrl('');
+            } catch {
+              toastError('No se pudo copiar la solicitud', 'Copiá el texto manualmente o intentá nuevamente.');
             } finally {
               setIsSubmittingRequest(false);
             }
