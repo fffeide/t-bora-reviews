@@ -1,5 +1,5 @@
 /**
- * Toque — Sitio Público Oficial (LandingView)
+ * Tábora Reviews — Sitio Público Oficial (LandingView)
  * Estructura Visual:
  * - Sección 1 (Hero): Hero RIVR exacto con video fluido, navbar de vidrio, badge, tarjetas flotantes y acentos azul marino.
  * - Resto de la página (Home): Estética limpia y editorial sobre lienzo #f0f0f0 con tarjetas blancas nítidas, tipografía Inter y acentos azul marino unificados.
@@ -117,9 +117,9 @@ export const LandingView: React.FC = () => {
       <Hero
         headline="Tu cartel, con datos."
         subheadline="El soporte físico que ya tenés en el mostrador, ahora con analítica en tiempo real, protección ante caídas y sin tocar la privacidad de tus clientes."
-        badgeText="Toque · Cartel Inteligente NFC + QR"
+        badgeText="Tábora Reviews · Gestión de reseñas"
         statNumber="En vivo"
-        statLabel="Telemetría de Toques"
+        statLabel="Telemetría de Tábora Reviewss"
         cardButtonLabel="Probar Cartel"
         cornerTitle="Panel en Vivo"
         cornerSubtitle="Explorar Métricas"
@@ -226,7 +226,7 @@ export const LandingView: React.FC = () => {
                   onClick={handleSimulateScan}
                   className="mt-3 px-5 py-2 rounded-full bg-[rgba(30,50,90,0.06)] hover:bg-[rgba(30,50,90,0.12)] text-[rgba(30,50,90,0.9)] text-xs font-medium transition cursor-pointer border border-[rgba(30,50,90,0.1)]"
                 >
-                  {isDemoTapped ? '¡Toque recibido!' : 'Hacé clic o presioná Espacio para probar'}
+                  {isDemoTapped ? '¡Interacción registrada!' : 'Hacé clic o presioná Espacio para probar'}
                 </button>
               </div>
 
@@ -270,7 +270,7 @@ export const LandingView: React.FC = () => {
                   {/* Métrica viva */}
                   {demoMode === 'business' ? (
                     <div className="p-5 rounded-2xl bg-white border border-slate-200/80 mb-4 shadow-2xs">
-                      <div className="text-xs text-slate-500 font-medium">Toques registrados hoy</div>
+                      <div className="text-xs text-slate-500 font-medium">Tábora Reviewss registrados hoy</div>
                       <div className="flex items-baseline justify-between mt-1">
                         <div
                           className={`text-4xl sm:text-5xl font-headline font-semibold text-slate-900 transition-transform duration-300 ${
@@ -581,7 +581,7 @@ export const LandingView: React.FC = () => {
                 Un argumento de venta real.
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
-                Tus clientes tocan con tranquilidad total. Toque mide interacciones físicas sin espiar a nadie.
+                Tus clientes tocan con tranquilidad total. Tábora Reviews registra interacciones de forma limitada para ofrecer estadísticas al comercio.
               </p>
             </div>
 
@@ -618,7 +618,7 @@ export const LandingView: React.FC = () => {
                   Sin saber quién califica
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  La calificación se realiza en Google voluntariamente. Toque nunca tiene acceso al nombre ni correo de la persona que opinó.
+                  La calificación se realiza en Google voluntariamente. Tábora Reviews no accede a la identidad de quienes publican reseñas en Google.
                 </p>
               </div>
             </div>
