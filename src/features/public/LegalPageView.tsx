@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 interface LegalPageViewProps {
-  forcedDocId?: 'terminos' | 'privacidad';
+  forcedDocId?: 'terminos' | 'privacidad' | 'eula';
 }
 
 export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => {
@@ -166,6 +166,17 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
           >
             <FileText className="w-4 h-4" />
             <span>Términos y Condiciones</span>
+          </Link>
+          <Link
+            to="/eula"
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
+              activeId === 'eula'
+                ? 'bg-[var(--brand)] text-white shadow-sm'
+                : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>EULA</span>
           </Link>
           <Link
             to="/privacidad"
