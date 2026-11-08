@@ -112,7 +112,7 @@ export default function App() {
               {/* Páginas Legales y Auxiliares */}
               <Route path="/terminos" element={<LegalPageView forcedDocId="terminos" />} />
               <Route path="/privacidad" element={<LegalPageView forcedDocId="privacidad" />} />
-              <Route path="/cookies" element={<LegalPageView forcedDocId="cookies" />} />
+              <Route path="/cookies" element={<Navigate to="/privacidad" replace />} />
               <Route path="/arrepentimiento" element={<ArrepentimientoView />} />
 
               {/* 404 No Encontrado */}
