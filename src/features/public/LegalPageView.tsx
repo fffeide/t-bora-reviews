@@ -157,7 +157,7 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
         {/* Document Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 mb-8 pb-3 border-b border-[var(--border-subtle)]">
           <Link
-            to="/terminos"
+            to="/terms"
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
               activeId === 'terminos'
                 ? 'bg-[var(--brand)] text-white shadow-sm'
@@ -179,7 +179,7 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <span>EULA</span>
           </Link>
           <Link
-            to="/privacidad"
+            to="/privacy"
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition ${
               activeId === 'privacidad'
                 ? 'bg-[var(--brand)] text-white shadow-sm'
