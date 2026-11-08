@@ -111,7 +111,7 @@ Según las funciones que utilice cada persona, podemos tratar:
 - **Datos de cuenta:** nombre, dirección de correo electrónico, credenciales de autenticación protegidas y datos técnicos necesarios para mantener la sesión.
 - **Datos del comercio:** nombre del negocio, correo electrónico y teléfono de contacto, categoría y enlace público de reseñas u otros datos que el administrador cargue.
 - **Datos de colaboradores:** nombre, función y código interno cuando el comercio utiliza herramientas de gestión de colaboradores.
-- **Datos de actividad del servicio:** registros de uso de funciones, interacciones con carteles o enlaces QR/NFC cuando esas funciones estén habilitadas, y estadísticas asociadas al comercio. Estos registros pueden incluir el identificador del cartel o canal y la fecha de la interacción.
+- **Datos de actividad del servicio:** registros de uso de funciones, interacciones con carteles o enlaces QR/NFC cuando esas funciones estén habilitadas, y estadísticas asociadas al comercio. Estos registros pueden incluir el identificador del cartel o canal y la fecha de la interacción. Cloudflare puede procesar datos técnicos de conexión, como dirección IP y navegador, para entregar el sitio y proteger la infraestructura; la aplicación no guarda la IP de quien escanea un cartel.
 - **Datos de Google Business Profile:** identificadores de cuenta y ubicación seleccionadas, credenciales de autorización necesarias para mantener la conexión y métricas que la API permita consultar, como calificación promedio y cantidad de reseñas.
 
 No solicitamos ni almacenamos las contraseñas de Google. La autorización se realiza en Google mediante OAuth. La funcionalidad actual de integración consulta métricas agregadas; no está diseñada para almacenar el texto de las reseñas ni la identidad de quienes las escribieron.
@@ -137,7 +137,7 @@ Los datos obtenidos de Google se utilizan únicamente para proporcionar y mejora
 Las credenciales de acceso de actualización (tokens OAuth) se cifran antes de almacenarse. El usuario puede desconectar la integración desde el Servicio cuando esa opción esté disponible o revocar el acceso desde su cuenta de Google. La desconexión impide futuras consultas autorizadas; la eliminación de los datos asociados se tramita conforme a esta política y a las obligaciones legales aplicables.
 
 ## 5. Cookies, sesiones y seguridad
-El Servicio utiliza mecanismos técnicos necesarios para iniciar sesión, mantener sesiones y proteger las operaciones. No afirmamos que el sitio esté libre de toda cookie o almacenamiento técnico: algunos mecanismos son esenciales para su funcionamiento.
+El Servicio utiliza mecanismos técnicos necesarios para iniciar sesión, mantener sesiones y proteger las operaciones. El banner de consentimiento guarda en el almacenamiento local la elección de aceptar o rechazar herramientas no esenciales junto con la fecha y hora de la decisión. En la versión actual no se cargan herramientas de analítica ni publicidad; las herramientas no esenciales permanecen bloqueadas hasta que exista consentimiento.
 
 Las contraseñas de las cuentas se almacenan mediante derivación criptográfica y no en texto plano. Las credenciales OAuth de Google se cifran antes de guardarse. Se aplican medidas técnicas y organizativas razonables, aunque ningún sistema conectado a Internet puede garantizar seguridad absoluta.
 
@@ -155,7 +155,7 @@ Estos proveedores pueden tratar datos técnicos necesarios para prestar sus serv
 Aplicamos los siguientes plazos que están configurados actualmente:
 - **Sesiones de acceso:** hasta catorce (14) días; se eliminan antes si el usuario cierra sesión o solicita la eliminación de su cuenta.
 - **Enlaces mágicos:** quince (15) minutos; los enlaces usados o vencidos se eliminan mediante la limpieza programada.
-- **Estados temporales de OAuth:** diez (10) minutos; los estados usados o vencidos se eliminan en el flujo de autorización.
+- **Estados temporales de OAuth:** dejan de ser válidos a los diez (10) minutos; los estados usados o vencidos se eliminan al iniciar un nuevo flujo de autorización.
 - **Métricas de Google:** la respuesta agregada puede reutilizarse desde caché durante cinco (5) minutos. El registro guardado se conserva mientras la integración siga conectada y se elimina al desconectarla o al procesar la eliminación de la cuenta que la conectó.
 - **Interacciones QR/NFC y registros del comercio:** se conservan mientras el cartel y el espacio comercial sigan activos. Cuando un cartel se envía a la papelera, sus interacciones asociadas se eliminan después de treinta (30) días mediante una tarea automática diaria.
 - **Datos de cuenta:** se conservan mientras la cuenta esté activa. Al completar una solicitud autenticada de eliminación, las credenciales y sesiones se eliminan y los datos de identidad de la cuenta se anonimizan.
