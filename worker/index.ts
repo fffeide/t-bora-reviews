@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { authenticateRequest, registerAuthRoutes } from './auth';
+import { authenticateRequest, clearedSessionCookie, registerAuthRoutes } from './auth';
 import { sendSecurityAlert } from './email';
 import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
 
@@ -126,6 +126,7 @@ app.post('/api/privacy/deletion-request', async (c) => {
     ).bind(user.id),
   ]);
 
+  c.header('Set-Cookie', clearedSessionCookie(c.env));
   return c.json({
     success: true,
     deletionId,
