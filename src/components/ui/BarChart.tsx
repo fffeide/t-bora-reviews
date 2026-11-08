@@ -117,6 +117,7 @@ export const BarChart: React.FC<BarChartProps> = ({
               const total = d.nfc + d.qr;
               const nfcHeight = (d.nfc / maxValue) * 100;
               const qrHeight = (d.qr / maxValue) * 100;
+              const prevHeight = ((d.prevWeekTotal || 0) / maxValue) * 100;
 
               return (
                 <div
@@ -134,28 +135,15 @@ export const BarChart: React.FC<BarChartProps> = ({
                   </div>
 
                   {/* Barra(s) */}
-                  <div className="w-full flex items-end justify-center gap-1 h-full">
-                    {/* Barra de semana anterior (si está activa la comparación) */}
+                  <svg viewBox="0 0 32 100" preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={`${total} interacciones`}>
                     {comparePrevWeek && d.prevWeekTotal !== undefined && (
-                      <div
-                        style={{ height: `${(d.prevWeekTotal / maxValue) * 100}%` }}
-                        className="w-full max-w-3 bg-slate-400/40 border border-dashed border-slate-400/60 rounded-t-xs transition-all duration-300"
-                        title={`Semana anterior: ${d.prevWeekTotal} toques`}
-                      />
+                      <rect x="3" y={100 - prevHeight} width="7" height={prevHeight} rx="1" fill="#94a3b8" fillOpacity="0.4" stroke="#94a3b8" strokeDasharray="2 2">
+                        <title>{`Semana anterior: ${d.prevWeekTotal} toques`}</title>
+                      </rect>
                     )}
-
-                    {/* Barra actual apilada (NFC + QR) */}
-                    <div className="w-full max-w-5 flex flex-col justify-end h-full">
-                      <div
-                        style={{ height: `${qrHeight}%` }}
-                        className="w-full bg-[var(--estrella)] rounded-t-xs transition-all duration-300"
-                      />
-                      <div
-                        style={{ height: `${nfcHeight}%` }}
-                        className="w-full bg-[var(--ultramar)] rounded-b-xs transition-all duration-300"
-                      />
-                    </div>
-                  </div>
+                    <rect x="17" y={100 - nfcHeight - qrHeight} width="10" height={qrHeight} rx="1" fill="var(--estrella)" />
+                    <rect x="17" y={100 - nfcHeight} width="10" height={nfcHeight} rx="1" fill="var(--ultramar)" />
+                  </svg>
 
                   <span className="text-[10px] text-[var(--text-muted)] font-mono mt-1.5 truncate max-w-full">
                     {d.label}
