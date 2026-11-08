@@ -138,10 +138,10 @@ wrangler([
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES ('" + hash(adminToken) + "', 'qa-platform-admin', 'qa-platform-tenant', datetime('now', '+1 hour'));",
 ]);
 
-const worker = spawn('npx', [
-  'wrangler', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
+const worker = spawn(process.execPath, [
+  'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
   '--ip', '127.0.0.1', '--port', '8787',
-], { stdio: ['ignore', 'pipe', 'pipe'] });
+], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 
 try {
   await waitForWorker(worker);
@@ -632,6 +632,11 @@ try {
 
   console.log('Worker smoke tests passed: auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, business alerts, real weekly/monthly reports, report settings, metrics, QR/NFC redirects and destination validation.');
 } finally {
-  worker.kill('SIGTERM');
+  try {
+    if (worker.pid) process.kill(-worker.pid, 'SIGTERM');
+    else worker.kill('SIGTERM');
+  } catch {
+    worker.kill('SIGTERM');
+  }
   await delay(300);
 }
