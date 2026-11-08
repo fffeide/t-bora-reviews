@@ -18,8 +18,13 @@ async function smokeFetch(url, options = {}) {
   console.log(`[smoke] ${method} ${url}`);
   try {
     const response = await globalThis.fetch(url, { ...options, signal: controller.signal });
-    console.log(`[smoke] ${response.status} ${url}`);
-    return response;
+    const body = await response.arrayBuffer();
+    console.log(`[smoke] ${response.status} ${url} (body ${body.byteLength} bytes)`);
+    return new Response(body.byteLength ? body : null, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   } catch (error) {
     throw new Error(`Smoke request ${method} ${url} failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
