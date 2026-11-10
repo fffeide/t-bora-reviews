@@ -257,21 +257,9 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async loginWithCredentials(username: string, pass: string): Promise<{ user: User; tenant: Tenant }> {
-    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/login-credentials', {
-      method: 'POST',
-      body: JSON.stringify({ username, pass }),
-    });
-    return {
-      user: this.normalizeUser(res.user),
-      tenant: this.normalizeTenant(res.tenant, res.marca),
-    };
-  }
-
   async registerUser(data: {
     name: string;
     email: string;
-    password?: string;
     whatsapp: string;
     activity: 'fabricante' | 'negocio';
     volume: string;

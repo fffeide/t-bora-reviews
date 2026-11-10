@@ -18,11 +18,9 @@ interface AuthContextType {
   loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
   verifyToken: (token: string) => Promise<void>;
   loginDirect: (email: string, role?: UserRole) => Promise<{ user: User; tenant: Tenant }>;
-  loginWithCredentials: (username: string, pass: string) => Promise<{ user: User; tenant: Tenant }>;
   registerUser: (data: {
     name: string;
     email: string;
-    password?: string;
     whatsapp: string;
     activity: 'fabricante' | 'negocio';
     volume: string;
@@ -96,19 +94,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(true);
     try {
       const res = await api.loginDirect(email, role);
-      setUser(res.user);
-      setTenant(res.tenant);
-      await refreshTenantOptions();
-      return res;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loginWithCredentials = async (username: string, pass: string) => {
-    setIsLoading(true);
-    try {
-      const res = await api.loginWithCredentials(username, pass);
       setUser(res.user);
       setTenant(res.tenant);
       await refreshTenantOptions();
@@ -203,7 +188,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         loginWithMagicLink,
         verifyToken,
         loginDirect,
-        loginWithCredentials,
         registerUser,
         updateTenantState,
         markUserOnboarded,

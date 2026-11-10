@@ -1,7 +1,7 @@
 /**
  * Toque — Registro Multi-Paso Animado (RegisterView)
  * Cumple con los requisitos estrictos:
- * 1. Campos obligatorios: Nombre y apellido, Mail, Contraseña, WhatsApp.
+ * 1. Campos obligatorios: Nombre y apellido, Mail y WhatsApp; acceso por email.
  * 2. Actividad exacta: "Soy fabricante" o "Soy dueño" (sin textos largos).
  * 3. Pregunta de volumen dependiente de la actividad elegida.
  * 4. Pasos animados con motion.
@@ -20,7 +20,6 @@ import { useToast } from '../../components/ui/Toast';
 import {
   User,
   Mail,
-  Lock,
   Phone,
   ArrowRight,
   ArrowLeft,
@@ -47,7 +46,6 @@ export const RegisterView: React.FC = () => {
   const [step, setStep] = useState<number>(1);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [activity, setActivity] = useState<ActivityType>(initialType);
   const [volume, setVolume] = useState('11-50');
@@ -60,7 +58,6 @@ export const RegisterView: React.FC = () => {
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = 'Ingresá tu nombre y apellido.';
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Ingresá un correo electrónico válido.';
-    if (!password.trim() || password.length < 15) errs.password = 'La contraseña debe tener al menos 15 caracteres.';
     if (!whatsapp.trim() || whatsapp.replace(/\D/g, '').length < 8) errs.whatsapp = 'Ingresá un WhatsApp con código de área (ej. 11 5263-8900).';
 
     setErrors(errs);
@@ -80,7 +77,6 @@ export const RegisterView: React.FC = () => {
       const res = await registerUser({
         name,
         email,
-        password,
         whatsapp,
         activity,
         volume,
@@ -171,7 +167,7 @@ export const RegisterView: React.FC = () => {
                     Paso 1 de 4
                   </span>
                   <h2 className="text-lg font-bold text-white font-headline">
-                    Tus datos personales y de acceso
+                    Tus datos personales y correo de acceso
                   </h2>
                 </div>
 
@@ -216,24 +212,8 @@ export const RegisterView: React.FC = () => {
                     {errors.email && <p className="text-[11px] text-rose-400 mt-1">{errors.email}</p>}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-white/90 mb-1">
-                      Contraseña *
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/40">
-                        <Lock className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Mínimo 6 caracteres"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/40 border border-white/20 text-white placeholder-white/30 text-sm focus:outline-none focus:border-white focus:ring-1 focus:ring-white/50 transition"
-                      />
-                    </div>
-                    {errors.password && <p className="text-[11px] text-rose-400 mt-1">{errors.password}</p>}
+                  <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-xs text-emerald-100">
+                    No necesitás crear una contraseña. Te enviaremos un enlace seguro para verificar tu correo e ingresar.
                   </div>
 
                   <div>
@@ -456,10 +436,10 @@ export const RegisterView: React.FC = () => {
                     Paso 4 de 4 · Todo listo
                   </span>
                   <h2 className="text-lg font-bold text-white font-headline">
-                    Confirmá tus datos y comenzá
+                    Confirmá tus datos y recibí tu acceso
                   </h2>
                   <p className="text-xs text-white/70 mt-1">
-                    Al confirmar, tu sesión quedará iniciada y accederás directamente a tu panel oficial.
+                    Al confirmar, enviaremos un enlace a tu correo. Al abrirlo, se verificará tu dirección y podrás ingresar.
                   </p>
                 </div>
 
@@ -531,7 +511,7 @@ export const RegisterView: React.FC = () => {
                       className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 shadow-lg shadow-emerald-500/20"
                       rightIcon={<Sparkles className="w-4 h-4 text-slate-950" />}
                     >
-                      Comenzar ahora
+                      Enviar enlace de verificación
                     </Button>
                   </div>
                 </div>

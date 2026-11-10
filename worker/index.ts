@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { authenticateRequest, clearedSessionCookie, registerAuthRoutes } from './auth';
+import { authenticateRequest, clearedSessionCookie, getAuthRequestId, registerAuthRoutes, setAuthRequestId } from './auth';
 import { sendSecurityAlert } from './email';
 import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
 
@@ -38,6 +38,9 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 app.use('*', async (c, next) => {
+  const requestId = crypto.randomUUID();
+  setAuthRequestId(c.req.raw, requestId);
+  c.header('X-Request-ID', requestId);
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'SAMEORIGIN');
@@ -51,15 +54,20 @@ app.use('*', async (c, next) => {
   }
 });
 
-async function securityAlertOnce(env: Env, key: string, subject: string, message: string): Promise<void> {
+type SecurityAlertStatus = 'sent' | 'deduplicated' | 'failed';
+
+async function securityAlertOnce(env: Env, key: string, subject: string, message: string): Promise<SecurityAlertStatus> {
   try {
-    if (await env.KV.get(key)) return;
+    const previous = await env.KV.get(key);
+    if (previous === 'sent') return 'deduplicated';
     const result = await sendSecurityAlert(env, subject, message);
     await env.KV.put(key, result.ok ? 'sent' : 'delivery-failed', {
       expirationTtl: result.ok ? 3600 : 300,
     });
+    return result.ok ? 'sent' : 'failed';
   } catch {
     // La alerta nunca debe empeorar una falla del servicio.
+    return 'failed';
   }
 }
 
@@ -137,14 +145,39 @@ app.post('/api/privacy/deletion-request', async (c) => {
   }, 200, { 'Cache-Control': 'no-store' });
 });
 
-app.onError(async (_error, c) => {
-  c.executionCtx.waitUntil(securityAlertOnce(
+app.onError(async (error, c) => {
+  const requestId = getAuthRequestId(c.req.raw) || crypto.randomUUID();
+  const rawName = error instanceof Error ? error.name : 'UnknownError';
+  const errorName = /^[A-Za-z0-9_-]{1,64}$/.test(rawName) ? rawName : 'UnknownError';
+  const path = new URL(c.req.url).pathname;
+  const timestamp = new Date().toISOString();
+
+  // Never log error.message, stack traces, request bodies, credentials, cookies, or tokens.
+  console.error(JSON.stringify({
+    event: 'worker_unhandled_error', requestId, method: c.req.method,
+    path, errorName, timestamp,
+  }));
+
+  const alertStatus = await securityAlertOnce(
     c.env,
-    `security:worker-error:${new Date().toISOString().slice(0, 13)}`,
+    `security:worker-error:${timestamp.slice(0, 13)}`,
     'Error interno del Worker de Reviews',
-    `El Worker registró un error interno no controlado. Método: ${c.req.method}. Momento: ${new Date().toISOString()}. No se incluyeron datos de usuarios ni detalles sensibles.`,
-  ));
-  return c.json({ error: { code: 'INTERNAL_ERROR', message: 'Ocurrió un error interno. El equipo técnico fue notificado.' } }, 500);
+    `Error interno no controlado. Código de seguimiento: ${requestId}. Tipo: ${errorName}. Método: ${c.req.method}. Ruta: ${path}. Momento: ${timestamp}. No se incluyeron datos personales, credenciales ni tokens. El estado indica aceptación de Resend, no entrega final.`,
+  );
+  c.header('X-Request-ID', requestId);
+  const notificationMessage = alertStatus === 'sent'
+    ? 'Resend aceptó el envío de un aviso técnico.'
+    : alertStatus === 'deduplicated'
+      ? 'Ya se había enviado un aviso técnico durante esta hora.'
+      : 'No se pudo confirmar el envío del aviso técnico.';
+  return c.json({
+    error: {
+      code: 'INTERNAL_ERROR',
+      message: `Ocurrió un error interno. ${notificationMessage} Código: ${requestId}`,
+      requestId,
+      notificationStatus: alertStatus,
+    },
+  }, 500);
 });
 
 app.get('/healthz', async (c) => {

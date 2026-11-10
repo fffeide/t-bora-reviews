@@ -15,7 +15,6 @@ export interface AuthUserRow {
   id: string;
   email: string;
   name: string;
-  password_hash: string | null;
   email_verified_at: string | null;
   status: string;
   tenant_id: string;
@@ -30,8 +29,28 @@ export interface AuthUserRow {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const MAGIC_SECONDS = 60 * 15;
-const PBKDF2_ITERATIONS = 600000;
-const DUMMY_PASSWORD_HASH = 'pbkdf2$600000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+// Correlation IDs are held only in memory and never persisted with user data.
+const requestIds = new WeakMap<Request, string>();
+export function setAuthRequestId(request: Request, requestId: string): void {
+  requestIds.set(request, requestId);
+}
+export function getAuthRequestId(request: Request): string | undefined {
+  return requestIds.get(request);
+}
+
+function logAuthStageFailure(c: any, stage: string, error: unknown): void {
+  const rawName = error instanceof Error ? error.name : 'UnknownError';
+  const errorName = /^[A-Za-z0-9_-]{1,64}$/.test(rawName) ? rawName : 'UnknownError';
+  console.error(JSON.stringify({
+    event: 'auth_operation_failed',
+    requestId: getAuthRequestId(c.req.raw) || 'unavailable',
+    method: c.req.method,
+    path: new URL(c.req.url).pathname,
+    stage,
+    errorName,
+    timestamp: new Date().toISOString(),
+  }));
+}
 
 function jsonError(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
@@ -49,54 +68,6 @@ function randomToken(): string {
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function toBase64(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes));
-}
-
-function fromBase64(value: string): Uint8Array {
-  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
-}
-
-async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
-    key,
-    256,
-  );
-  return `pbkdf2$${PBKDF2_ITERATIONS}$${toBase64(salt)}$${toBase64(new Uint8Array(bits))}`;
-}
-
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  try {
-    const [algorithm, iterationText, saltText, expectedText] = stored.split('$');
-    const iterations = Number(iterationText);
-    if (algorithm !== 'pbkdf2' || !Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000 || !saltText || !expectedText) return false;
-    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltText) as unknown as BufferSource, iterations },
-      key,
-      256,
-    );
-    if (iterations < PBKDF2_ITERATIONS) {
-      await crypto.subtle.deriveBits(
-        { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(16), iterations: PBKDF2_ITERATIONS - iterations },
-        key,
-        256,
-      );
-    }
-    const actual = new Uint8Array(bits);
-    const expected = fromBase64(expectedText);
-    if (actual.length !== 32 || expected.length !== actual.length) return false;
-    let difference = 0;
-    for (let i = 0; i < actual.length; i++) difference |= actual[i] ^ expected[i];
-    return difference === 0;
-  } catch {
-    return false;
-  }
 }
 
 function cookieValue(request: Request, name: string): string | null {
@@ -164,7 +135,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   if (!raw) return null;
   const hash = await sha256(raw);
   return env.DB.prepare(`
-    SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+    SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
            t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
     FROM sessions s JOIN users u ON u.id = s.user_id
@@ -234,13 +205,12 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const body = await c.req.json().catch(() => null) as any;
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const email = normalizeEmail(body?.email);
-    const password = typeof body?.password === 'string' ? body.password : '';
     const phone = typeof body?.whatsapp === 'string' ? body.whatsapp.trim() : '';
     const activity = body?.activity;
     if (name.length < 2 || name.length > 100 || !EMAIL_RE.test(email) || email.length > 254 ||
-        password.length < 15 || password.length > 128 || phone.length < 8 || phone.length > 32 ||
+        phone.length < 8 || phone.length > 32 ||
         !['fabricante', 'negocio'].includes(activity)) {
-      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá los datos. La contraseña debe tener al menos 15 caracteres.');
+      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá el nombre, correo, WhatsApp y actividad seleccionada.');
     }
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
@@ -254,7 +224,10 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
         text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
       });
-      if (!mail.ok) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
+      if (!mail.ok) {
+        await c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(existing.id).run();
+        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
+      }
       return c.json({ success: true, pendingVerification: true }, 202);
     }
     const userId = crypto.randomUUID();
@@ -262,16 +235,26 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
     const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
     const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
-    const passwordHash = await hashPassword(password);
-    await c.env.DB.batch([
+    try {
+      await c.env.DB.batch([
       c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
         .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
-      c.env.DB.prepare('INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, ?, \'active\')')
-        .bind(userId, email, name, passwordHash),
+      c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+        .bind(userId, email, name),
       c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
         .bind(userId, tenantId, role),
-    ]);
-    const token = await createMagicToken(c.env, userId, email);
+      ]);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_database_batch', error);
+      throw error;
+    }
+    let token: string;
+    try {
+      token = await createMagicToken(c.env, userId, email);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_magic_token', error);
+      throw error;
+    }
     const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
     const mail = await sendTransactionalEmail(c.env, 'reviews', {
       to: email,
@@ -280,6 +263,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     });
     if (!mail.ok) {
       await c.env.DB.batch([
+        c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM tenants WHERE id = ?').bind(tenantId),
@@ -297,7 +281,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
-    if (user?.email_verified_at) {
+    if (user) {
       const token = await createMagicToken(c.env, user.id, email);
       const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
       await sendTransactionalEmail(c.env, 'reviews', {
@@ -328,30 +312,10 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     return c.json(publicIdentity(user));
   });
 
-  app.post('/api/auth/login-credentials', async (c: any) => {
-    const body = await c.req.json().catch(() => null) as any;
-    const email = normalizeEmail(body?.username);
-    const password = typeof body?.pass === 'string' ? body.pass : '';
-    if (!EMAIL_RE.test(email) || !password || password.length > 128) {
-      return jsonError(c, 401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
-    }
-    if (!await rateAllowed(c.env, email, 'password')) {
-      return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
-    }
-    const user = await findAuthUser(c.env, email);
-    const passwordValid = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
-    if (!user || !user.email_verified_at || !user.password_hash || !passwordValid) {
-      return jsonError(c, 401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
-    }
-    const storedIterations = Number(user.password_hash.split(String.fromCharCode(36))[1]);
-    if (storedIterations < PBKDF2_ITERATIONS) {
-      const upgradedHash = await hashPassword(password);
-      await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
-        .bind(upgradedHash, user.id, user.password_hash).run();
-    }
-    await issueSession(c, user.id, user.tenant_id);
-    return c.json(publicIdentity(user));
-  });
+  // Las contraseñas dejaron de ser un método de acceso. El endpoint antiguo
+  // responde 410 para clientes desactualizados sin volver a validar credenciales.
+  app.post('/api/auth/login-credentials', async (c: any) =>
+    jsonError(c, 410, 'PASSWORD_LOGIN_RETIRED', 'El acceso ahora se realiza mediante un enlace seguro enviado a tu correo.'));
 
   app.get('/api/me', async (c: any) => {
     const raw = cookieValue(c.req.raw, 'tabora_session');

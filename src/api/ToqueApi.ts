@@ -46,11 +46,9 @@ export interface ToqueApi {
   requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
   verifyMagicLink(token: string): Promise<{ user: User; tenant: Tenant }>;
   loginDirect(email: string, role?: UserRole): Promise<{ user: User; tenant: Tenant }>;
-  loginWithCredentials(user: string, pass: string): Promise<{ user: User; tenant: Tenant }>;
   registerUser(data: {
     name: string;
     email: string;
-    password?: string;
     whatsapp: string;
     activity: 'fabricante' | 'negocio';
     volume: string;

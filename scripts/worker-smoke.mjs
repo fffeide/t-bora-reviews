@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes, webcrypto } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
@@ -53,15 +53,6 @@ const adminToken = randomBytes(32).toString('base64url');
 const manufacturerToken = randomBytes(32).toString('base64url');
 const deletionToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
-const legacyPassword = 'Legacy-Password-For-QA-123';
-const legacySalt = randomBytes(16);
-const legacyKey = await webcrypto.subtle.importKey('raw', new TextEncoder().encode(legacyPassword), 'PBKDF2', false, ['deriveBits']);
-const legacyBits = await webcrypto.subtle.deriveBits(
-  { name: 'PBKDF2', hash: 'SHA-256', salt: legacySalt, iterations: 120000 },
-  legacyKey,
-  256,
-);
-const legacyPasswordHash = ['pbkdf2', '120000', legacySalt.toString('base64'), Buffer.from(legacyBits).toString('base64')].join(String.fromCharCode(36));
 
 function wrangler(args) {
   console.log(`[smoke] wrangler ${args.join(' ')}`);
@@ -128,15 +119,13 @@ wrangler([
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
     "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
-     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'), " +
-    "('qa-legacy-password-user', 'legacy-password@example.test', 'QA Legacy Password', '" + legacyPasswordHash + "', datetime('now'), 'active'); " +
+     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-owner', 'qa-zzz-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
     "('qa-other-owner', 'qa-other-tenant', 'business_owner'), " +
-     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'), " +
-    "('qa-legacy-password-user', 'qa-other-tenant', 'business_owner'); " +
+     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'); " +
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES " +
     "('" + hash(ownerToken) + "', 'qa-owner', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(staffToken) + "', 'qa-staff', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
@@ -235,13 +224,12 @@ try {
   assert.ok(indexHtml.includes('property="og:image"'));
   assert.ok(indexHtml.includes('name="twitter:card"'));
 
-  const legacyPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
+  const retiredPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'legacy-password@example.test', pass: legacyPassword }),
+    body: JSON.stringify({ username: 'legacy-password@example.test', pass: 'retired' }),
   });
-  assert.equal(legacyPasswordLogin.status, 200, 'Legacy PBKDF2 hashes must remain valid during upgrade.');
-  queryHasPass("SELECT CASE WHEN substr(password_hash, 1, 14) = 'pbkdf2' || char(36) || '600000' || char(36) THEN 'PASS' ELSE 'FAIL' END FROM users WHERE id = 'qa-legacy-password-user';");
+  assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email magic links.');
 
 
   const unauthenticated = await smokeFetch(baseUrl + '/api/business/stands');
@@ -255,12 +243,13 @@ try {
   });
   assert.equal(csrf.status, 403, 'Write APIs must reject requests without a same-origin Origin header.');
 
-  const weakPasswordRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
+  const passwordlessRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: baseUrl },
-    body: JSON.stringify({ name: 'QA Weak Password', email: 'weak-password@example.test', password: '12345678901234', whatsapp: '1155555555', activity: 'negocio' }),
+    body: JSON.stringify({ name: 'QA Passwordless', email: 'passwordless@example.test', whatsapp: '1155555555', activity: 'negocio' }),
   });
-  assert.equal(weakPasswordRegistration.status, 400, 'Registration must reject passwords shorter than 15 characters.');
+  assert.equal(passwordlessRegistration.status, 503, 'Passwordless registration must reach email delivery; local smoke has no Resend secret.');
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM tenants WHERE contact_email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM magic_link_tokens WHERE email = 'passwordless@example.test') = 0 THEN 'PASS' ELSE 'FAIL' END;");
 
   const invalidRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
