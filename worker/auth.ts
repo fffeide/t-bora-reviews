@@ -33,6 +33,29 @@ const MAGIC_SECONDS = 60 * 15;
 const PBKDF2_ITERATIONS = 600000;
 const DUMMY_PASSWORD_HASH = 'pbkdf2$600000$AQEBAQEBAQEBAQEBAQEBAQ==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
+// Correlation IDs are held only in memory and never persisted with user data.
+const requestIds = new WeakMap<Request, string>();
+export function setAuthRequestId(request: Request, requestId: string): void {
+  requestIds.set(request, requestId);
+}
+export function getAuthRequestId(request: Request): string | undefined {
+  return requestIds.get(request);
+}
+
+function logAuthStageFailure(c: any, stage: string, error: unknown): void {
+  const rawName = error instanceof Error ? error.name : 'UnknownError';
+  const errorName = /^[A-Za-z0-9_-]{1,64}$/.test(rawName) ? rawName : 'UnknownError';
+  console.error(JSON.stringify({
+    event: 'auth_operation_failed',
+    requestId: getAuthRequestId(c.req.raw) || 'unavailable',
+    method: c.req.method,
+    path: new URL(c.req.url).pathname,
+    stage,
+    errorName,
+    timestamp: new Date().toISOString(),
+  }));
+}
+
 function jsonError(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status);
 }
@@ -262,16 +285,33 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
     const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
     const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
-    const passwordHash = await hashPassword(password);
-    await c.env.DB.batch([
+    let passwordHash: string;
+    try {
+      passwordHash = await hashPassword(password);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_password_hash', error);
+      throw error;
+    }
+    try {
+      await c.env.DB.batch([
       c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
         .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
       c.env.DB.prepare('INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, ?, \'active\')')
         .bind(userId, email, name, passwordHash),
       c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
         .bind(userId, tenantId, role),
-    ]);
-    const token = await createMagicToken(c.env, userId, email);
+      ]);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_database_batch', error);
+      throw error;
+    }
+    let token: string;
+    try {
+      token = await createMagicToken(c.env, userId, email);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_magic_token', error);
+      throw error;
+    }
     const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
     const mail = await sendTransactionalEmail(c.env, 'reviews', {
       to: email,
