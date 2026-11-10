@@ -119,14 +119,13 @@ wrangler([
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
     "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
-     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'), " +
+     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-owner', 'qa-zzz-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
     "('qa-other-owner', 'qa-other-tenant', 'business_owner'), " +
-     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'), " +
-    "" +
+     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'); " +
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES " +
     "('" + hash(ownerToken) + "', 'qa-owner', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(staffToken) + "', 'qa-staff', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
