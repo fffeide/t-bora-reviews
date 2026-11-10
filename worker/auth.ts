@@ -15,7 +15,6 @@ export interface AuthUserRow {
   id: string;
   email: string;
   name: string;
-  password_hash: string | null;
   email_verified_at: string | null;
   status: string;
   tenant_id: string;
@@ -136,7 +135,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   if (!raw) return null;
   const hash = await sha256(raw);
   return env.DB.prepare(`
-    SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+    SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
            t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
     FROM sessions s JOIN users u ON u.id = s.user_id
@@ -225,7 +224,10 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
         text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
       });
-      if (!mail.ok) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
+      if (!mail.ok) {
+        await c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(existing.id).run();
+        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
+      }
       return c.json({ success: true, pendingVerification: true }, 202);
     }
     const userId = crypto.randomUUID();
@@ -261,6 +263,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     });
     if (!mail.ok) {
       await c.env.DB.batch([
+        c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM tenants WHERE id = ?').bind(tenantId),
