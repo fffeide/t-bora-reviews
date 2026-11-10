@@ -233,13 +233,6 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
     const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
     const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
-    let passwordHash: string;
-    try {
-      passwordHash = await hashPassword(password);
-    } catch (error) {
-      logAuthStageFailure(c, 'registration_password_hash', error);
-      throw error;
-    }
     try {
       await c.env.DB.batch([
       c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
