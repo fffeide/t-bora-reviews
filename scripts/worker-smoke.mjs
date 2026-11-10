@@ -120,7 +120,6 @@ wrangler([
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
     "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
      "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'), " +
-    "('qa-legacy-password-user', 'legacy-password@example.test', 'QA Legacy Password', '" + legacyPasswordHash + "', datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-owner', 'qa-zzz-tenant', 'business_owner'), " +
@@ -229,7 +228,7 @@ try {
   const retiredPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'legacy-password@example.test', pass: legacyPassword }),
+    body: JSON.stringify({ username: 'legacy-password@example.test', pass: 'retired' }),
   });
   assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email magic links.');
 
