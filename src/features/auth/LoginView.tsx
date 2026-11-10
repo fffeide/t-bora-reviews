@@ -153,9 +153,9 @@ export const LoginView: React.FC = () => {
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  autoComplete="username"
+                  autoComplete="email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="ejemplo@minegocio.com"
@@ -164,16 +164,15 @@ export const LoginView: React.FC = () => {
               </div>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={handleMagicLink}
-              disabled={isSubmitting}
-              className="w-full text-xs text-white/70 hover:text-white underline underline-offset-4 disabled:opacity-50"
+              isLoading={isSubmitting}
+              className="w-full justify-center bg-white text-slate-900 hover:bg-slate-100 font-semibold"
+              rightIcon={<ArrowRight className="w-4 h-4 text-slate-900" />}
             >
-              Enviarme un enlace seguro de acceso
-            </button>
-
-
+              Enviarme un enlace de acceso
+            </Button>
           </div>
 
           {/* Enlace claro para registrarse si es nuevo */}
