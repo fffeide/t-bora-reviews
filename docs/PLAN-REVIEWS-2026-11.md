@@ -26,7 +26,7 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - Las sesiones ya guardan `active_tenant_id`.
 - Existen endpoints para listar espacios (`GET /api/auth/tenants`) y cambiar el espacio activo (`POST /api/auth/active-tenant`).
 - El registro actual no crea una segunda membresía cuando el email ya existe: vuelve a enviar verificación al usuario existente. Por eso intentar registrarse como fabricante y luego como comercio con el mismo correo no incorpora el segundo espacio.
-- Próximo trabajo: implementar un flujo autenticado y explícito para crear/aceptar un segundo espacio, con verificación de titularidad y permisos. No se debe crear automáticamente un negocio nuevo solo porque alguien repita su email en el formulario.
+- Implementado en la rama: `POST /api/auth/create-tenant` permite al titular autenticado crear un segundo espacio de tipo comercio o fabricante. El servidor asigna `business_owner` o `manufacturer_admin`, crea la membresía y cambia el espacio activo. La pantalla Mi Cuenta permite hacerlo sin cerrar sesión. Se agregaron pruebas de creación, persistencia de ambas membresías y rechazo a roles de solo lectura.
 
 ### Autenticación por código
 
@@ -44,7 +44,7 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - El endpoint de resumen del negocio actualmente devuelve escaneos del período, desglose QR/NFC, serie diaria/horaria, carteles destacados, actividad reciente y carteles activos. No devuelve reseñas confirmadas ni visitantes únicos.
 - El resumen del fabricante devuelve comercios vinculados, carteles activos, comercios en riesgo y MRR nulo (no hay ledger de suscripciones/cobros).
 - El panel de negocio incluye escaneos, carteles y datos de Google Reviews; hay que verificar qué métricas son reales, cuáles son estimaciones y cuáles dependen de una conexión externa.
-- Próximo trabajo: definir una portada breve con datos reales: escaneos del período, variación frente al período anterior, carteles activos, cartel con mejor rendimiento, distribución QR/NFC, reseñas recibidas y evolución de calificación cuando la conexión oficial esté disponible.
+- Implementado parcialmente en la rama: el dashboard de comercio muestra escaneos de 7/30 días, desglose QR/NFC y cartel más escaneado con datos del endpoint. Se quitaron porcentajes sin base de comparación, banners de beta hardcodeados y valores de calificación/reseñas de relleno. La conexión oficial de Google sigue siendo requisito para mostrar métricas de reseñas.
 - Nunca presentar escaneos como reseñas confirmadas. No inventar conversiones ni personas únicas si el sistema no las mide.
 - Para fabricantes: comercios vinculados, carteles activos, actividad agregada de su cartera, invitaciones pendientes y actividad reciente, respetando el acceso por tenant.
 
@@ -52,13 +52,13 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 
 - Invitación de fabricante: token aleatorio de alta entropía, hash almacenado, fabricante emisor, alcance, fecha de vencimiento, estado, y aceptación explícita por parte del comercio.
 - El fabricante solo ve los datos necesarios para administrar la relación y los carteles. No obtiene acceso general a la cuenta personal ni a otros espacios del comercio.
-- Invitación de equipo: el servidor fija el rol y el tenant; el invitado no puede cambiar esos valores desde el formulario. Token de un solo uso, vencimiento y revocación.
+- Invitación de equipo: implementada en rama para fabricantes. El servidor fija rol y tenant; el invitado no puede cambiarlos. Token de alta entropía, hash en D1, vencimiento, OTP asociado al token y consumo único. El titular puede listar invitaciones pendientes y revocarlas; el rol lector no puede consultar ni revocar invitaciones. Se agregaron smoke tests de permisos y revocación.
 - Registrar auditoría de emisión, aceptación, expiración, revocación y cambios de rol.
 
 ### Super Admin y seguridad
 
 - El rol `platform_admin` existe en el modelo. La ruta oculta o un nombre difícil de adivinar no constituyen controles de acceso.
-- Próximo trabajo: inventariar todos los endpoints y comprobar autorización server-side por rol y tenant; identificar las operaciones exclusivas de plataforma; separar permisos de soporte y administración; añadir auditoría para acciones sensibles.
+- Los endpoints principales de plataforma comprueban `platform_admin` y tenant `platform`; smoke tests ya comprueban denegación a un comercio, acceso de plataforma, suspensión/restauración y registro de auditoría. Sigue pendiente completar la matriz endpoint por endpoint y revisar acciones sensibles adicionales.
 - Evaluar Cloudflare Access/MFA para la superficie administrativa y restricciones de red como capa adicional. No usar IP como único factor porque puede cambiar o compartirse.
 - Revisar historial Git, frontend compilado, archivos de configuración, reglas, variables públicas, secretos, sesiones, CORS/CSRF, rate limits, dependencias, D1, KV y flujos OAuth.
 - Hallazgo de privacidad: el email configurado como autor de commits aparece en los metadatos de los commits consultados por la API de GitHub; no apareció como coincidencia en la búsqueda de código fuente. El repositorio Reviews está configurado como privado. Para próximos commits, configurar el email noreply de GitHub; limpiar metadatos históricos requiere reescritura coordinada del historial y no se hará sin evaluar impactos.
@@ -105,15 +105,15 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - Crear una matriz de permisos y una lista de endpoints.
 
 ### Etapa 1 — Identidad y acceso
-- OTP por email implementado en rama y pendiente de CI, preview y prueba real de correo.
-- Corregir alta/aceptación de espacios múltiples con flujo autenticado y membresías explícitas.
-- Probar abuso, expiración, reutilización y aislamiento de espacios.
+- OTP por email implementado en rama y pendiente de CI, preview y prueba real de correo; la verificación de invitaciones queda ligada al token de invitación para evitar cruces entre desafíos.
+- Alta de espacios múltiples implementada con endpoint autenticado y rol asignado por servidor.
+- Probar abuso, expiración, reutilización y aislamiento de espacios en el preview.
 - Mantener una migración compatible y una ruta de reversión.
 
 ### Etapa 2 — Invitaciones
 - Enlace de alta de comercio asociado al fabricante.
-- Invitaciones de equipo con rol, vencimiento, uso único y revocación.
-- Auditoría y notificaciones claras.
+- Invitaciones de equipo para fabricantes con rol, vencimiento, uso único, listado de pendientes y revocación.
+- Completar enlace de fabricante → alta de comercio atribuible, reutilizable/revocable según el flujo comercial; auditar emisión, aceptación y cambios de relación.
 
 ### Etapa 3 — Paneles y UX
 - Dashboard de negocio y fabricante con métricas reales.
