@@ -147,7 +147,11 @@ wrangler([
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
    "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
-   "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel');",
+   "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel'); " +
+  "INSERT INTO scans (id, cartel_id, channel, is_test, created_at) VALUES " +
+    "('qa-mfg-scan-qr', 'qa-mfg-cartel', 'qr', 0, datetime('now')), " +
+    "('qa-mfg-scan-nfc', 'qa-mfg-cartel', 'nfc', 0, datetime('now', '-1 day')), " +
+    "('qa-mfg-scan-test', 'qa-mfg-cartel', 'qr', 1, datetime('now'));",
 ]);
 
 wrangler([
@@ -434,6 +438,11 @@ try {
   const manufacturerStats = await manufacturerSummary.json();
   assert.equal(manufacturerStats.businessesCount, 1, 'Manufacturer summary counts only linked businesses.');
   assert.equal(manufacturerStats.activeCartelesCount, 1, 'Manufacturer summary counts only its active cartels.');
+  assert.equal(manufacturerStats.scans30d, 2, 'Manufacturer analytics count real scans from its own network only.');
+  assert.equal(manufacturerStats.qrScans30d, 1, 'Manufacturer analytics separate QR scans.');
+  assert.equal(manufacturerStats.nfcScans30d, 1, 'Manufacturer analytics separate NFC scans.');
+  assert.equal(manufacturerStats.topCartel?.name, 'QA Manufacturer Cartel', 'Manufacturer analytics identify the most scanned cartel.');
+  assert.ok(manufacturerStats.scansByDay.length >= 1, 'Manufacturer analytics include a daily scan series.');
   assert.equal(manufacturerStats.mrr, null, 'Manufacturer MRR must remain unavailable until billing data exists.');
 
   const manufacturerBusinesses = await smokeFetch(baseUrl + '/api/manufacturer/businesses?manufacturerId=qa-other-tenant', {
