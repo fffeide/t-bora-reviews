@@ -264,6 +264,14 @@ class MockApiImpl implements ToqueApi {
 
   // --- Autenticación ---
 
+  async requestEmailCode(_email: string): Promise<{ success: boolean; message?: string }> {
+    return { success: true, message: 'Código de demostración enviado.' };
+  }
+
+  async verifyEmailCode(email: string, _code: string): Promise<{ user: User; tenant: Tenant }> {
+    return this.loginDirect(email);
+  }
+
   async requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }> {
     const cleanEmail = email.trim().toLowerCase();
     const token = `token-${Date.now().toString(36)}`;
