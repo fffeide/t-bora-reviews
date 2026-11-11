@@ -43,6 +43,10 @@ export interface TenantMembershipOption {
 
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
+  requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }>;
+  getInvitationInfo?(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }>;
+  verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }>;
+  createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
   verifyMagicLink(token: string): Promise<{ user: User; tenant: Tenant }>;
   loginDirect(email: string, role?: UserRole): Promise<{ user: User; tenant: Tenant }>;
@@ -155,6 +159,11 @@ export interface ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
     mrr: number | null;
   }>;
   getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]>;
@@ -184,6 +193,12 @@ export interface ToqueApi {
     user: { name: string; email: string; role: 'owner' | 'admin' | 'viewer'; isBackupAdmin?: boolean }
   ): Promise<ManufacturerStaffUser>;
   removeManufacturerStaff(manufacturerId: string, staffId: string): Promise<void>;
+  createManufacturerInvite?(manufacturerId: string, data: { role: 'admin' | 'viewer'; expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }>;
+  listManufacturerInvites?(_manufacturerId: string): Promise<Array<{ id: string; role: 'admin' | 'viewer'; expiresAt: string; createdAt: string }>>;
+  revokeManufacturerInvite?(_manufacturerId: string, invitationId: string): Promise<void>;
+  createBusinessInvite?(data: { expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }>;
+  listBusinessInvites?(): Promise<Array<{ id: string; role: 'staff'; expiresAt: string; createdAt: string }>>;
+  revokeBusinessInvite?(invitationId: string): Promise<void>;
   listInvoices(manufacturerId: string): Promise<InvoiceItem[]>;
 
   // --- Plataforma / Administración Interna & Estado del Sistema ---
@@ -193,5 +208,5 @@ export interface ToqueApi {
   adminListTenants?(): Promise<Tenant[]>;
   adminSuspendTenant?(id: string): Promise<{ success: boolean }>;
   adminRestoreTenant?(id: string): Promise<{ success: boolean }>;
-  adminHealth?(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }>;
+  adminHealth?(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }>;
 }

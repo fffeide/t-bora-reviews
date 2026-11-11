@@ -39,7 +39,6 @@ import { useAuth } from '../../lib/authContext';
 import { UserRole } from '../../api/types';
 import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
-import { ToqueChatWidget } from '../../features/chat/ToqueChatWidget';
 
 export const AppLayout: React.FC = () => {
   const { user, tenant, tenantOptions, switchTenant, logout, switchRole } = useAuth();
@@ -564,8 +563,6 @@ export const AppLayout: React.FC = () => {
         )}
       </nav>
 
-      {/* Widget de Asistente Chatbot Flotante Toque */}
-      <ToqueChatWidget />
     </div>
   );
 };

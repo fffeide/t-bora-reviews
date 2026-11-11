@@ -213,6 +213,39 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/auth/logout
   // GET /api/me → usuario, rol, tenant, marca.
 
+  async createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }> {
+    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/create-tenant', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return {
+      user: this.normalizeUser(res.user),
+      tenant: this.normalizeTenant(res.tenant, res.marca),
+    };
+  }
+
+  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
+    return this.request('/auth/request-code', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}) }),
+    });
+  }
+
+  async getInvitationInfo(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }> {
+    return this.request(`/auth/invitations/${encodeURIComponent(token)}`);
+  }
+
+  async verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }> {
+    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/verify-code', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase(), code, ...(invitationToken ? { invitationToken } : {}) }),
+    });
+    return {
+      user: this.normalizeUser(res.user),
+      tenant: this.normalizeTenant(res.tenant, res.marca),
+    };
+  }
+
   async requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }> {
     const res = await this.request<{ success?: boolean; message?: string; link?: string; simulatedLink?: string; token?: string }>(
       '/auth/magic-link',
@@ -403,6 +436,11 @@ class HttpApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
     mrr: number | null;
   }> {
     return this.request('/manufacturer/summary');
@@ -629,6 +667,36 @@ class HttpApiImpl implements ToqueApi {
     await this.request(`/manufacturer/users/${encodeURIComponent(staffId)}`, {
       method: 'DELETE',
     });
+  }
+
+  async createManufacturerInvite(_manufacturerId: string, data: { role: 'admin' | 'viewer'; expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }> {
+    return this.request('/manufacturer/users/invitations', {
+      method: 'POST',
+      body: JSON.stringify({ role: data.role === 'admin' ? 'manufacturer_staff' : 'manufacturer_viewer', expiresInHours: data.expiresInHours }),
+    });
+  }
+
+  async listManufacturerInvites(_manufacturerId: string): Promise<Array<{ id: string; role: 'admin' | 'viewer'; expiresAt: string; createdAt: string }>> {
+    return this.request('/manufacturer/users/invitations');
+  }
+
+  async revokeManufacturerInvite(_manufacturerId: string, invitationId: string): Promise<void> {
+    await this.request(`/manufacturer/users/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
+  }
+
+  async createBusinessInvite(data: { expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }> {
+    return this.request('/business/users/invitations', {
+      method: 'POST',
+      body: JSON.stringify({ role: 'business_staff', expiresInHours: data.expiresInHours }),
+    });
+  }
+
+  async listBusinessInvites(): Promise<Array<{ id: string; role: 'staff'; expiresAt: string; createdAt: string }>> {
+    return this.request('/business/users/invitations');
+  }
+
+  async revokeBusinessInvite(invitationId: string): Promise<void> {
+    await this.request(`/business/users/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
   }
 
   async listInvoices(_manufacturerId: string): Promise<InvoiceItem[]> {
@@ -913,7 +981,7 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }> {
+  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }> {
     return this.request('/admin/health');
   }
 

@@ -12,6 +12,7 @@ const LandingView = lazy(() => import('./features/public/LandingView').then(m =>
 const PricingView = lazy(() => import('./features/public/PricingView').then(m => ({ default: m.PricingView })));
 const LoginView = lazy(() => import('./features/auth/LoginView').then(m => ({ default: m.LoginView })));
 const RegisterView = lazy(() => import('./features/auth/RegisterView').then(m => ({ default: m.RegisterView })));
+const InvitationAcceptView = lazy(() => import('./features/auth/InvitationAcceptView').then(m => ({ default: m.InvitationAcceptView })));
 const ArrepentimientoView = lazy(() => import('./features/public/ArrepentimientoView').then(m => ({ default: m.ArrepentimientoView })));
 const UiGalleryView = lazy(() => import('./features/public/UiGalleryView').then(m => ({ default: m.UiGalleryView })));
 const LegalPageView = lazy(() => import('./features/public/LegalPageView').then(m => ({ default: m.LegalPageView })));
@@ -32,7 +33,7 @@ const StatusPageView = lazy(() => import('./features/status/StatusPageView').the
 const DynamicPanelRedirect: React.FC = () => {
   const { user } = useAuth();
   if (user?.role === 'platform_admin') return <Navigate to="/admin" replace />;
-  if (user?.role === 'manufacturer_admin') return <Navigate to="/fabricante" replace />;
+  if (user?.role === 'manufacturer_admin' || user?.role === 'manufacturer_staff' || user?.role === 'manufacturer_viewer') return <Navigate to="/fabricante" replace />;
   return <Navigate to="/resumen" replace />;
 };
 
@@ -52,7 +53,9 @@ export default function App() {
 
               {/* Registro y autenticación */}
               <Route path="/login" element={<LoginView />} />
+              <Route path="/ingresar" element={<LoginView />} />
               <Route path="/registro" element={<RegisterView />} />
+              <Route path="/invitacion/:token" element={<InvitationAcceptView />} />
               <Route path="/comenzar" element={<RegisterView />} />
 
               {/* Redirección rápida de escaneo de cartel físico (/r/:shortCode) */}
@@ -70,7 +73,7 @@ export default function App() {
                 </Route>
 
                 {/* 2. Panel de Fabricante (Exclusivo imprentas y talleres) */}
-                <Route element={<RoleProtectedRoute allowedRoles={['manufacturer_admin']} />}>
+                <Route element={<RoleProtectedRoute allowedRoles={['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer']} />}>
                   <Route path="/fabricante" element={<ManufacturerDashboard />} />
                   <Route path="/fabricante/*" element={<ManufacturerDashboard />} />
                 </Route>
@@ -82,7 +85,7 @@ export default function App() {
                 </Route>
 
                 {/* 4. Configuración de Cuenta y Perfil (Para cualquier usuario autenticado) */}
-                <Route element={<RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'platform_admin']} />}>
+                <Route element={<RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer', 'platform_admin']} />}>
                   <Route path="/cuenta" element={<AccountView />} />
                 </Route>
               </Route>
@@ -91,7 +94,7 @@ export default function App() {
               <Route
                 path="/panel"
                 element={
-                  <RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'platform_admin']}>
+                  <RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer', 'platform_admin']}>
                     <DynamicPanelRedirect />
                   </RoleProtectedRoute>
                 }
@@ -99,7 +102,7 @@ export default function App() {
               <Route
                 path="/dashboard"
                 element={
-                  <RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'platform_admin']}>
+                  <RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer', 'platform_admin']}>
                     <DynamicPanelRedirect />
                   </RoleProtectedRoute>
                 }

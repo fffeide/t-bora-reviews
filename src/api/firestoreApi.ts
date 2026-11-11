@@ -85,6 +85,22 @@ export class FirestoreApiAdapter implements ToqueApi {
   }
 
   // --- Autenticación ---
+  async createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }> {
+    const result = await this.loginDirect('demo@tabora.test', data.type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner');
+    const tenant = { ...result.tenant, id: `tenant-${Date.now()}`, type: data.type, name: data.name, contactEmail: result.user.email, phone: data.phone || '' };
+    const user = { ...result.user, tenantId: tenant.id };
+    this.setLocalUser({ user, tenant });
+    return { user, tenant };
+  }
+
+  async requestEmailCode(_email: string, _options?: { invitationToken?: string; name?: string }) {
+    return { success: true, message: 'Código de demostración enviado.' };
+  }
+
+  async verifyEmailCode(email: string, _code: string, _invitationToken?: string) {
+    return this.loginDirect(email);
+  }
+
   async requestMagicLink(email: string) {
     return { success: true, token: 'magic-' + Date.now() };
   }
@@ -1158,14 +1174,29 @@ export class FirestoreApiAdapter implements ToqueApi {
   }
 
   // --- Panel del Fabricante ---
-  async getManufacturerSummary() {
+  async getManufacturerSummary(): Promise<{
+    businessesCount: number;
+    activeCartelesCount: number;
+    atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
+  }> {
     const businesses = await this.listBusinesses();
     const carteles = await this.listCarteles(undefined, false);
     return {
       businessesCount: businesses.length,
       activeCartelesCount: carteles.filter((c) => c.status === 'active').length,
       atRiskCount: 0,
-      mrr: businesses.length * 12500,
+      scans30d: 0,
+      qrScans30d: 0,
+      nfcScans30d: 0,
+      scansByDay: [],
+      topCartel: null,
+      mrr: null,
     };
   }
 
@@ -1326,60 +1357,36 @@ export class FirestoreApiAdapter implements ToqueApi {
   // --- Plataforma & Estado del Sistema ---
   async getPlatformStats(): Promise<PlatformStats> {
     const businesses = await this.listBusinesses();
+    const manufacturers = await this.listManufacturers();
     const carteles = await this.listCarteles(undefined, false);
     const active = carteles.filter((c) => c.status === 'active').length;
     const scans = carteles.reduce((sum, c) => sum + (c.scansCount || 0), 0);
 
     return {
       totalScans: scans,
-      nfcScans: 0,
-      qrScans: scans,
-      totalManufacturers: 1,
+      nfcScans: null,
+      qrScans: null,
+      totalManufacturers: manufacturers.length,
       totalBusinesses: businesses.length,
       totalCarteles: carteles.length,
       activeCarteles: active,
-      monthlyRevenueArs: businesses.length * 12500,
-      annualizedRevenueArs: businesses.length * 150000,
-      openIncidents: 0,
-      linkHealthPercentage: 100,
-      avgRedirectLatencyMs: 38,
-      uptimePercentage: 99.98,
+      monthlyRevenueArs: null,
+      annualizedRevenueArs: null,
+      openIncidents: null,
+      linkHealthPercentage: null,
+      avgRedirectLatencyMs: null,
+      uptimePercentage: null,
       manufacturers: [],
       recentIncidents: [],
     };
   }
 
   async getSystemHealth(): Promise<SystemHealthItem[]> {
-    return [
-      {
-        name: 'Motor de Redirección Toque',
-        category: 'redirect',
-        status: 'operational',
-        latencyMs: 35,
-        uptime90d: 99.99,
-        description: 'Redirección ultrarrápida a perfiles oficiales de Google.',
-      },
-      {
-        name: 'Base de Datos Cloud Firestore',
-        category: 'database',
-        status: 'operational',
-        latencyMs: 42,
-        uptime90d: 99.98,
-        description: 'Sincronización multi-tenant y persistencia en tiempo real.',
-      },
-      {
-        name: 'Verificador de URLs de Google',
-        category: 'crawler',
-        status: 'operational',
-        latencyMs: 120,
-        uptime90d: 99.95,
-        description: 'Validación estricta de dominios permitidos sin review-gating.',
-      },
-    ];
+    return [];
   }
 
   async runSystemDiagnostic(): Promise<SystemHealthItem[]> {
-    return this.getSystemHealth();
+    return [];
   }
 }
 

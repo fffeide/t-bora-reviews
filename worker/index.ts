@@ -29,7 +29,7 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self'",
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://lh3.googleusercontent.com",
+  "img-src 'self' data: blob: https://lh3.googleusercontent.com https://copperbridge.org",
   "connect-src 'self'",
   "frame-src 'self'",
   "manifest-src 'self'",
@@ -368,18 +368,176 @@ async function businessIdentity(c: any) {
 }
 
 
+async function businessOwnerIdentity(c: any) {
+  const user = await businessIdentity(c);
+  return user?.role === 'business_owner' ? user : null;
+}
+
 async function manufacturerIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
-  if (!user || user.role !== 'manufacturer_admin' || user.tenant_type !== 'manufacturer') return null;
+  if (!user || !['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role) || user.tenant_type !== 'manufacturer') return null;
   return user;
 }
+
+async function manufacturerWriteIdentity(c: any) {
+  const user = await manufacturerIdentity(c);
+  return user && user.role !== 'manufacturer_viewer' ? user : null;
+}
+
+async function manufacturerAdminIdentity(c: any) {
+  const user = await manufacturerIdentity(c);
+  return user?.role === 'manufacturer_admin' ? user : null;
+}
+
+// Invitaciones de equipo para comercios. El titular define el rol; nunca se acepta tenant/role arbitrario.
+app.post('/api/business/users/invitations', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede invitar colaboradores.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const expiresInHours = Number(body?.expiresInHours);
+  if (body?.role !== 'business_staff' || ![0.25, 1, 24, 72, 168].includes(expiresInHours)) {
+    return c.json({ error: { code: 'INVALID_INVITATION', message: 'Elegí un vencimiento válido para la invitación.' } }, 400);
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, 'business_staff', ?, datetime('now', ?))
+  `).bind(invitationId, user.tenant_id, user.id, tokenHash, `+${expiresInHours * 60} minutes`).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
+  return c.json({
+    success: true,
+    inviteUrl: `${baseUrl}/invitacion/${token}`,
+    expiresAt: new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString(),
+    role: 'business_staff',
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/business/users/invitations', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del comercio.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT id, expires_at, created_at
+    FROM tenant_invitations
+    WHERE tenant_id = ? AND role = 'business_staff' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    ORDER BY created_at DESC LIMIT 50
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id, role: 'staff', expiresAt: row.expires_at, createdAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/business/users/invitations/:id', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del comercio.' } }, 403);
+  const result = await c.env.DB.prepare(`
+    UPDATE tenant_invitations SET revoked_at = datetime('now')
+    WHERE id = ? AND tenant_id = ? AND role = 'business_staff'
+      AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+  `).bind(c.req.param('id'), user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'La invitación no existe, venció o ya fue utilizada.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
+
+// Invitaciones de equipo: rol, tenant y vencimiento quedan definidos en el servidor.
+app.get('/api/manufacturer/users', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede administrar los accesos del taller.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT u.id, u.name, u.email, m.role, m.created_at
+    FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.tenant_id = ? AND m.role IN ('manufacturer_admin','manufacturer_staff','manufacturer_viewer')
+    ORDER BY CASE m.role WHEN 'manufacturer_admin' THEN 0 WHEN 'manufacturer_staff' THEN 1 ELSE 2 END, m.created_at ASC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role === 'manufacturer_admin' ? 'owner' : row.role === 'manufacturer_staff' ? 'admin' : 'viewer',
+    isBackupAdmin: false,
+    addedAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/manufacturer/users/invitations', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede invitar personas al taller.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const role = body?.role;
+  const expiresInHours = Number(body?.expiresInHours);
+  const allowedDurations = [0.25, 1, 24, 72, 168];
+  if (!['manufacturer_staff', 'manufacturer_viewer'].includes(role) || !allowedDurations.includes(expiresInHours)) {
+    return c.json({ error: { code: 'INVALID_INVITATION', message: 'Elegí un rol y un vencimiento válidos.' } }, 400);
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const inviteToken = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now', ?))
+  `).bind(invitationId, user.tenant_id, user.id, role, tokenHash, `+${expiresInHours * 60} minutes`).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
+  return c.json({
+    success: true,
+    inviteUrl: `${baseUrl}/invitacion/${inviteToken}`,
+    expiresAt: new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString(),
+    role,
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/manufacturer/users/invitations', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del taller.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT id, role, expires_at, created_at
+    FROM tenant_invitations
+    WHERE tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    ORDER BY created_at DESC
+    LIMIT 50
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    role: row.role === 'manufacturer_staff' ? 'admin' : 'viewer',
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/manufacturer/users/invitations/:id', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del taller.' } }, 403);
+  const result = await c.env.DB.prepare(`
+    UPDATE tenant_invitations SET revoked_at = datetime('now')
+    WHERE id = ? AND tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+  `).bind(c.req.param('id'), user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'La invitación no existe, venció o ya fue utilizada.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/manufacturer/users/:id', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar accesos del taller.' } }, 403);
+  const memberId = c.req.param('id');
+  if (!memberId || memberId === user.id) return c.json({ error: { code: 'INVALID_MEMBER', message: 'No podés quitarte el acceso desde esta pantalla.' } }, 400);
+  const result = await c.env.DB.prepare(`
+    DELETE FROM memberships
+    WHERE user_id = ? AND tenant_id = ? AND role IN ('manufacturer_staff','manufacturer_viewer')
+  `).bind(memberId, user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese integrante del taller.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
 
 // Los datos del fabricante siempre se derivan de la membership autenticada.
 // Nunca se acepta manufacturerId del navegador como límite de seguridad.
 app.get('/api/manufacturer/summary', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede consultar este panel.' } }, 403);
-  const [businesses, stands, atRisk] = await Promise.all([
+  const [businesses, stands, atRisk, scanTotals, dailyScans, topCartel] = await Promise.all([
     c.env.DB.prepare("SELECT COUNT(DISTINCT business_id) AS count FROM cartels WHERE manufacturer_id = ?").bind(user.tenant_id).first<any>(),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE manufacturer_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
@@ -392,11 +550,35 @@ app.get('/api/manufacturer/summary', async (c) => {
         HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
       )
     `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN s.channel = 'qr' THEN 1 ELSE 0 END) AS qr,
+        SUM(CASE WHEN s.channel = 'nfc' THEN 1 ELSE 0 END) AS nfc
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT date(s.created_at) AS day, COUNT(*) AS total
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-6 days')
+      GROUP BY date(s.created_at) ORDER BY day ASC
+    `).bind(user.tenant_id).all<any>(),
+    c.env.DB.prepare(`
+      SELECT c.id, c.name, COUNT(s.id) AS scans
+      FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
+      WHERE c.manufacturer_id = ?
+      GROUP BY c.id ORDER BY scans DESC, c.created_at DESC LIMIT 1
+    `).bind(user.tenant_id).first<any>(),
   ]);
   return c.json({
     businessesCount: Number(businesses?.count || 0),
     activeCartelesCount: Number(stands?.count || 0),
     atRiskCount: Number(atRisk?.count || 0),
+    scans30d: Number(scanTotals?.total || 0),
+    qrScans30d: Number(scanTotals?.qr || 0),
+    nfcScans30d: Number(scanTotals?.nfc || 0),
+    scansByDay: (dailyScans.results || []).map((row: any) => ({ day: row.day, scans: Number(row.total || 0) })),
+    topCartel: topCartel ? { id: topCartel.id, name: topCartel.name, scans: Number(topCartel.scans || 0) } : null,
     // No existe todavía un ledger de suscripciones/cobros para calcular MRR.
     mrr: null,
   });
@@ -404,7 +586,7 @@ app.get('/api/manufacturer/summary', async (c) => {
 
 
 app.post('/api/manufacturer/businesses', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede dar de alta comercios.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -468,7 +650,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
 
 
 app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerAdminIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para invitar a este comercio.' } }, 403);
   const business = await c.env.DB.prepare(`
     SELECT t.id, t.contact_email, u.id AS user_id
@@ -522,7 +704,7 @@ app.get('/api/manufacturer/stands', async (c) => {
 
 
 app.patch('/api/manufacturer/businesses/:id', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede actualizar comercios de su red.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   if (!body || Object.keys(body).length !== 1 || !['active', 'paused'].includes(body.status)) {
@@ -840,6 +1022,110 @@ app.get('/api/business/summary', async (c) => {
     topCarteles: top.results || [],
     recentScans: recent.results || [],
   });
+});
+
+async function collectPlatformHealth(env: any) {
+  const checks = await Promise.all([
+    (async () => {
+      const started = Date.now();
+      try {
+        await env.DB.prepare('SELECT 1').first();
+        return { name: 'Base de datos D1', category: 'database', status: 'operational', latencyMs: Date.now() - started, uptime90d: null, description: 'Consulta SELECT 1 ejecutada en esta comprobación. No representa disponibilidad histórica.' };
+      } catch {
+        return { name: 'Base de datos D1', category: 'database', status: 'outage', latencyMs: null, uptime90d: null, description: 'No se pudo ejecutar la consulta de comprobación.' };
+      }
+    })(),
+    (async () => {
+      const started = Date.now();
+      try {
+        await env.KV.get('__tabora_reviews_health_probe__');
+        return { name: 'Almacenamiento KV', category: 'core', status: 'operational', latencyMs: Date.now() - started, uptime90d: null, description: 'Lectura de comprobación ejecutada. No se modificaron datos.' };
+      } catch {
+        return { name: 'Almacenamiento KV', category: 'core', status: 'outage', latencyMs: null, uptime90d: null, description: 'No se pudo ejecutar la lectura de comprobación.' };
+      }
+    })(),
+  ]);
+  return checks;
+}
+
+app.get('/api/admin/stats', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar estas métricas.' } }, 403);
+  const [tenantRows, cartelStats, scanStats, manufacturerRows] = await Promise.all([
+    c.env.DB.prepare("SELECT type, COUNT(*) AS count FROM tenants WHERE status = 'active' GROUP BY type").all<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
+      FROM cartels WHERE status != 'trash'
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN s.channel = 'nfc' THEN 1 ELSE 0 END) AS nfc,
+        SUM(CASE WHEN s.channel = 'qr' THEN 1 ELSE 0 END) AS qr
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE s.is_test = 0
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT t.id, t.name, t.slug, t.contact_email, t.created_at,
+        COUNT(DISTINCT c.business_id) AS businesses_count,
+        COUNT(c.id) AS cartels_count
+      FROM tenants t
+      LEFT JOIN cartels c ON c.manufacturer_id = t.id AND c.status != 'trash'
+      WHERE t.type = 'manufacturer' AND t.status = 'active'
+      GROUP BY t.id ORDER BY t.created_at DESC
+      LIMIT 200
+    `).all<any>(),
+  ]);
+  const counts = new Map((tenantRows.results || []).map((row: any) => [row.type, Number(row.count || 0)]));
+  return c.json({
+    totalScans: Number(scanStats?.total || 0),
+    nfcScans: Number(scanStats?.nfc || 0),
+    qrScans: Number(scanStats?.qr || 0),
+    totalManufacturers: counts.get('manufacturer') || 0,
+    totalBusinesses: counts.get('business') || 0,
+    totalCarteles: Number(cartelStats?.total || 0),
+    activeCarteles: Number(cartelStats?.active || 0),
+    monthlyRevenueArs: null,
+    annualizedRevenueArs: null,
+    openIncidents: null,
+    linkHealthPercentage: null,
+    avgRedirectLatencyMs: null,
+    uptimePercentage: null,
+    manufacturers: (manufacturerRows.results || []).map((row: any) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      contactEmail: row.contact_email || '',
+      businessesCount: Number(row.businesses_count || 0),
+      cartelesCount: Number(row.carteles_count || 0),
+      monthlyFeeArs: null,
+      plan: null,
+      health: 'unknown',
+      createdAt: row.created_at,
+    })),
+    recentIncidents: [],
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/admin/health', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar la salud del sistema.' } }, 403);
+  const checks = await collectPlatformHealth(c.env);
+  const d1 = checks.find((item) => item.category === 'database')?.status === 'operational';
+  const kv = checks.find((item) => item.name === 'Almacenamiento KV')?.status === 'operational';
+  return c.json({ status: d1 && kv ? 'ok' : 'degraded', kv, d1, uptime: null }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/admin/health/details', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar la salud del sistema.' } }, 403);
+  return c.json(await collectPlatformHealth(c.env), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/admin/health/diagnostic', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede ejecutar diagnósticos.' } }, 403);
+  return c.json(await collectPlatformHealth(c.env), 200, { 'Cache-Control': 'no-store' });
 });
 
 app.get('/api/admin/tenants', async (c) => {

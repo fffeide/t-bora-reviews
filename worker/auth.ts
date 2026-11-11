@@ -8,6 +8,7 @@ export interface AuthBindings {
   MAIL_FROM_REVIEWS?: string;
   MAIL_FROM_SECURITY?: string;
   RESEND_API_KEY?: string;
+  AUTH_CODE_PEPPER?: string;
   COOKIE_INSECURE?: string;
 }
 
@@ -28,7 +29,9 @@ export interface AuthUserRow {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
+const PLATFORM_ADMIN_SESSION_SECONDS = 60 * 60 * 4;
 const MAGIC_SECONDS = 60 * 15;
+const EMAIL_CODE_SECONDS = 60 * 10;
 // Correlation IDs are held only in memory and never persisted with user data.
 const requestIds = new WeakMap<Request, string>();
 export function setAuthRequestId(request: Request, requestId: string): void {
@@ -130,6 +133,51 @@ async function createMagicToken(env: AuthBindings, userId: string, email: string
   return token;
 }
 
+async function emailCodeHash(env: AuthBindings, challengeId: string, code: string): Promise<string> {
+  // A keyed digest prevents a database-only leak from exposing six-digit codes to offline brute force.
+  const pepper = env.AUTH_CODE_PEPPER || env.RESEND_API_KEY;
+  if (!pepper) throw new Error('EMAIL_CODE_SECRET_UNAVAILABLE');
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`tabora-reviews:email-code:${challengeId}:${code}`));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function generateEmailCode(): string {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(value).padStart(6, '0');
+}
+
+async function sendEmailCode(
+  env: AuthBindings,
+  userId: string,
+  email: string,
+  purpose: 'verify' | 'login' | 'invite',
+  name?: string,
+  invitationId?: string,
+): Promise<boolean> {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM_REVIEWS) return false;
+  const challengeId = crypto.randomUUID();
+  const code = generateEmailCode();
+  const codeHash = await emailCodeHash(env, challengeId, code);
+  await env.DB.prepare(
+    "INSERT INTO email_otp_challenges (id, user_id, email, code_hash, purpose, expires_at, invitation_id) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?)",
+  ).bind(challengeId, userId, email, codeHash, purpose, `+${EMAIL_CODE_SECONDS} seconds`, invitationId || null).run();
+  const greeting = name ? `Hola ${name}. ` : '';
+  const mail = await sendTransactionalEmail(env, 'reviews', {
+    to: email,
+    subject: purpose === 'verify' ? 'Tu código para activar Tábora Reviews' : purpose === 'invite' ? 'Tu código para aceptar una invitación a Tábora Reviews' : 'Tu código para ingresar a Tábora Reviews',
+    text: `${greeting}Tu código de verificación es: ${code}\n\nVence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignorá este mensaje.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
+  });
+  if (!mail.ok) {
+    await env.DB.prepare('DELETE FROM email_otp_challenges WHERE id = ?').bind(challengeId).run();
+    return false;
+  }
+  return true;
+}
+
 export async function authenticateRequest(request: Request, env: AuthBindings): Promise<AuthUserRow | null> {
   const raw = cookieValue(request, 'tabora_session');
   if (!raw) return null;
@@ -186,7 +234,8 @@ function publicIdentity(user: AuthUserRow) {
   };
 }
 
-async function issueSession(c: any, userId: string, tenantId: string) {
+async function issueSession(c: any, userId: string, tenantId: string, role?: string) {
+  const sessionSeconds = role === 'platform_admin' ? PLATFORM_ADMIN_SESSION_SECONDS : SESSION_SECONDS;
   const previous = cookieValue(c.req.raw, 'tabora_session');
   if (previous) {
     await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?')
@@ -196,8 +245,8 @@ async function issueSession(c: any, userId: string, tenantId: string) {
   const hash = await sha256(raw);
   await c.env.DB.prepare(
     "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES (?, ?, ?, datetime('now', ?))",
-  ).bind(hash, userId, tenantId, `+${SESSION_SECONDS} seconds`).run();
-  c.header('Set-Cookie', sessionCookie(raw, SESSION_SECONDS, c.env.COOKIE_INSECURE === '1'));
+  ).bind(hash, userId, tenantId, `+${sessionSeconds} seconds`).run();
+  c.header('Set-Cookie', sessionCookie(raw, sessionSeconds, c.env.COOKIE_INSECURE === '1'));
 }
 
 export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings: T }>) {
@@ -215,21 +264,15 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await (c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string } | null>);
+
+    const existing = await (c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)')
+      .bind(email).first() as Promise<{ id: string; name: string } | null>);
     if (existing) {
-      const token = await createMagicToken(c.env, existing.id, email);
-      const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-      const mail = await sendTransactionalEmail(c.env, 'reviews', {
-        to: email,
-        subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
-        text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
-      });
-      if (!mail.ok) {
-        await c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(existing.id).run();
-        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
-      }
-      return c.json({ success: true, pendingVerification: true }, 202);
+      const sent = await sendEmailCode(c.env, existing.id, email, 'login', existing.name);
+      if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
+      return c.json({ success: true, pendingVerification: true, message: 'Si el correo corresponde a una cuenta, te enviamos un código.' }, 202);
     }
+
     const userId = crypto.randomUUID();
     const tenantId = crypto.randomUUID();
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
@@ -237,60 +280,203 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
     try {
       await c.env.DB.batch([
-      c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
-        .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
-      c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
-        .bind(userId, email, name),
-      c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
-        .bind(userId, tenantId, role),
+        c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
+          .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
+        c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+          .bind(userId, email, name),
+        c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
+          .bind(userId, tenantId, role),
       ]);
     } catch (error) {
       logAuthStageFailure(c, 'registration_database_batch', error);
       throw error;
     }
-    let token: string;
-    try {
-      token = await createMagicToken(c.env, userId, email);
-    } catch (error) {
-      logAuthStageFailure(c, 'registration_magic_token', error);
-      throw error;
-    }
-    const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-    const mail = await sendTransactionalEmail(c.env, 'reviews', {
-      to: email,
-      subject: 'Confirmá tu correo para activar Tábora Reviews',
-      text: `Hola ${name}. Para confirmar tu correo y activar tu cuenta, abrí este enlace (vence en 15 minutos): ${link}\n\nSi no creaste esta cuenta, ignorá este mensaje.`,
-    });
-    if (!mail.ok) {
+
+    const sent = await sendEmailCode(c.env, userId, email, 'verify', name);
+    if (!sent) {
       await c.env.DB.batch([
-        c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(userId),
+        c.env.DB.prepare('DELETE FROM email_otp_challenges WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
         c.env.DB.prepare('DELETE FROM tenants WHERE id = ?').bind(tenantId),
       ]);
-      return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo de verificación. No se activó la cuenta; intentá más tarde.');
+      return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código de verificación. No se activó la cuenta; intentá más tarde.');
     }
-    return c.json({ success: true, pendingVerification: true }, 202);
+    return c.json({ success: true, pendingVerification: true, message: 'Te enviamos un código de seis dígitos.' }, 202);
   });
 
-  app.post('/api/auth/magic-link', async (c: any) => {
+  app.get('/api/auth/invitations/:token', async (c: any) => {
+    const token = c.req.param('token') || '';
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    const tokenHash = await sha256(token);
+    const invitation = await c.env.DB.prepare(`
+      SELECT i.id, i.role, i.expires_at, i.used_at, i.revoked_at, t.name AS tenant_name, t.type AS tenant_type, t.status AS tenant_status
+      FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+      WHERE i.token_hash = ?
+    `).bind(tokenHash).first() as any;
+    if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+        new Date(invitation.expires_at).getTime() <= Date.now()) {
+      return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    }
+    return c.json({
+      valid: true,
+      tenantName: invitation.tenant_name,
+      tenantType: invitation.tenant_type,
+      role: invitation.role,
+      roleLabel: invitation.role === 'manufacturer_staff' ? 'Administrador del taller' :
+        invitation.role === 'manufacturer_viewer' ? 'Lector del taller' : 'Colaborador del comercio',
+      expiresAt: invitation.expires_at,
+    }, 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.post('/api/auth/request-code', async (c: any) => {
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
-    if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true });
-    if (!await rateAllowed(c.env, email, 'magic')) {
+    const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (invitationToken) {
+      if (!EMAIL_RE.test(email) || email.length > 254 || name.length < 2 || name.length > 100) {
+        return jsonError(c, 400, 'INVALID_INVITATION_DETAILS', 'Ingresá tu nombre y un correo válido.');
+      }
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+        return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+      }
+      if (!await rateAllowed(c.env, email, 'invitation_code_request')) {
+        return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+      }
+      const tokenHash = await sha256(invitationToken);
+      const invitation = await c.env.DB.prepare(`
+        SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at,
+               t.type AS tenant_type, t.status AS tenant_status
+        FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+        WHERE i.token_hash = ?
+      `).bind(tokenHash).first() as any;
+      if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+          new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+      }
+      if ((invitation.tenant_type === 'manufacturer' && !['manufacturer_staff','manufacturer_viewer'].includes(invitation.role)) ||
+          (invitation.tenant_type === 'business' && invitation.role !== 'business_staff')) {
+        return jsonError(c, 400, 'INVITATION_INVALID', 'La invitación no tiene un rol válido para este espacio.');
+      }
+      const existing = await c.env.DB.prepare(
+        "SELECT id, name, status FROM users WHERE email = ? COLLATE NOCASE LIMIT 1",
+      ).bind(email).first() as { id: string; name: string; status: string } | null;
+      if (existing?.status !== undefined && existing.status !== 'active') {
+        return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
+      }
+      if (existing) {
+        const member = await c.env.DB.prepare('SELECT 1 AS ok FROM memberships WHERE user_id = ? AND tenant_id = ?')
+          .bind(existing.id, invitation.tenant_id).first();
+        if (member) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+      }
+      const userId = existing?.id || crypto.randomUUID();
+      if (!existing) {
+        await c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+          .bind(userId, email, name).run();
+      }
+      const sent = await sendEmailCode(c.env, userId, email, 'invite', existing?.name || name, invitation.id);
+      if (!sent) {
+        if (!existing) await c.env.DB.prepare('DELETE FROM users WHERE id = ? AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?)')
+          .bind(userId, userId).run();
+        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
+      }
+      return c.json({ success: true, message: 'Te enviamos un código para aceptar la invitación.' }, 200, { 'Cache-Control': 'no-store' });
+    }
+    if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, te enviaremos un código.' });
+    if (!await rateAllowed(c.env, email, 'email_code_request')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
     if (user) {
-      const token = await createMagicToken(c.env, user.id, email);
-      const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-      await sendTransactionalEmail(c.env, 'reviews', {
-        to: email,
-        subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
-        text: `Usá este enlace para ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
-      });
+      const sent = await sendEmailCode(c.env, user.id, email, user.email_verified_at ? 'login' : 'verify', user.name);
+      if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
     }
-    return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, recibirás un enlace.' });
+    return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, te enviamos un código.' }, 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.post('/api/auth/verify-code', async (c: any) => {
+    const body = await c.req.json().catch(() => null) as any;
+    const email = normalizeEmail(body?.email);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    if (!EMAIL_RE.test(email) || email.length > 254 || !/^\d{6}$/.test(code)) {
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    if (!await rateAllowed(c.env, email, 'email_code_verify')) {
+      return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+    }
+    const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+    let challengeQuery = c.env.DB.prepare(
+      "SELECT id, user_id, code_hash, attempts, invitation_id FROM email_otp_challenges WHERE email = ? AND invitation_id IS NULL AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(email);
+    if (invitationToken) {
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+        return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+      }
+      const invitationHash = await sha256(invitationToken);
+      challengeQuery = c.env.DB.prepare(
+        "SELECT ch.id, ch.user_id, ch.code_hash, ch.attempts, ch.invitation_id FROM email_otp_challenges ch JOIN tenant_invitations i ON i.id = ch.invitation_id WHERE ch.email = ? AND i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > datetime('now') AND ch.used_at IS NULL AND ch.expires_at > datetime('now') ORDER BY ch.created_at DESC LIMIT 1",
+      ).bind(email, invitationHash);
+    }
+    const challenge = await (challengeQuery.first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number; invitation_id: string | null } | null>);
+    if (!challenge || challenge.attempts >= 5) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    const suppliedHash = await emailCodeHash(c.env, challenge.id, code);
+    if (suppliedHash !== challenge.code_hash) {
+      await c.env.DB.prepare(
+        "UPDATE email_otp_challenges SET attempts = attempts + 1, used_at = CASE WHEN attempts + 1 >= 5 THEN datetime('now') ELSE used_at END WHERE id = ? AND used_at IS NULL",
+      ).bind(challenge.id).run();
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    const consumed = await (c.env.DB.prepare(
+      "UPDATE email_otp_challenges SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now') AND attempts < 5 RETURNING user_id, email, invitation_id",
+    ).bind(challenge.id).first() as Promise<{ user_id: string; email: string; invitation_id: string | null } | null>);
+    if (!consumed) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
+      .bind(consumed.user_id).run();
+
+    if (consumed.invitation_id) {
+      const invitation = await c.env.DB.prepare(`
+        SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at, t.status AS tenant_status
+        FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+        WHERE i.id = ?
+      `).bind(consumed.invitation_id).first() as any;
+      if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+          new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return jsonError(c, 400, 'INVITATION_EXPIRED', 'La invitación venció o ya fue utilizada. Pedí una nueva.');
+      }
+      const results = await c.env.DB.batch([
+        c.env.DB.prepare(`
+          UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ?
+          WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+        `).bind(consumed.user_id, invitation.id),
+        c.env.DB.prepare(`
+          INSERT OR IGNORE INTO memberships (user_id, tenant_id, role)
+          SELECT ?, tenant_id, role FROM tenant_invitations
+          WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL
+        `).bind(consumed.user_id, invitation.id, consumed.user_id),
+      ]);
+      if (Number((results[0] as any)?.meta?.changes || 0) !== 1) {
+        return jsonError(c, 400, 'INVITATION_USED', 'La invitación ya fue utilizada o venció.');
+      }
+      const invitedUser = await c.env.DB.prepare(`
+        SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
+               m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+               t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+        FROM users u JOIN memberships m ON m.user_id = u.id
+        JOIN tenants t ON t.id = m.tenant_id
+        WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active' AND t.status = 'active'
+      `).bind(consumed.user_id, invitation.tenant_id).first() as AuthUserRow | null;
+      if (!invitedUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
+      await issueSession(c, invitedUser.id, invitedUser.tenant_id, invitedUser.role);
+      return c.json(publicIdentity(invitedUser), 200, { 'Cache-Control': 'no-store' });
+    }
+
+    const user = await findAuthUser(c.env, consumed.email);
+    if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
+      return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
+    }
+    await issueSession(c, user.id, user.tenant_id, user.role);
+    return c.json(publicIdentity(user), 200, { 'Cache-Control': 'no-store' });
   });
 
   app.post('/api/auth/callback', async (c: any) => {
@@ -308,14 +494,14 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
-    await issueSession(c, user.id, user.tenant_id);
+    await issueSession(c, user.id, user.tenant_id, user.role);
     return c.json(publicIdentity(user));
   });
 
   // Las contraseñas dejaron de ser un método de acceso. El endpoint antiguo
   // responde 410 para clientes desactualizados sin volver a validar credenciales.
   app.post('/api/auth/login-credentials', async (c: any) =>
-    jsonError(c, 410, 'PASSWORD_LOGIN_RETIRED', 'El acceso ahora se realiza mediante un enlace seguro enviado a tu correo.'));
+    jsonError(c, 410, 'PASSWORD_LOGIN_RETIRED', 'El acceso ahora se realiza mediante un código de seis dígitos enviado a tu correo.'));
 
   app.get('/api/me', async (c: any) => {
     const raw = cookieValue(c.req.raw, 'tabora_session');
@@ -353,6 +539,47 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         id: row.id, type: row.type, name: row.name, slug: row.slug, role: row.role,
       })),
     }, 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.post('/api/auth/create-tenant', async (c: any) => {
+    const current = await authenticateRequest(c.req.raw, c.env);
+    if (!current || !['business_owner', 'manufacturer_admin'].includes(current.role)) {
+      return jsonError(c, 403, 'TENANT_CREATION_DENIED', 'Solo el titular de un comercio o fabricante puede crear otro espacio.');
+    }
+    const body = await c.req.json().catch(() => null) as any;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const type = body?.type;
+    const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+    if (name.length < 2 || name.length > 100 || !['business', 'manufacturer'].includes(type) || phone.length > 32) {
+      return jsonError(c, 400, 'INVALID_TENANT', 'Revisá el nombre, tipo de espacio y teléfono.');
+    }
+
+    const tenantId = crypto.randomUUID();
+    const role = type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner';
+    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'espacio';
+    const slug = `${slugBase}-${tenantId.slice(0, 8)}`;
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
+        .bind(tenantId, type, name, slug, current.email, phone || null),
+      c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
+        .bind(current.id, tenantId, role),
+    ]);
+
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+    await c.env.DB.prepare("UPDATE sessions SET active_tenant_id = ? WHERE id_hash = ? AND user_id = ? AND expires_at > datetime('now')")
+      .bind(tenantId, await sha256(raw), current.id).run();
+
+    const created = await c.env.DB.prepare(`
+      SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
+             m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+      FROM users u JOIN memberships m ON m.user_id = u.id
+      JOIN tenants t ON t.id = m.tenant_id
+      WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
+    `).bind(current.id, tenantId).first() as AuthUserRow | null;
+    if (!created) return jsonError(c, 500, 'TENANT_CREATION_FAILED', 'No pudimos abrir el nuevo espacio.');
+    return c.json(publicIdentity(created), 201, { 'Cache-Control': 'no-store' });
   });
 
   app.post('/api/auth/active-tenant', async (c: any) => {

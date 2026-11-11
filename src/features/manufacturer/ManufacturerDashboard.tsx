@@ -1,7 +1,7 @@
 /**
  * Toque — Panel del Fabricante Integral (ManufacturerDashboard)
  * Rediseñado con la estética Aurora Liquid Glass:
- * - Centro neurálgico con gran métrica editorial ("42 de 50 Carteles Activos").
+ * - Centro neurálgico con gran métrica editorial ("métricas de carteles y escaneos verificables").
  * - Curva de onda SVG interactiva (Spline wave) con flujo de red.
  * - Navegación en chips de vidrio líquido con indicador activo luminoso.
  * - Tarjeta "Negocios en riesgo" en vidrio ámbar con WhatsApp en 1 clic.
@@ -92,7 +92,9 @@ type ManufacturerTab =
   | 'plan_facturacion';
 
 export const ManufacturerDashboard: React.FC = () => {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const canManageManufacturer = user?.role === 'manufacturer_admin' || user?.role === 'manufacturer_staff';
+  const canManageTeam = user?.role === 'manufacturer_admin';
   const { brandColor, setBrandColor, contrastInfo } = useTheme();
   const { success, error: toastError } = useToast();
 
@@ -169,6 +171,34 @@ export const ManufacturerDashboard: React.FC = () => {
     queryFn: () => api.getBusinessesAtRisk(manufacturerId),
   });
 
+  const { data: manufacturerSummary } = useDataQuery<{
+    businessesCount: number;
+    activeCartelesCount: number;
+    atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
+  } | null>({
+    queryFn: () => api.getManufacturerSummary ? api.getManufacturerSummary() : Promise.resolve(null),
+  });
+
+  const manufacturerScanSeries = useMemo(() => {
+    const byDay = new Map((manufacturerSummary?.scansByDay || []).map((item) => [item.day, item.scans]));
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(Date.now() - (6 - index) * 24 * 60 * 60 * 1000);
+      const day = date.toISOString().slice(0, 10);
+      return {
+        day,
+        label: new Date(day + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }),
+        scans: byDay.get(day) || 0,
+      };
+    });
+  }, [manufacturerSummary]);
+
+
   // 4. Plan del fabricante
   const {
     data: plan,
@@ -190,7 +220,7 @@ export const ManufacturerDashboard: React.FC = () => {
     data: staffList,
     refetch: refetchStaff,
   } = useDataQuery<ManufacturerStaffUser[]>({
-    queryFn: () => api.listManufacturerStaff(manufacturerId),
+    queryFn: () => canManageTeam ? api.listManufacturerStaff(manufacturerId) : Promise.resolve([]),
   });
 
   // 7. Facturas
@@ -288,7 +318,7 @@ export const ManufacturerDashboard: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {canManageManufacturer && <div className="flex items-center gap-2.5 flex-wrap">
           <Button
             variant="primary"
             onClick={() => setIsCreateCartelOpen(true)}
@@ -297,23 +327,13 @@ export const ManufacturerDashboard: React.FC = () => {
           >
             Crear cartel (solo link)
           </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setIsBatchImportOpen(true)}
-            icon={<UploadCloud className="w-4 h-4 text-white" />}
-          >
+          <Button variant="secondary" onClick={() => setIsBatchImportOpen(true)} icon={<UploadCloud className="w-4 h-4 text-white" />}>
             Alta masiva CSV
           </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setIsQuickBizOpen(true)}
-            icon={<Store className="w-4 h-4 text-white" />}
-          >
+          <Button variant="secondary" onClick={() => setIsQuickBizOpen(true)} icon={<Store className="w-4 h-4 text-white" />}>
             Nuevo negocio
           </Button>
-        </div>
+        </div>}
       </div>
 
       {/* Selector de pestañas para móvil (en desktop se controla desde la barra lateral izquierda) */}
@@ -325,7 +345,7 @@ export const ManufacturerDashboard: React.FC = () => {
           { id: 'red_fabricantes', label: 'Red' },
           { id: 'kit_impresion', label: 'Kit Impresión' },
           { id: 'reposiciones', label: 'Reposiciones' },
-          { id: 'equipo', label: 'Equipo' },
+          ...(canManageTeam ? [{ id: 'equipo', label: 'Equipo' }] : []),
           { id: 'plan_facturacion', label: 'Plan' },
         ].map((tab) => (
           <button
@@ -399,7 +419,7 @@ export const ManufacturerDashboard: React.FC = () => {
 
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-300" />
-                  <span>100% Identidad Propia</span>
+                  <span>Espacios y datos separados</span>
                 </div>
               </div>
             </div>
@@ -417,10 +437,58 @@ export const ManufacturerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="relative w-full h-40 bg-white/5 rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-6 text-center">
-                <p className="text-sm text-white/60 max-w-lg">
-                  El gráfico de actividad aparecerá cuando existan escaneos reales en la red de este fabricante. No mostramos curvas ni picos de demostración como si fueran actividad real.
-                </p>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-cyan-300/20 bg-cyan-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Escaneos · 30 días</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.scans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-sky-300/20 bg-sky-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Por QR</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.qrScans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Por NFC</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.nfcScans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 p-4 min-w-0">
+                  <p className="text-[11px] text-white/60">Cartel más escaneado</p>
+                  <p className="text-sm font-bold text-white mt-2 truncate">{manufacturerSummary?.topCartel && manufacturerSummary.topCartel.scans > 0 ? manufacturerSummary.topCartel.name : 'Sin actividad'}</p>
+                  <p className="text-[10px] text-white/50 mt-1">{manufacturerSummary?.topCartel && manufacturerSummary.topCartel.scans > 0 ? formatNumber(manufacturerSummary.topCartel.scans) + ' escaneos · 30 días' : 'Todavía no hay escaneos'}</p>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+                {manufacturerSummary?.scans30d ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <p className="text-xs font-semibold text-white/80">Últimos 7 días</p>
+                      <p className="text-[10px] text-white/45">Escaneos reales · QR + NFC</p>
+                    </div>
+                    <svg viewBox="0 0 700 100" className="h-24 w-full" role="img" aria-label="Gráfico de escaneos diarios de los últimos siete días">
+                      <defs>
+                        <linearGradient id="manufacturer-scan-gradient" x1="0" y1="1" x2="0" y2="0">
+                          <stop offset="0%" stopColor="#06b6d4" />
+                          <stop offset="100%" stopColor="#a78bfa" />
+                        </linearGradient>
+                      </defs>
+                      {manufacturerScanSeries.map((item, index) => {
+                        const max = Math.max(...manufacturerScanSeries.map((entry) => entry.scans), 1);
+                        const height = item.scans > 0 ? Math.max(8, (item.scans / max) * 76) : 2;
+                        const x = index * 100 + 30;
+                        return <g key={item.day}>
+                          {item.scans > 0 && <text x={x + 20} y={Math.max(8, 90 - height - 5)} textAnchor="middle" fill="rgba(255,255,255,.65)" fontSize="9">{item.scans}</text>}
+                          <rect x={x} y={92 - height} width="40" height={height} rx="5" fill="url(#manufacturer-scan-gradient)" />
+                        </g>;
+                      })}
+                    </svg>
+                    <div className="grid grid-cols-7 gap-2">
+                      {manufacturerScanSeries.map((item) => (
+                        <span key={item.day} className="text-[9px] text-white/50 capitalize text-center">{item.label}</span>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-white/60 text-center py-8">Todavía no hay escaneos reales en la red de este fabricante. Cuando lleguen los primeros, vas a ver la actividad acá.</p>
+                )}
               </div>
             </div>
           </section>
@@ -872,13 +940,13 @@ export const ManufacturerDashboard: React.FC = () => {
       {/* ============================================================== */}
       {/* VISTA 7: EQUIPO DEL TALLER                                     */}
       {/* ============================================================== */}
-      {activeTab === 'equipo' && (
+      {activeTab === 'equipo' && (canManageTeam ? (
         <ManufacturerStaffView
           staff={staffList || []}
           manufacturerId={manufacturerId}
           onStaffUpdated={refetchStaff}
         />
-      )}
+      ) : <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/70">Solo el titular del taller puede administrar las invitaciones del equipo.</div>)}
       </div>
 
       {/* ============================================================== */}

@@ -84,8 +84,8 @@ export const RegisterView: React.FC = () => {
       });
 
       if ('pendingVerification' in res) {
-        success('Revisá tu correo', 'Te enviamos un enlace para confirmar tu dirección y activar la cuenta.');
-        navigate('/login?registered=1', { replace: true });
+        success('Revisá tu correo', 'Te enviamos un código de seis dígitos para verificar tu correo y activar la cuenta.');
+        navigate('/ingresar?registered=1', { replace: true });
       } else {
         success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
         navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
@@ -213,7 +213,7 @@ export const RegisterView: React.FC = () => {
                   </div>
 
                   <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-xs text-emerald-100">
-                    No necesitás crear una contraseña. Te enviaremos un enlace seguro para verificar tu correo e ingresar.
+                    No necesitás crear una contraseña. Te enviamos un código de seis dígitos para verificar tu correo e ingresar.
                   </div>
 
                   <div>

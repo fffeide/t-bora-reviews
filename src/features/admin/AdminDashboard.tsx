@@ -109,8 +109,12 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  const nfcRatio = stats.totalScans > 0 ? Math.round((stats.nfcScans / stats.totalScans) * 100) : 58;
-  const qrRatio = 100 - nfcRatio;
+  const nfcRatio = stats.totalScans > 0 && stats.nfcScans != null
+    ? Math.round((stats.nfcScans / stats.totalScans) * 100)
+    : null;
+  const qrRatio = stats.totalScans > 0 && stats.qrScans != null
+    ? Math.round((stats.qrScans / stats.totalScans) * 100)
+    : null;
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 text-white pb-12">
@@ -178,10 +182,10 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-mono font-bold text-white">
-            {formatCurrency(stats.monthlyRevenueArs)}
+            {stats.monthlyRevenueArs != null ? formatCurrency(stats.monthlyRevenueArs) : 'Sin datos'}
           </div>
           <p className="text-[11px] text-white/60">
-            ARR proyectado: <strong>{formatCurrency(stats.annualizedRevenueArs)}</strong>
+            {stats.annualizedRevenueArs != null ? <>ARR proyectado: <strong>{formatCurrency(stats.annualizedRevenueArs)}</strong></> : 'Todavía no hay un registro de cobros para calcular ARR.'}
           </p>
         </Card>
 
@@ -199,9 +203,9 @@ export const AdminDashboard: React.FC = () => {
             {formatNumber(stats.totalScans)}
           </div>
           <p className="text-[11px] text-white/60 flex items-center gap-2">
-            <span>{nfcRatio}% NFC</span>
+            <span>{nfcRatio != null ? `${nfcRatio}% NFC` : 'NFC: sin datos'}</span>
             <span>•</span>
-            <span>{qrRatio}% QR</span>
+            <span>{qrRatio != null ? `${qrRatio}% QR` : 'QR: sin datos'}</span>
           </p>
         </Card>
 
@@ -219,7 +223,7 @@ export const AdminDashboard: React.FC = () => {
             {stats.totalManufacturers} <span className="text-xs font-normal text-white/60">fabr.</span> / {stats.totalBusinesses} <span className="text-xs font-normal text-white/60">negocios</span>
           </div>
           <p className="text-[11px] text-white/60">
-            {stats.activeCarteles} carteles físicos activos en salones
+            {stats.activeCarteles} carteles activos en la red
           </p>
         </Card>
 
@@ -234,10 +238,10 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-mono font-bold text-emerald-400">
-            {stats.uptimePercentage}%
+            {stats.uptimePercentage != null ? stats.uptimePercentage + '%' : 'No medido'}
           </div>
           <p className="text-[11px] text-white/60">
-            Latencia media: <strong>{stats.avgRedirectLatencyMs} ms</strong> • 0 caídas
+            Latencia media: <strong>{stats.avgRedirectLatencyMs != null ? stats.avgRedirectLatencyMs + ' ms' : 'No medida'}</strong> • Disponibilidad histórica no instrumentada
           </p>
         </Card>
       </div>
@@ -308,12 +312,14 @@ export const AdminDashboard: React.FC = () => {
                   <span>Bitácora de Incidentes y Mantenimiento</span>
                 </h3>
                 <span className="text-[11px] font-mono text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">
-                  Todos los sistemas operativos
+                  {stats.recentIncidents.length > 0 ? `${stats.recentIncidents.length} incidentes registrados` : 'Sin registros de incidentes'}
                 </span>
               </div>
 
               <div className="space-y-3">
-                {stats.recentIncidents.map((inc) => (
+                {stats.recentIncidents.length === 0 ? (
+                  <p className="text-xs text-white/60 py-4">Todavía no hay una bitácora de incidentes conectada. Esto no significa que no hayan ocurrido incidentes.</p>
+                ) : stats.recentIncidents.map((inc) => (
                   <div
                     key={inc.id}
                     className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1.5"
@@ -359,7 +365,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="font-mono text-base font-bold text-emerald-400">
-                    {stats.linkHealthPercentage}%
+                    {stats.linkHealthPercentage != null ? stats.linkHealthPercentage + '%' : 'No medido'}
                   </div>
                 </div>
 
@@ -373,21 +379,21 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="font-mono text-base font-bold text-blue-300">
-                    {stats.avgRedirectLatencyMs} ms
+                    {stats.avgRedirectLatencyMs != null ? stats.avgRedirectLatencyMs + ' ms' : 'No medida'}
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold text-white">
-                      Carteles Protegidos
+                      Carteles activos
                     </div>
                     <div className="text-[11px] text-white/60">
-                      Capacidad de actualización dinámica
+                      Estado registrado en la base de datos
                     </div>
                   </div>
                   <div className="font-mono text-base font-bold text-white">
-                    100%
+                    {stats.totalCarteles > 0 ? `${Math.round((stats.activeCarteles / stats.totalCarteles) * 100)}%` : '—'}
                   </div>
                 </div>
               </div>
@@ -440,7 +446,7 @@ export const AdminDashboard: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 font-mono">{m.cartelesCount} uds</td>
                       <td className="py-3.5 px-4 font-mono text-emerald-400 font-bold">
-                        {formatCurrency(m.monthlyFeeArs)}
+                        {m.monthlyFeeArs != null ? formatCurrency(m.monthlyFeeArs) : 'Sin datos'}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">

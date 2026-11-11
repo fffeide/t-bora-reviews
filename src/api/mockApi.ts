@@ -264,6 +264,23 @@ class MockApiImpl implements ToqueApi {
 
   // --- Autenticación ---
 
+  async createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }> {
+    const result = await this.loginDirect('demo@tabora.test', data.type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner');
+    const tenant = { ...result.tenant, id: `tenant-${Date.now()}`, type: data.type, name: data.name, contactEmail: result.user.email, phone: data.phone || '' };
+    const user = { ...result.user, tenantId: tenant.id };
+    this.currentUser = { user, tenant };
+    this.saveSession();
+    return { user, tenant };
+  }
+
+  async requestEmailCode(_email: string, _options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
+    return { success: true, message: 'Código de demostración enviado.' };
+  }
+
+  async verifyEmailCode(email: string, _code: string, _invitationToken?: string): Promise<{ user: User; tenant: Tenant }> {
+    return this.loginDirect(email);
+  }
+
   async requestMagicLink(email: string): Promise<{ success: boolean; simulatedLink?: string; token?: string }> {
     const cleanEmail = email.trim().toLowerCase();
     const token = `token-${Date.now().toString(36)}`;
@@ -1441,17 +1458,26 @@ class MockApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
   }> {
     const businesses = await this.listBusinesses();
     const carteles = await this.listCarteles();
     const atRisk = await this.getBusinessesAtRisk('tenant-mfg-demo');
-    const plan = await this.getManufacturerPlan('tenant-mfg-demo');
     return {
       businessesCount: businesses.length,
       activeCartelesCount: carteles.filter(c => c.status === 'active').length,
       atRiskCount: atRisk.length,
-      mrr: plan.pricePerMonth,
+      scans30d: 0,
+      qrScans30d: 0,
+      nfcScans30d: 0,
+      scansByDay: [],
+      topCartel: null,
+      mrr: null,
     };
   }
 
@@ -1464,11 +1490,6 @@ class MockApiImpl implements ToqueApi {
     const carteles = this.db.carteles;
     const activeCarteles = carteles.filter(c => c.status === 'active').length;
 
-    // Recaudación real en base a planes
-    // Fabricante Demo = $24.899/mes + 12 comercios ($11.899/mes promedio facturado o cuota de servicio)
-    const mrr = 24899 + (businesses.length * 11899);
-    const arr = mrr * 12;
-
     return {
       totalScans,
       nfcScans,
@@ -1477,12 +1498,12 @@ class MockApiImpl implements ToqueApi {
       totalBusinesses: businesses.length,
       totalCarteles: carteles.length,
       activeCarteles,
-      monthlyRevenueArs: mrr,
-      annualizedRevenueArs: arr,
-      openIncidents: 0,
-      linkHealthPercentage: 99.4,
-      avgRedirectLatencyMs: 42,
-      uptimePercentage: 99.98,
+      monthlyRevenueArs: null,
+      annualizedRevenueArs: null,
+      openIncidents: null,
+      linkHealthPercentage: null,
+      avgRedirectLatencyMs: null,
+      uptimePercentage: null,
       manufacturers: manufacturers.map(m => ({
         id: m.id,
         name: m.name,
@@ -1490,86 +1511,21 @@ class MockApiImpl implements ToqueApi {
         contactEmail: m.contactEmail,
         businessesCount: businesses.filter(b => b.manufacturerId === m.id).length,
         cartelesCount: carteles.filter(c => c.manufacturerId === m.id).length,
-        monthlyFeeArs: 24899,
-        plan: 'Plan Taller 50',
-        health: 'excellent',
+        monthlyFeeArs: null,
+        plan: null,
+        health: 'unknown',
         createdAt: m.createdAt,
       })),
-      recentIncidents: [
-        {
-          id: 'inc-1',
-          title: 'Mantenimiento preventivo de proxies Google Maps',
-          status: 'resolved',
-          severity: 'maintenance',
-          date: '02 de Octubre 2026',
-          resolutionTime: '12 minutos',
-          description: 'Optimización de DNS Anycast en nodos de Buenos Aires y San Pablo sin impacto en usuarios finales.',
-        },
-        {
-          id: 'inc-2',
-          title: 'Ajuste en crawler de validación Place ID',
-          status: 'resolved',
-          severity: 'minor',
-          date: '24 de Septiembre 2026',
-          resolutionTime: '5 minutos',
-          description: 'Actualización del parser para links generados desde la nueva versión de Google Maps Android.',
-        },
-      ],
+      recentIncidents: [],
     };
   }
 
   async getSystemHealth(): Promise<SystemHealthItem[]> {
-    return [
-      {
-        name: 'Enrutador Edge & Redirección Dinámica (toque.ar/*)',
-        category: 'redirect',
-        status: 'operational',
-        latencyMs: 38,
-        uptime90d: 99.99,
-        description: 'Enrutamiento en menos de 50ms hacia fichas verificadas de Google Reviews.',
-      },
-      {
-        name: 'API Central & Persistencia Multi-Tenant',
-        category: 'core',
-        status: 'operational',
-        latencyMs: 44,
-        uptime90d: 99.98,
-        description: 'Base de datos replicada con separación estricta de fabricantes y comercios.',
-      },
-      {
-        name: 'Servicio de Códigos QR Vectoriales y SVG',
-        category: 'core',
-        status: 'operational',
-        latencyMs: 22,
-        uptime90d: 100,
-        description: 'Renderizado instantáneo en alta resolución para imprentas y grabadores.',
-      },
-      {
-        name: 'Crawler de Salud de Enlaces Google Reviews',
-        category: 'crawler',
-        status: 'operational',
-        latencyMs: 95,
-        uptime90d: 99.95,
-        description: 'Verificación periódica que detecta cambios de URLs y previene enlaces rotos.',
-      },
-      {
-        name: 'CDN y Servidor de Recursos Estáticos',
-        category: 'cdn',
-        status: 'operational',
-        latencyMs: 18,
-        uptime90d: 99.99,
-        description: 'Distribución ultrarrápida de interfaces y kits de impresión física.',
-      },
-    ];
+    return [];
   }
 
   async runSystemDiagnostic(): Promise<SystemHealthItem[]> {
-    const list = await this.getSystemHealth();
-    // Simular variación en tiempo real con latencias frescas
-    return list.map(item => ({
-      ...item,
-      latencyMs: Math.max(15, Math.round(item.latencyMs + (Math.random() * 8 - 4))),
-    }));
+    return [];
   }
 
   async adminListTenants(): Promise<Tenant[]> {
@@ -1589,12 +1545,12 @@ class MockApiImpl implements ToqueApi {
     return { success: true };
   }
 
-  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }> {
+  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }> {
     return {
-      status: 'ok',
-      kv: true,
-      d1: true,
-      uptime: 99.98,
+      status: 'unknown',
+      kv: false,
+      d1: false,
+      uptime: null,
     };
   }
 }

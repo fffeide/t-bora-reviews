@@ -47,7 +47,7 @@ export const RoleProtectedRoute: React.FC<RoleProtectedRouteProps> = ({
     if (user.role === 'platform_admin') {
       return <Navigate to="/admin" replace />;
     }
-    if (user.role === 'manufacturer_admin') {
+    if (['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role)) {
       return <Navigate to="/fabricante" replace />;
     }
     return <Navigate to="/resumen" replace />;

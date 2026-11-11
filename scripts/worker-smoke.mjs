@@ -7,9 +7,31 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const loginSource = readFileSync(new URL('../src/features/auth/LoginView.tsx', import.meta.url), 'utf8');
 const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.tsx', import.meta.url), 'utf8');
+const invitationSource = readFileSync(new URL('../src/features/auth/InvitationAcceptView.tsx', import.meta.url), 'utf8');
+const manufacturerStaffSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerStaffView.tsx', import.meta.url), 'utf8');
+const landingSource = readFileSync(new URL('../src/features/public/LandingView.tsx', import.meta.url), 'utf8');
+const landingStyles = readFileSync(new URL('../src/styles/landing-tabora.css', import.meta.url), 'utf8');
+const businessDashboardSource = readFileSync(new URL('../src/features/business/BusinessDashboard.tsx', import.meta.url), 'utf8');
+const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
+const mockApiSource = readFileSync(new URL('../src/api/mockApi.ts', import.meta.url), 'utf8');
+const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
-assert.equal(loginSource.includes("searchParams.has('pass')"), true, 'Legacy URLs containing passwords must be sanitized.');
+assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
+assert.ok(loginSource.includes('autoComplete="one-time-code"'), 'OTP input must support native one-time-code autofill.');
+assert.ok(loginSource.includes('requestEmailCode') && loginSource.includes('verifyEmailCode'), 'Login must use email code authentication.');
+assert.ok(invitationSource.includes('autoComplete="one-time-code"'), 'Team invitation acceptance must support native OTP autofill.');
+assert.ok(invitationSource.includes('invitationToken') && invitationSource.includes('verifyEmailCode') && invitationSource.includes('code, token'), 'Invitation acceptance must bind email-code verification to its invitation token.');
+assert.ok(readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8').includes('i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL'), 'Invitation OTP lookup must be bound to the unexpired invitation token.');
+assert.ok(manufacturerStaffSource.includes('expiresInHours') && manufacturerStaffSource.includes('createManufacturerInvite'), 'Manufacturer team invites must have a role and explicit expiry.');
+assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes('no está afiliada'), 'Landing demo must use a clearly disclosed real-business example.');
+assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
+assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
+assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
+assert.ok(businessDashboardSource.includes('Escaneos · 30 días') && !businessDashboardSource.includes('24 días restantes'), 'Business dashboard must use measured scan metrics, not a hardcoded beta countdown.');
+assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
+assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
+assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -51,6 +73,7 @@ const staffToken = randomBytes(32).toString('base64url');
 const otherToken = randomBytes(32).toString('base64url');
 const adminToken = randomBytes(32).toString('base64url');
 const manufacturerToken = randomBytes(32).toString('base64url');
+const manufacturerViewerToken = randomBytes(32).toString('base64url');
 const deletionToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
@@ -114,28 +137,42 @@ wrangler([
     "('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'owner@example.test', 'active'), " +
     "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'), " +
     "('qa-zzz-tenant', 'business', 'QA Second Tenant', 'qa-second', 'second@example.test', 'active'), " +
-    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
+    "('qa-risk-tenant', 'business', 'QA At Risk', 'qa-risk', 'risk@example.test', 'active'), " +
+    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'), " +
+    "('qa-foreign-manufacturer', 'manufacturer', 'QA Foreign Manufacturer', 'qa-foreign-manufacturer', 'foreign-factory@example.test', 'active'); " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
     "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
-     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'); " +
+     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'), " +
+    "('qa-manufacturer-viewer', 'factory-viewer@example.test', 'QA Manufacturer Viewer', NULL, datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-owner', 'qa-zzz-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
     "('qa-other-owner', 'qa-other-tenant', 'business_owner'), " +
-     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'); " +
+     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'), " +
+    "('qa-manufacturer-viewer', 'qa-manufacturer', 'manufacturer_viewer'); " +
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES " +
     "('" + hash(ownerToken) + "', 'qa-owner', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(staffToken) + "', 'qa-staff', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(otherToken) + "', 'qa-other-owner', 'qa-other-tenant', datetime('now', '+1 hour')), " +
-   "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', 'qa-manufacturer', datetime('now', '+1 hour')); " +
+   "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', 'qa-manufacturer', datetime('now', '+1 hour')), " +
+   "('" + hash(manufacturerViewerToken) + "', 'qa-manufacturer-viewer', 'qa-manufacturer', datetime('now', '+1 hour')); " +
   "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
    "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
-   "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel');",
+   "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel'); " +
+  "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-risk-tenant'; " +
+  "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "VALUES ('qa-risk-cartel', 'qa-risk-tenant', 'qa-risk-tenant', 'qa-manufacturer', 'qaRISK01', 'QA At Risk Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-risk-cartel'); " +
+  "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "VALUES ('qa-foreign-cartel', 'qa-other-tenant', 'qa-other-tenant', 'qa-foreign-manufacturer', 'qaFOREIGN01', 'QA Foreign Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-foreign-cartel'); " +
+  "INSERT INTO scans (id, cartel_id, channel, is_test, created_at) VALUES " +
+    "('qa-mfg-scan-qr', 'qa-mfg-cartel', 'qr', 0, datetime('now')), " +
+    "('qa-mfg-scan-nfc', 'qa-mfg-cartel', 'nfc', 0, datetime('now', '-1 day')), " +
+    "('qa-mfg-scan-test', 'qa-mfg-cartel', 'qr', 1, datetime('now'));",
 ]);
 
 wrangler([
@@ -224,12 +261,26 @@ try {
   assert.ok(indexHtml.includes('property="og:image"'));
   assert.ok(indexHtml.includes('name="twitter:card"'));
 
+  const unknownCodeRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'unknown-otp@example.test' }),
+  });
+  assert.equal(unknownCodeRequest.status, 200, 'Unknown emails must receive a generic OTP response without account enumeration.');
+
+  const malformedCode = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'owner@example.test', code: '12ab' }),
+  });
+  assert.equal(malformedCode.status, 400, 'OTP verification must reject malformed codes.');
+
   const retiredPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'legacy-password@example.test', pass: 'retired' }),
   });
-  assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email magic links.');
+  assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email verification codes.');
 
 
   const unauthenticated = await smokeFetch(baseUrl + '/api/business/stands');
@@ -249,7 +300,7 @@ try {
     body: JSON.stringify({ name: 'QA Passwordless', email: 'passwordless@example.test', whatsapp: '1155555555', activity: 'negocio' }),
   });
   assert.equal(passwordlessRegistration.status, 503, 'Passwordless registration must reach email delivery; local smoke has no Resend secret.');
-  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM tenants WHERE contact_email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM magic_link_tokens WHERE email = 'passwordless@example.test') = 0 THEN 'PASS' ELSE 'FAIL' END;");
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM tenants WHERE contact_email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM magic_link_tokens WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'passwordless@example.test') = 0 THEN 'PASS' ELSE 'FAIL' END;");
 
   const invalidRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
@@ -290,6 +341,168 @@ try {
   });
   assert.equal(switchBack.status, 200, 'The user may switch back to the original tenant.');
 
+  const createSecondSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ type: 'manufacturer', name: 'QA Second Workshop', phone: '+54 11 5555 1212' }),
+  });
+  assert.equal(createSecondSpace.status, 201, 'An authenticated business owner may create a second manufacturer space.');
+  const secondSpaceIdentity = await createSecondSpace.json();
+  assert.equal(secondSpaceIdentity.tenant.type, 'manufacturer');
+  assert.equal(secondSpaceIdentity.user.role, 'manufacturer_admin', 'The server assigns the owner role from the requested tenant type.');
+  const spacesAfterCreation = await smokeFetch(baseUrl + '/api/auth/tenants', { headers: sessionHeaders(ownerToken) });
+  assert.equal(spacesAfterCreation.status, 200);
+  const spaceList = await spacesAfterCreation.json();
+  assert.ok(spaceList.tenants.some((space) => space.id === secondSpaceIdentity.tenant.id), 'The same identity must retain access to both spaces.');
+  assert.ok(spaceList.tenants.some((space) => space.id === 'qa-smoke-tenant'), 'Creating a second space must not remove the original membership.');
+
+  const restoreOriginalSpace = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ tenantId: 'qa-smoke-tenant' }),
+  });
+  assert.equal(restoreOriginalSpace.status, 200, 'The user may return to the original business after creating a second space.');
+
+  const viewerCannotCreateSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ type: 'business', name: 'Viewer must not create a space' }),
+  });
+  assert.equal(viewerCannotCreateSpace.status, 403, 'A viewer cannot create a new tenant.');
+
+
+
+
+  const businessInviteResponse = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ role: 'business_staff', expiresInHours: 24 }),
+  });
+  assert.equal(businessInviteResponse.status, 201, 'Business owner may create an expiring staff invitation.');
+  const businessInvite = await businessInviteResponse.json();
+  const businessInviteToken = new URL(businessInvite.inviteUrl).pathname.split('/').pop();
+  assert.match(businessInviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Business invitation token must be high entropy.');
+  const businessInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + businessInviteToken);
+  assert.equal(businessInviteInfo.status, 200, 'Business staff invitation may be inspected without a session.');
+  const businessInviteDetails = await businessInviteInfo.json();
+  assert.equal(businessInviteDetails.tenantName, 'QA Smoke');
+  assert.equal(businessInviteDetails.tenantType, 'business');
+  assert.equal(businessInviteDetails.role, 'business_staff');
+
+  const businessPendingInvites = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(businessPendingInvites.status, 200, 'Business owner may list pending staff invitations.');
+  const businessInviteRows = await businessPendingInvites.json();
+  const businessInviteId = businessInviteRows.find((invite) => invite.id)?.id;
+  assert.ok(businessInviteId, 'Business invitations expose revocable IDs, never raw tokens.');
+
+  const staffCannotInvite = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ role: 'business_staff', expiresInHours: 24 }),
+  });
+  assert.equal(staffCannotInvite.status, 403, 'Business staff cannot invite additional team members.');
+
+  const invalidBusinessInviteRole = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ role: 'business_owner', expiresInHours: 24 }),
+  });
+  assert.equal(invalidBusinessInviteRole.status, 400, 'Business invitations cannot grant owner or platform roles.');
+
+  const revokeBusinessInvite = await smokeFetch(baseUrl + '/api/business/users/invitations/' + businessInviteId, {
+    method: 'DELETE',
+    headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(revokeBusinessInvite.status, 200, 'Business owner may revoke a pending invitation.');
+  const revokedBusinessInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + businessInviteToken);
+  assert.equal(revokedBusinessInviteInfo.status, 404, 'A revoked business invitation cannot be inspected or accepted.');
+
+  const manufacturerUsers = await smokeFetch(baseUrl + '/api/manufacturer/users', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerUsers.status, 200, 'Manufacturer owner may list team memberships.');
+  const manufacturerUserRows = await manufacturerUsers.json();
+  assert.ok(manufacturerUserRows.some((member) => member.role === 'owner'), 'The manufacturer owner must be represented in the team list.');
+
+  const teamInviteResponse = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_viewer', expiresInHours: 24 }),
+  });
+  assert.equal(teamInviteResponse.status, 201, 'Manufacturer owner may create an expiring role-based team invitation.');
+  const teamInvite = await teamInviteResponse.json();
+  const teamInviteToken = new URL(teamInvite.inviteUrl).pathname.split('/').pop();
+  assert.match(teamInviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Team invitation token must be high entropy.');
+  const teamInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + teamInviteToken);
+  assert.equal(teamInviteInfo.status, 200, 'A valid team invitation may be inspected without a session.');
+  const teamInviteDetails = await teamInviteInfo.json();
+  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer');
+  assert.equal(teamInviteDetails.role, 'manufacturer_viewer');
+  assert.equal(teamInviteDetails.roleLabel, 'Lector del taller');
+
+  const pendingInvites = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(pendingInvites.status, 200, 'Manufacturer owner may list pending team invitations.');
+  const pendingInviteRows = await pendingInvites.json();
+  const pendingInviteId = pendingInviteRows.find((invite) => invite.role === 'viewer')?.id;
+  assert.ok(pendingInviteId, 'Pending invitations must expose revocable IDs without exposing raw tokens.');
+
+  const viewerCannotListInvites = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    headers: sessionHeaders(manufacturerViewerToken),
+  });
+  assert.equal(viewerCannotListInvites.status, 403, 'Manufacturer viewers must not list team invitations.');
+
+
+
+  const invalidTeamRole = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_admin', expiresInHours: 24 }),
+  });
+  assert.equal(invalidTeamRole.status, 400, 'Invitations must not allow self-assigned owner or platform roles.');
+
+  const viewerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
+    headers: sessionHeaders(manufacturerViewerToken),
+  });
+  assert.equal(viewerSummary.status, 200, 'Manufacturer viewer may read the dashboard summary.');
+
+  const viewerCannotCreateBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ name: 'Viewer should not create', email: 'viewer-create@example.test', phone: '+54 11 5555 1111', category: 'Comercio', reviewUrl: targetUrl }),
+  });
+  assert.equal(viewerCannotCreateBusiness.status, 403, 'Manufacturer viewer must not create businesses.');
+
+  const viewerCannotInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_viewer', expiresInHours: 24 }),
+  });
+  assert.equal(viewerCannotInvite.status, 403, 'Manufacturer viewer must not create team invitations.');
+
+  const inviteCodeRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'invitee@example.test', name: 'QA Invitee', invitationToken: teamInviteToken }),
+  });
+  assert.equal(inviteCodeRequest.status, 503, 'A valid invitation reaches email delivery; local smoke has no Resend secret.');
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM tenant_invitations WHERE token_hash = '" + hash(teamInviteToken) + "' AND used_at IS NULL AND revoked_at IS NULL) = 1 THEN 'PASS' ELSE 'FAIL' END;");
+
+  const revokeTeamInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations/' + pendingInviteId, {
+    method: 'DELETE',
+    headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(revokeTeamInvite.status, 200, 'Manufacturer owner may revoke an unused invitation from its own tenant.');
+  queryHasPass("SELECT CASE WHEN (SELECT revoked_at FROM tenant_invitations WHERE id = '" + pendingInviteId + "') IS NOT NULL THEN 'PASS' ELSE 'FAIL' END;");
+  const revokedInviteRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'invitee@example.test', name: 'QA Invitee', invitationToken: teamInviteToken }),
+  });
+  assert.equal(revokedInviteRequest.status, 404, 'A revoked invitation must no longer issue email verification codes.');
 
 
   const manufacturerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
@@ -297,8 +510,13 @@ try {
   });
   assert.equal(manufacturerSummary.status, 200, 'Manufacturer admin may read its summary.');
   const manufacturerStats = await manufacturerSummary.json();
-  assert.equal(manufacturerStats.businessesCount, 1, 'Manufacturer summary counts only linked businesses.');
-  assert.equal(manufacturerStats.activeCartelesCount, 1, 'Manufacturer summary counts only its active cartels.');
+  assert.equal(manufacturerStats.businessesCount, 2, 'Manufacturer summary counts only linked businesses.');
+  assert.equal(manufacturerStats.activeCartelesCount, 2, 'Manufacturer summary counts only its active cartels.');
+  assert.equal(manufacturerStats.scans30d, 2, 'Manufacturer analytics count real scans from its own network only.');
+  assert.equal(manufacturerStats.qrScans30d, 1, 'Manufacturer analytics separate QR scans.');
+  assert.equal(manufacturerStats.nfcScans30d, 1, 'Manufacturer analytics separate NFC scans.');
+  assert.equal(manufacturerStats.topCartel?.name, 'QA Manufacturer Cartel', 'Manufacturer analytics identify the most scanned cartel.');
+  assert.ok(manufacturerStats.scansByDay.length >= 1, 'Manufacturer analytics include a daily scan series.');
   assert.equal(manufacturerStats.mrr, null, 'Manufacturer MRR must remain unavailable until billing data exists.');
 
   const manufacturerBusinesses = await smokeFetch(baseUrl + '/api/manufacturer/businesses?manufacturerId=qa-other-tenant', {
@@ -306,7 +524,7 @@ try {
   });
   assert.equal(manufacturerBusinesses.status, 200, 'Manufacturer admin may list linked businesses.');
   const manufacturerBusinessRows = await manufacturerBusinesses.json();
-  assert.deepEqual(manufacturerBusinessRows.map((business) => business.id), ['qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
+  assert.deepEqual(manufacturerBusinessRows.map((business) => business.id).sort(), ['qa-risk-tenant', 'qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
 
 
   const pauseLinkedBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
@@ -336,16 +554,16 @@ try {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerStands.status, 200, 'Manufacturer admin may list its own produced cartels.');
-  assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id), ['qa-mfg-cartel'], 'Manufacturer cartel list must be tenant-scoped.');
+  assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id).sort(), ['qa-mfg-cartel', 'qa-risk-cartel'], 'Manufacturer cartel list must include every cartel in its authenticated network and exclude foreign manufacturers.');
 
   const manufacturerAtRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk?manufacturerId=qa-other-tenant', {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerAtRisk.status, 200, 'Manufacturer admin may read at-risk business metrics.');
-  assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-smoke-tenant'], 'At-risk metrics must use authenticated manufacturer scope.');
+  assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-risk-tenant'], 'At-risk metrics must use authenticated manufacturer scope and exclude recently scanned businesses.');
 
   const businessCannotReadManufacturer = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
-    headers: sessionHeaders(ownerToken),
+    headers: sessionHeaders(otherToken),
   });
   assert.equal(businessCannotReadManufacturer.status, 403, 'Business owner must not access manufacturer endpoints.');
 
@@ -402,6 +620,51 @@ try {
     headers: sessionHeaders(ownerToken),
   });
   assert.equal(adminDenied.status, 403, 'Business owner must not access platform administration.');
+
+  const adminStatsDenied = await smokeFetch(baseUrl + '/api/admin/stats', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(adminStatsDenied.status, 403, 'Business owner must not access platform-wide metrics.');
+
+  const adminStatsResponse = await smokeFetch(baseUrl + '/api/admin/stats', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminStatsResponse.status, 200, 'Platform admin may read real platform metrics.');
+  const platformStats = await adminStatsResponse.json();
+  assert.ok(platformStats.totalScans >= 2, 'Platform scan totals must include real non-test scans.');
+  assert.ok(platformStats.qrScans >= 1 && platformStats.nfcScans >= 1, 'Platform metrics must split QR and NFC scans.');
+  assert.equal(platformStats.monthlyRevenueArs, null, 'Platform revenue must remain unavailable without a billing ledger.');
+  assert.equal(platformStats.annualizedRevenueArs, null, 'ARR must remain unavailable without a billing ledger.');
+  assert.equal(platformStats.uptimePercentage, null, 'Historical uptime must remain unavailable without monitoring data.');
+  assert.equal(platformStats.linkHealthPercentage, null, 'Link health must remain unavailable without a real crawler metric.');
+  assert.equal(platformStats.manufacturers[0]?.monthlyFeeArs, null, 'Manufacturer fees must not be fabricated.');
+
+  const adminHealthDenied = await smokeFetch(baseUrl + '/api/admin/health/details', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(adminHealthDenied.status, 403, 'Business owner must not access platform health diagnostics.');
+
+  const adminHealthResponse = await smokeFetch(baseUrl + '/api/admin/health/details', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminHealthResponse.status, 200, 'Platform admin may run read-only health checks.');
+  const platformHealth = await adminHealthResponse.json();
+  assert.equal(platformHealth.find((item) => item.category === 'database')?.status, 'operational', 'D1 health check must execute a real query.');
+  assert.equal(platformHealth.find((item) => item.name === 'Almacenamiento KV')?.status, 'operational', 'KV health check must execute a real read.');
+  assert.equal(platformHealth[0]?.uptime90d, null, 'Health checks must not invent historical uptime.');
+
+  const adminHealthSummary = await smokeFetch(baseUrl + '/api/admin/health', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminHealthSummary.status, 200);
+  assert.equal((await adminHealthSummary.json()).uptime, null, 'Admin health summary must not claim historical uptime.');
+
+  const adminDiagnostic = await smokeFetch(baseUrl + '/api/admin/health/diagnostic', {
+    method: 'POST',
+    headers: sessionHeaders(adminToken, true),
+  });
+  assert.equal(adminDiagnostic.status, 200, 'Platform admin may execute the read-only diagnostics endpoint.');
+
 
   const adminTenants = await smokeFetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(adminToken),
