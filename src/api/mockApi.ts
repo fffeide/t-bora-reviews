@@ -273,7 +273,7 @@ class MockApiImpl implements ToqueApi {
     return { user, tenant };
   }
 
-  async requestEmailCode(_email: string): Promise<{ success: boolean; message?: string }> {
+  async requestEmailCode(_email: string, _options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
     return { success: true, message: 'Código de demostración enviado.' };
   }
 
