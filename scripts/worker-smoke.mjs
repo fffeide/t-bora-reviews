@@ -368,7 +368,9 @@ try {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(pendingInvites.status, 200, 'Manufacturer owner may list pending team invitations.');
-  assert.ok((await pendingInvites.json()).some((invite) => invite.id), 'Pending invitations must expose revocable IDs without exposing raw tokens.');
+  const pendingInviteRows = await pendingInvites.json();
+  const pendingInviteId = pendingInviteRows.find((invite) => invite.role === 'viewer')?.id;
+  assert.ok(pendingInviteId, 'Pending invitations must expose revocable IDs without exposing raw tokens.');
 
 
   const invalidTeamRole = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
@@ -405,11 +407,18 @@ try {
   assert.equal(inviteCodeRequest.status, 503, 'A valid invitation reaches email delivery; local smoke has no Resend secret.');
   queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM tenant_invitations WHERE token_hash = '" + hash(teamInviteToken) + "' AND used_at IS NULL AND revoked_at IS NULL) = 1 THEN 'PASS' ELSE 'FAIL' END;");
 
-  const revokeTeamInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations/' + teamInviteDetails.id, {
+  const revokeTeamInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations/' + pendingInviteId, {
     method: 'DELETE',
     headers: sessionHeaders(manufacturerToken, true),
   });
-  assert.equal(revokeTeamInvite.status, 404, 'The invitation detail response intentionally does not expose its internal ID; revocation requires a listed invitation ID.');
+  assert.equal(revokeTeamInvite.status, 200, 'Manufacturer owner may revoke an unused invitation from its own tenant.');
+  queryHasPass("SELECT CASE WHEN (SELECT revoked_at FROM tenant_invitations WHERE id = '" + pendingInviteId + "') IS NOT NULL THEN 'PASS' ELSE 'FAIL' END;");
+  const revokedInviteRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'invitee@example.test', name: 'QA Invitee', invitationToken: teamInviteToken }),
+  });
+  assert.equal(revokedInviteRequest.status, 404, 'A revoked invitation must no longer issue email verification codes.');
 
 
   const manufacturerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
