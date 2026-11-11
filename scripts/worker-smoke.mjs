@@ -7,11 +7,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const loginSource = readFileSync(new URL('../src/features/auth/LoginView.tsx', import.meta.url), 'utf8');
 const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.tsx', import.meta.url), 'utf8');
+const invitationSource = readFileSync(new URL('../src/features/auth/InvitationAcceptView.tsx', import.meta.url), 'utf8');
+const manufacturerStaffSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerStaffView.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
 assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
 assert.ok(loginSource.includes('autoComplete="one-time-code"'), 'OTP input must support native one-time-code autofill.');
 assert.ok(loginSource.includes('requestEmailCode') && loginSource.includes('verifyEmailCode'), 'Login must use email code authentication.');
+assert.ok(invitationSource.includes('autoComplete="one-time-code"'), 'Team invitation acceptance must support native OTP autofill.');
+assert.ok(invitationSource.includes('invitationToken') && invitationSource.includes('verifyEmailCode'), 'Invitation acceptance must verify email codes against the invitation flow.');
+assert.ok(manufacturerStaffSource.includes('expiresInHours') && manufacturerStaffSource.includes('createManufacturerInvite'), 'Manufacturer team invites must have a role and explicit expiry.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -53,6 +58,7 @@ const staffToken = randomBytes(32).toString('base64url');
 const otherToken = randomBytes(32).toString('base64url');
 const adminToken = randomBytes(32).toString('base64url');
 const manufacturerToken = randomBytes(32).toString('base64url');
+const manufacturerViewerToken = randomBytes(32).toString('base64url');
 const deletionToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
@@ -121,18 +127,21 @@ wrangler([
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
     "('qa-other-owner', 'other@example.test', 'QA Other Owner', NULL, datetime('now'), 'active'), " +
-     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'); " +
+     "('qa-manufacturer-user', 'factory@example.test', 'QA Manufacturer User', NULL, datetime('now'), 'active'), " +
+    "('qa-manufacturer-viewer', 'factory-viewer@example.test', 'QA Manufacturer Viewer', NULL, datetime('now'), 'active'); " +
   "INSERT INTO memberships (user_id, tenant_id, role) VALUES " +
     "('qa-owner', 'qa-smoke-tenant', 'business_owner'), " +
     "('qa-owner', 'qa-zzz-tenant', 'business_owner'), " +
     "('qa-staff', 'qa-smoke-tenant', 'business_staff'), " +
     "('qa-other-owner', 'qa-other-tenant', 'business_owner'), " +
-     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'); " +
+     "('qa-manufacturer-user', 'qa-manufacturer', 'manufacturer_admin'), " +
+    "('qa-manufacturer-viewer', 'qa-manufacturer', 'manufacturer_viewer'); " +
   "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES " +
     "('" + hash(ownerToken) + "', 'qa-owner', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(staffToken) + "', 'qa-staff', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(otherToken) + "', 'qa-other-owner', 'qa-other-tenant', datetime('now', '+1 hour')), " +
-   "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', 'qa-manufacturer', datetime('now', '+1 hour')); " +
+   "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', 'qa-manufacturer', datetime('now', '+1 hour')), " +
+   "('" + hash(manufacturerViewerToken) + "', 'qa-manufacturer-viewer', 'qa-manufacturer', datetime('now', '+1 hour')); " +
   "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
    "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
@@ -307,6 +316,63 @@ try {
   assert.equal(switchBack.status, 200, 'The user may switch back to the original tenant.');
 
 
+
+  const manufacturerUsers = await smokeFetch(baseUrl + '/api/manufacturer/users', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(manufacturerUsers.status, 200, 'Manufacturer owner may list team memberships.');
+  const manufacturerUserRows = await manufacturerUsers.json();
+  assert.ok(manufacturerUserRows.some((member) => member.role === 'owner'), 'The manufacturer owner must be represented in the team list.');
+
+  const teamInviteResponse = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_viewer', expiresInHours: 24 }),
+  });
+  assert.equal(teamInviteResponse.status, 201, 'Manufacturer owner may create an expiring role-based team invitation.');
+  const teamInvite = await teamInviteResponse.json();
+  const teamInviteToken = new URL(teamInvite.inviteUrl).pathname.split('/').pop();
+  assert.match(teamInviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Team invitation token must be high entropy.');
+  const teamInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + teamInviteToken);
+  assert.equal(teamInviteInfo.status, 200, 'A valid team invitation may be inspected without a session.');
+  const teamInviteDetails = await teamInviteInfo.json();
+  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer');
+  assert.equal(teamInviteDetails.role, 'manufacturer_viewer');
+  assert.equal(teamInviteDetails.roleLabel, 'Lector del taller');
+
+  const invalidTeamRole = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_admin', expiresInHours: 24 }),
+  });
+  assert.equal(invalidTeamRole.status, 400, 'Invitations must not allow self-assigned owner or platform roles.');
+
+  const viewerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
+    headers: sessionHeaders(manufacturerViewerToken),
+  });
+  assert.equal(viewerSummary.status, 200, 'Manufacturer viewer may read the dashboard summary.');
+
+  const viewerCannotCreateBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ name: 'Viewer should not create', email: 'viewer-create@example.test', phone: '+54 11 5555 1111', category: 'Comercio', reviewUrl: targetUrl }),
+  });
+  assert.equal(viewerCannotCreateBusiness.status, 403, 'Manufacturer viewer must not create businesses.');
+
+  const viewerCannotInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ role: 'manufacturer_viewer', expiresInHours: 24 }),
+  });
+  assert.equal(viewerCannotInvite.status, 403, 'Manufacturer viewer must not create team invitations.');
+
+  const inviteCodeRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'invitee@example.test', name: 'QA Invitee', invitationToken: teamInviteToken }),
+  });
+  assert.equal(inviteCodeRequest.status, 503, 'A valid invitation reaches email delivery; local smoke has no Resend secret.');
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM tenant_invitations WHERE token_hash = '" + hash(teamInviteToken) + "' AND used_at IS NULL AND revoked_at IS NULL) = 1 THEN 'PASS' ELSE 'FAIL' END;");
 
   const manufacturerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
     headers: sessionHeaders(manufacturerToken),
