@@ -62,15 +62,19 @@ export const LandingView: React.FC = () => {
           <div className="tb-demo-phone-wrap">
             <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA · NO REGISTRA ESCANEOS REALES</div>
             <div className="tb-phone"><div className="tb-phone-status"><span>9:41</span><span>●●●　▰</span></div>
-              {demoStep === 'card' ? <div className="tb-phone-card">
-                <div className="tb-sample-store"><span className="tb-sample-logo">CJ</span><span><b>Café Jacarandá</b><small>Comercio de ejemplo</small></span></div>
-                <div className="tb-phone-instruction">¿Nos dejás tu opinión?</div><div className="tb-phone-stars">★★★★★</div>
-                <button className="tb-scan-target" onClick={()=>setDemoStep('redirect')} type="button"><Radio size={35}/><b>Apoyá tu celular</b><small>o escaneá el código QR</small></button>
-                <div className="tb-phone-qr"><QrCode size={42}/><span>Escaneá con la cámara</span></div>
-                <button className="tb-phone-demo-button" onClick={()=>setDemoStep('redirect')} type="button">Simular escaneo <ArrowRight size={15}/></button>
+              {demoStep === 'card' ? <div className="tb-camera-screen">
+                <div className="tb-camera-top"><span>Cámara</span><span>●　◉　⚙</span></div>
+                <div className="tb-camera-view">
+                  <div className="tb-camera-focus"><span className="tb-sample-logo">CJ</span><b>Café Jacarandá</b><small>Cartel de ejemplo · QR + NFC</small></div>
+                  <div className="tb-camera-corners"/>
+                  <div className="tb-camera-scanline"/>
+                </div>
+                <div className="tb-camera-detected"><QrCode size={18}/><span><b>Enlace detectado</b><small>reviews.tabora.ar/r/demo</small></span></div>
+                <button className="tb-phone-demo-button" onClick={()=>setDemoStep('redirect')} type="button">Abrir enlace <ArrowRight size={15}/></button>
+                <p className="tb-camera-note">En NFC, esta pantalla se abre directamente.</p>
               </div> : <div className="tb-redirect-screen">
                 <div className="tb-redirect-logo"><span>tábora</span><small>Carteles inteligentes y reseñas en Google</small></div>
-                <div className="tb-scan-loader"><ScanLine size={36}/></div><h3>Abriendo Google Reseñas</h3><p>Café Jacarandá · Redirigiendo...</p>
+                <div className="tb-scan-loader"><ScanLine size={36}/></div><h3>Abriendo Google Reseñas</h3><p>Cartel inicial · Café Jacarandá · Redirigiendo...</p>
                 <div className="tb-progress"><i/></div><div className="tb-redirect-foot"><ShieldCheck size={14}/> Redirección de Tábora Reviews</div>
                 <button className="tb-phone-demo-button" onClick={()=>setDemoStep('card')} type="button">Probar de nuevo <RefreshCw size={14}/></button>
               </div>}
