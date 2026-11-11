@@ -1490,11 +1490,6 @@ class MockApiImpl implements ToqueApi {
     const carteles = this.db.carteles;
     const activeCarteles = carteles.filter(c => c.status === 'active').length;
 
-    // Recaudación real en base a planes
-    // Fabricante Demo = $24.899/mes + 12 comercios ($11.899/mes promedio facturado o cuota de servicio)
-    const mrr = 24899 + (businesses.length * 11899);
-    const arr = mrr * 12;
-
     return {
       totalScans,
       nfcScans,
@@ -1503,12 +1498,12 @@ class MockApiImpl implements ToqueApi {
       totalBusinesses: businesses.length,
       totalCarteles: carteles.length,
       activeCarteles,
-      monthlyRevenueArs: mrr,
-      annualizedRevenueArs: arr,
-      openIncidents: 0,
-      linkHealthPercentage: 99.4,
-      avgRedirectLatencyMs: 42,
-      uptimePercentage: 99.98,
+      monthlyRevenueArs: null,
+      annualizedRevenueArs: null,
+      openIncidents: null,
+      linkHealthPercentage: null,
+      avgRedirectLatencyMs: null,
+      uptimePercentage: null,
       manufacturers: manufacturers.map(m => ({
         id: m.id,
         name: m.name,
@@ -1516,9 +1511,9 @@ class MockApiImpl implements ToqueApi {
         contactEmail: m.contactEmail,
         businessesCount: businesses.filter(b => b.manufacturerId === m.id).length,
         cartelesCount: carteles.filter(c => c.manufacturerId === m.id).length,
-        monthlyFeeArs: 24899,
-        plan: 'Plan Taller 50',
-        health: 'excellent',
+        monthlyFeeArs: null,
+        plan: null,
+        health: 'unknown',
         createdAt: m.createdAt,
       })),
       recentIncidents: [
@@ -1545,57 +1540,11 @@ class MockApiImpl implements ToqueApi {
   }
 
   async getSystemHealth(): Promise<SystemHealthItem[]> {
-    return [
-      {
-        name: 'Enrutador Edge & Redirección Dinámica (toque.ar/*)',
-        category: 'redirect',
-        status: 'operational',
-        latencyMs: 38,
-        uptime90d: 99.99,
-        description: 'Enrutamiento en menos de 50ms hacia fichas verificadas de Google Reviews.',
-      },
-      {
-        name: 'API Central & Persistencia Multi-Tenant',
-        category: 'core',
-        status: 'operational',
-        latencyMs: 44,
-        uptime90d: 99.98,
-        description: 'Base de datos replicada con separación estricta de fabricantes y comercios.',
-      },
-      {
-        name: 'Servicio de Códigos QR Vectoriales y SVG',
-        category: 'core',
-        status: 'operational',
-        latencyMs: 22,
-        uptime90d: 100,
-        description: 'Renderizado instantáneo en alta resolución para imprentas y grabadores.',
-      },
-      {
-        name: 'Crawler de Salud de Enlaces Google Reviews',
-        category: 'crawler',
-        status: 'operational',
-        latencyMs: 95,
-        uptime90d: 99.95,
-        description: 'Verificación periódica que detecta cambios de URLs y previene enlaces rotos.',
-      },
-      {
-        name: 'CDN y Servidor de Recursos Estáticos',
-        category: 'cdn',
-        status: 'operational',
-        latencyMs: 18,
-        uptime90d: 99.99,
-        description: 'Distribución ultrarrápida de interfaces y kits de impresión física.',
-      },
-    ];
+    return [];
   }
 
   async runSystemDiagnostic(): Promise<SystemHealthItem[]> {
-    const list = await this.getSystemHealth();
-    // Simular variación en tiempo real con latencias frescas
-    return list.map(item => ({
-      ...item,
-      latencyMs: Math.max(15, Math.round(item.latencyMs + (Math.random() * 8 - 4))),
-    }));
+    return [];
   }
 
   async adminListTenants(): Promise<Tenant[]> {
@@ -1615,12 +1564,12 @@ class MockApiImpl implements ToqueApi {
     return { success: true };
   }
 
-  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }> {
+  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }> {
     return {
       status: 'ok',
       kv: true,
       d1: true,
-      uptime: 99.98,
+      uptime: null,
     };
   }
 }
