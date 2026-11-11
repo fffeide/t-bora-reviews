@@ -49,14 +49,14 @@ import {
 import { Link } from 'react-router-dom';
 
 interface CardConfig {
-  id: 'scans_today' | 'potential_reviews' | 'active_carteles';
+  id: 'scans_today' | 'scans_week' | 'active_carteles';
   label: string;
   visible: boolean;
 }
 
 const DEFAULT_CARDS: CardConfig[] = [
   { id: 'scans_today', label: 'Escaneos hoy', visible: true },
-  { id: 'potential_reviews', label: 'Reseñas potenciales esta semana', visible: true },
+  { id: 'scans_week', label: 'Escaneos esta semana', visible: true },
   { id: 'active_carteles', label: 'Carteles activos', visible: true },
 ];
 
@@ -103,7 +103,8 @@ export const BusinessDashboard: React.FC = () => {
     const saved = localStorage.getItem(`toque_cards_order_${businessId}`);
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved) as CardConfig[];
+        return parsed.map((card) => card.id === ('potential_reviews' as CardConfig['id']) ? { ...card, id: 'scans_week', label: 'Escaneos esta semana' } : card);
       } catch {
         // fallback
       }
@@ -707,7 +708,7 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <p className="text-xs text-white/70 leading-relaxed">
-              Calculamos <strong className="text-white">1 reseña cada ~{calibrationFactor} toques</strong>. Podés ingresar cuántas opiniones reales sumaste esta semana para recalibrar automáticamente la fórmula.
+              Es una <strong className="text-white">estimación orientativa</strong>, no un conteo de reseñas confirmadas. Podés ingresar cuántas opiniones reales sumaste esta semana para ajustar la referencia.
             </p>
 
             <form onSubmit={handleSaveCalibration} className="mt-4 space-y-3">
