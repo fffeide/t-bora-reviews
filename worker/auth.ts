@@ -405,9 +405,20 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'email_code_verify')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const challenge = await (c.env.DB.prepare(
-      "SELECT id, user_id, code_hash, attempts, invitation_id FROM email_otp_challenges WHERE email = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
-    ).bind(email).first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number; invitation_id: string | null } | null>);
+    const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+    let challengeQuery = c.env.DB.prepare(
+      "SELECT id, user_id, code_hash, attempts, invitation_id FROM email_otp_challenges WHERE email = ? AND invitation_id IS NULL AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(email);
+    if (invitationToken) {
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+        return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+      }
+      const invitationHash = await sha256(invitationToken);
+      challengeQuery = c.env.DB.prepare(
+        "SELECT ch.id, ch.user_id, ch.code_hash, ch.attempts, ch.invitation_id FROM email_otp_challenges ch JOIN tenant_invitations i ON i.id = ch.invitation_id WHERE ch.email = ? AND i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > datetime('now') AND ch.used_at IS NULL AND ch.expires_at > datetime('now') ORDER BY ch.created_at DESC LIMIT 1",
+      ).bind(email, invitationHash);
+    }
+    const challenge = await (challengeQuery.first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number; invitation_id: string | null } | null>);
     if (!challenge || challenge.attempts >= 5) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     const suppliedHash = await emailCodeHash(c.env, challenge.id, code);
     if (suppliedHash !== challenge.code_hash) {
