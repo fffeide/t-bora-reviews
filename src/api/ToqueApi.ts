@@ -205,5 +205,5 @@ export interface ToqueApi {
   adminListTenants?(): Promise<Tenant[]>;
   adminSuspendTenant?(id: string): Promise<{ success: boolean }>;
   adminRestoreTenant?(id: string): Promise<{ success: boolean }>;
-  adminHealth?(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }>;
+  adminHealth?(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }>;
 }
