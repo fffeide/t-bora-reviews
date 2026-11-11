@@ -89,8 +89,7 @@ export class FirestoreApiAdapter implements ToqueApi {
     const result = await this.loginDirect('demo@tabora.test', data.type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner');
     const tenant = { ...result.tenant, id: `tenant-${Date.now()}`, type: data.type, name: data.name, contactEmail: result.user.email, phone: data.phone || '' };
     const user = { ...result.user, tenantId: tenant.id };
-    this.currentUser = { user, tenant };
-    this.saveSession();
+    this.setLocalUser({ user, tenant });
     return { user, tenant };
   }
 
