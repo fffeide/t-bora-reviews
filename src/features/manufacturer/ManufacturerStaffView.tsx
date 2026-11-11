@@ -6,7 +6,7 @@
  * - Alta y baja de colaboradores
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
@@ -21,6 +21,8 @@ import {
   Trash2,
   Copy,
   AlertTriangle,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 
 interface ManufacturerStaffViewProps {
@@ -42,6 +44,24 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiresAt, setInviteExpiresAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingInvites, setPendingInvites] = useState<Array<{ id: string; role: 'admin' | 'viewer'; expiresAt: string; createdAt: string }>>([]);
+  const [loadingInvites, setLoadingInvites] = useState(false);
+
+  const refreshInvites = useCallback(async () => {
+    if (!api.listManufacturerInvites) return;
+    setLoadingInvites(true);
+    try {
+      setPendingInvites(await api.listManufacturerInvites(manufacturerId));
+    } catch {
+      toastError('No pudimos cargar las invitaciones', 'Actualizá la pantalla e intentá nuevamente.');
+    } finally {
+      setLoadingInvites(false);
+    }
+  }, [manufacturerId, toastError]);
+
+  useEffect(() => {
+    void refreshInvites();
+  }, [refreshInvites]);
 
   const hasBackupAdmin = staff.some((s) => s.isBackupAdmin || (s.role === 'admin' && staff.length > 1));
 
@@ -53,6 +73,7 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
       const result = await api.createManufacturerInvite(manufacturerId, { role, expiresInHours });
       setInviteUrl(result.inviteUrl);
       setInviteExpiresAt(result.expiresAt);
+      await refreshInvites();
       success('Enlace creado', 'Compartilo con la persona que querés sumar al taller.');
     } catch (err) {
       toastError('No se pudo crear el enlace', err instanceof Error ? err.message : 'Error');
@@ -68,6 +89,17 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
       success('Enlace copiado', 'Ya podés compartirlo por WhatsApp o correo.');
     } catch {
       toastError('No se pudo copiar', 'Seleccioná y copiá el enlace manualmente.');
+    }
+  };
+
+  const handleRevokeInvite = async (invitationId: string) => {
+    try {
+      if (!api.revokeManufacturerInvite) throw new Error('La revocación de invitaciones no está disponible.');
+      await api.revokeManufacturerInvite(manufacturerId, invitationId);
+      setPendingInvites((items) => items.filter((item) => item.id !== invitationId));
+      success('Invitación revocada', 'Ese enlace ya no permite ingresar al taller.');
+    } catch (err) {
+      toastError('No se pudo revocar', err instanceof Error ? err.message : 'Intentá nuevamente.');
     }
   };
 
@@ -181,6 +213,34 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
           </Card>
         ))}
       </div>
+
+      <section className="space-y-3" aria-label="Invitaciones pendientes">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold text-[var(--text-main)]">Invitaciones pendientes</h3>
+            <p className="text-micro text-[var(--text-muted)]">Podés revocar un enlace antes de que sea utilizado.</p>
+          </div>
+          <button type="button" onClick={() => void refreshInvites()} className="text-xs text-[var(--brand)] hover:underline" disabled={loadingInvites}>
+            {loadingInvites ? 'Actualizando…' : 'Actualizar'}
+          </button>
+        </div>
+        {pendingInvites.length === 0 ? (
+          <Card className="p-4 text-small text-[var(--text-muted)]">{loadingInvites ? 'Cargando invitaciones…' : 'No hay invitaciones pendientes.'}</Card>
+        ) : pendingInvites.map((invite) => (
+          <Card key={invite.id} className="p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-small font-semibold text-[var(--text-main)]">
+                <Clock className="w-4 h-4 text-[var(--brand)]" />
+                {invite.role === 'admin' ? 'Administrador' : 'Lector'}
+              </div>
+              <p className="text-micro text-[var(--text-muted)] mt-1">Vence: {new Date(invite.expiresAt).toLocaleString('es-AR')}</p>
+            </div>
+            <button type="button" onClick={() => void handleRevokeInvite(invite.id)} className="inline-flex items-center gap-1.5 text-xs text-[var(--coral)] hover:underline shrink-0">
+              <XCircle className="w-4 h-4" /> Revocar
+            </button>
+          </Card>
+        ))}
+      </section>
 
       {/* MODAL AGREGAR USUARIO */}
       <Dialog
