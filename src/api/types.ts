@@ -216,8 +216,8 @@ export interface CartelDetailStats {
   cartel: Cartel;
   totalScans: number;
   monthScans: number;
-  nfcScans: number;
-  qrScans: number;
+  nfcScans: number | null;
+  qrScans: number | null;
   peakHour: string; // ej. "13:30 h y 21:00 h"
   peakDay: string;  // ej. "Viernes y Sábados"
   privacyMessage: string;
@@ -374,9 +374,9 @@ export interface BatchImportRow {
 export interface SystemHealthItem {
   name: string;
   category: 'core' | 'redirect' | 'database' | 'crawler' | 'cdn';
-  status: 'operational' | 'degraded' | 'outage';
-  latencyMs: number;
-  uptime90d: number;
+  status: 'operational' | 'degraded' | 'outage' | 'unknown';
+  latencyMs: number | null;
+  uptime90d: number | null;
   description: string;
 }
 
@@ -388,12 +388,12 @@ export interface PlatformStats {
   totalBusinesses: number;
   totalCarteles: number;
   activeCarteles: number;
-  monthlyRevenueArs: number;
-  annualizedRevenueArs: number;
-  openIncidents: number;
-  linkHealthPercentage: number;
-  avgRedirectLatencyMs: number;
-  uptimePercentage: number;
+  monthlyRevenueArs: number | null;
+  annualizedRevenueArs: number | null;
+  openIncidents: number | null;
+  linkHealthPercentage: number | null;
+  avgRedirectLatencyMs: number | null;
+  uptimePercentage: number | null;
   manufacturers: Array<{
     id: string;
     name: string;
@@ -401,9 +401,9 @@ export interface PlatformStats {
     contactEmail: string;
     businessesCount: number;
     cartelesCount: number;
-    monthlyFeeArs: number;
-    plan: string;
-    health: 'healthy' | 'at_risk' | 'excellent';
+    monthlyFeeArs: number | null;
+    plan: string | null;
+    health: 'healthy' | 'at_risk' | 'excellent' | 'unknown';
     createdAt: string;
   }>;
   recentIncidents: Array<{
