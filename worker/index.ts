@@ -368,6 +368,11 @@ async function businessIdentity(c: any) {
 }
 
 
+async function businessOwnerIdentity(c: any) {
+  const user = await businessIdentity(c);
+  return user?.role === 'business_owner' ? user : null;
+}
+
 async function manufacturerIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
   if (!user || !['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role) || user.tenant_type !== 'manufacturer') return null;
@@ -383,6 +388,59 @@ async function manufacturerAdminIdentity(c: any) {
   const user = await manufacturerIdentity(c);
   return user?.role === 'manufacturer_admin' ? user : null;
 }
+
+// Invitaciones de equipo para comercios. El titular define el rol; nunca se acepta tenant/role arbitrario.
+app.post('/api/business/users/invitations', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede invitar colaboradores.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const expiresInHours = Number(body?.expiresInHours);
+  if (body?.role !== 'business_staff' || ![0.25, 1, 24, 72, 168].includes(expiresInHours)) {
+    return c.json({ error: { code: 'INVALID_INVITATION', message: 'Elegí un vencimiento válido para la invitación.' } }, 400);
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, 'business_staff', ?, datetime('now', ?))
+  `).bind(invitationId, user.tenant_id, user.id, tokenHash, `+${expiresInHours * 60} minutes`).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\\/$/, '');
+  return c.json({
+    success: true,
+    inviteUrl: `${baseUrl}/invitacion/${token}`,
+    expiresAt: new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString(),
+    role: 'business_staff',
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/business/users/invitations', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del comercio.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT id, expires_at, created_at
+    FROM tenant_invitations
+    WHERE tenant_id = ? AND role = 'business_staff' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    ORDER BY created_at DESC LIMIT 50
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id, role: 'staff', expiresAt: row.expires_at, createdAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/business/users/invitations/:id', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del comercio.' } }, 403);
+  const result = await c.env.DB.prepare(`
+    UPDATE tenant_invitations SET revoked_at = datetime('now')
+    WHERE id = ? AND tenant_id = ? AND role = 'business_staff'
+      AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+  `).bind(c.req.param('id'), user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'La invitación no existe, venció o ya fue utilizada.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
 
 // Invitaciones de equipo: rol, tenant y vencimiento quedan definidos en el servidor.
 app.get('/api/manufacturer/users', async (c) => {
