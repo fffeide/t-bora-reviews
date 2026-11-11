@@ -13,6 +13,8 @@ const landingSource = readFileSync(new URL('../src/features/public/LandingView.t
 const landingStyles = readFileSync(new URL('../src/styles/landing-tabora.css', import.meta.url), 'utf8');
 const businessDashboardSource = readFileSync(new URL('../src/features/business/BusinessDashboard.tsx', import.meta.url), 'utf8');
 const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
+const mockApiSource = readFileSync(new URL('../src/api/mockApi.ts', import.meta.url), 'utf8');
+const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
 assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
@@ -28,6 +30,8 @@ assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must ne
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
 assert.ok(businessDashboardSource.includes('Escaneos · 30 días') && !businessDashboardSource.includes('24 días restantes'), 'Business dashboard must use measured scan metrics, not a hardcoded beta countdown.');
 assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
+assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
+assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
