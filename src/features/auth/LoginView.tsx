@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
+import { AuthShell } from '../../components/layout/AuthShell';
 import { BrandLogo } from '../../components/ui/Avatar';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -63,7 +64,7 @@ export const LoginView: React.FC = () => {
   };
 
   return (
-    <div className="aurora-stage min-h-screen flex items-center justify-center p-4 selection:bg-white/20 selection:text-white">
+    <AuthShell>
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-3">
           <div className="flex justify-center"><Link to="/" className="p-3 rounded-2xl bg-white/10 border border-white/20"><BrandLogo showToqueBadge={false}/></Link></div>
@@ -89,6 +90,6 @@ export const LoginView: React.FC = () => {
         </Card>
         <p className="text-center text-xs text-white/45">Tábora Reviews · Acceso seguro por correo</p>
       </div>
-    </div>
+    </AuthShell>
   );
 };
