@@ -23,6 +23,7 @@ import { BrandLogo } from '../../components/ui/Avatar';
 import { BusinessOnboardingModal } from './BusinessOnboardingModal';
 import { GoogleBusinessConnectionCard } from './GoogleBusinessConnectionCard';
 import { ManufacturerNetworkSection } from '../manufacturer/ManufacturerNetworkSection';
+import { BusinessTeamInvitations } from './BusinessTeamInvitations';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import {
@@ -271,6 +272,8 @@ export const AccountView: React.FC = () => {
           Configuración visual, datos de contacto comercial y personalización de marca.
         </p>
       </div>
+
+      {!isManufacturer && user?.role === 'business_owner' && <BusinessTeamInvitations />}
 
       {canCreateSpace && (
         <Card className="p-6 border-violet-300/20 bg-violet-500/10 backdrop-blur-md space-y-4">
