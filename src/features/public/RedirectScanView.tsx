@@ -1,5 +1,5 @@
 /**
- * Toque — Redireccionador Ultrarrápido de Escaneo y Telemetría (/r/:shortCode)
+ * Tábora Reviews — Redireccionador de escaneos de Escaneo y Telemetría (/r/:shortCode)
  * - Captura la mayor cantidad de datos en <40ms sin demorar la experiencia del cliente:
  *   dispositivo, sistema operativo, resolución, conexión, idioma, timezone, referrer, touch.
  * - Registra la telemetría en el sistema.
@@ -104,7 +104,7 @@ export const RedirectScanView: React.FC = () => {
         setTargetUrl(result.targetUrl);
         setStatus('redirecting');
 
-        // 3. Pausa breve para permitir ver Toque™ y la animación de recolección de datos
+        // 3. Pausa breve para permitir ver Tábora Reviews y la animación de recolección de datos
         await new Promise((resolve) => setTimeout(resolve, 850));
 
         if (result.targetUrl) {
@@ -152,11 +152,11 @@ export const RedirectScanView: React.FC = () => {
       </div>
 
       <div className="relative z-10 max-w-sm w-full p-8 rounded-3xl bg-[rgba(10,20,36,0.96)] border border-white/20 backdrop-blur-2xl text-center space-y-5 shadow-2xl">
-        {/* Marca Toque™ */}
+        {/* Marca Tábora Reviews */}
         <div className="flex flex-col items-center justify-center">
           <div className="flex items-center gap-2 mb-1">
             <span className="font-display text-2xl font-black tracking-tight text-white">
-              Toque™
+              Tábora Reviews
             </span>
           </div>
           <span className="text-[11px] font-medium text-white/60">
@@ -193,7 +193,7 @@ export const RedirectScanView: React.FC = () => {
 
         <div className="text-[10px] text-white/50 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-blue-300" />
-          <span>Redirección segura certificada por Toque</span>
+          <span>Redirección segura de Tábora Reviews</span>
         </div>
       </div>
     </div>
