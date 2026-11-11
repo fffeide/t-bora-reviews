@@ -1357,6 +1357,7 @@ export class FirestoreApiAdapter implements ToqueApi {
   // --- Plataforma & Estado del Sistema ---
   async getPlatformStats(): Promise<PlatformStats> {
     const businesses = await this.listBusinesses();
+    const manufacturers = await this.listManufacturers();
     const carteles = await this.listCarteles(undefined, false);
     const active = carteles.filter((c) => c.status === 'active').length;
     const scans = carteles.reduce((sum, c) => sum + (c.scansCount || 0), 0);
@@ -1365,7 +1366,7 @@ export class FirestoreApiAdapter implements ToqueApi {
       totalScans: scans,
       nfcScans: null,
       qrScans: null,
-      totalManufacturers: 1,
+      totalManufacturers: manufacturers.length,
       totalBusinesses: businesses.length,
       totalCarteles: carteles.length,
       activeCarteles: active,
