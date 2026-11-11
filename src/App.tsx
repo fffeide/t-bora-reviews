@@ -12,6 +12,7 @@ const LandingView = lazy(() => import('./features/public/LandingView').then(m =>
 const PricingView = lazy(() => import('./features/public/PricingView').then(m => ({ default: m.PricingView })));
 const LoginView = lazy(() => import('./features/auth/LoginView').then(m => ({ default: m.LoginView })));
 const RegisterView = lazy(() => import('./features/auth/RegisterView').then(m => ({ default: m.RegisterView })));
+const InvitationAcceptView = lazy(() => import('./features/auth/InvitationAcceptView').then(m => ({ default: m.InvitationAcceptView })));
 const ArrepentimientoView = lazy(() => import('./features/public/ArrepentimientoView').then(m => ({ default: m.ArrepentimientoView })));
 const UiGalleryView = lazy(() => import('./features/public/UiGalleryView').then(m => ({ default: m.UiGalleryView })));
 const LegalPageView = lazy(() => import('./features/public/LegalPageView').then(m => ({ default: m.LegalPageView })));
@@ -54,6 +55,7 @@ export default function App() {
               <Route path="/login" element={<LoginView />} />
               <Route path="/ingresar" element={<LoginView />} />
               <Route path="/registro" element={<RegisterView />} />
+              <Route path="/invitacion/:token" element={<InvitationAcceptView />} />
               <Route path="/comenzar" element={<RegisterView />} />
 
               {/* Redirección rápida de escaneo de cartel físico (/r/:shortCode) */}
