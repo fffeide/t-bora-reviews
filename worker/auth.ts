@@ -414,6 +414,47 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     }, 200, { 'Cache-Control': 'no-store' });
   });
 
+  app.post('/api/auth/create-tenant', async (c: any) => {
+    const current = await authenticateRequest(c.req.raw, c.env);
+    if (!current || !['business_owner', 'manufacturer_admin'].includes(current.role)) {
+      return jsonError(c, 403, 'TENANT_CREATION_DENIED', 'Solo el titular de un comercio o fabricante puede crear otro espacio.');
+    }
+    const body = await c.req.json().catch(() => null) as any;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const type = body?.type;
+    const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+    if (name.length < 2 || name.length > 100 || !['business', 'manufacturer'].includes(type) || phone.length > 32) {
+      return jsonError(c, 400, 'INVALID_TENANT', 'Revisá el nombre, tipo de espacio y teléfono.');
+    }
+
+    const tenantId = crypto.randomUUID();
+    const role = type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner';
+    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'espacio';
+    const slug = `${slugBase}-${tenantId.slice(0, 8)}`;
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
+        .bind(tenantId, type, name, slug, current.email, phone || null),
+      c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
+        .bind(current.id, tenantId, role),
+    ]);
+
+    const raw = cookieValue(c.req.raw, 'tabora_session');
+    if (!raw) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+    await c.env.DB.prepare("UPDATE sessions SET active_tenant_id = ? WHERE id_hash = ? AND user_id = ? AND expires_at > datetime('now')")
+      .bind(tenantId, await sha256(raw), current.id).run();
+
+    const created = await c.env.DB.prepare(`
+      SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
+             m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+      FROM users u JOIN memberships m ON m.user_id = u.id
+      JOIN tenants t ON t.id = m.tenant_id
+      WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
+    `).bind(current.id, tenantId).first() as AuthUserRow | null;
+    if (!created) return jsonError(c, 500, 'TENANT_CREATION_FAILED', 'No pudimos abrir el nuevo espacio.');
+    return c.json(publicIdentity(created), 201, { 'Cache-Control': 'no-store' });
+  });
+
   app.post('/api/auth/active-tenant', async (c: any) => {
     const current = await authenticateRequest(c.req.raw, c.env);
     if (!current) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
