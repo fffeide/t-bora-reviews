@@ -372,6 +372,12 @@ try {
   const pendingInviteId = pendingInviteRows.find((invite) => invite.role === 'viewer')?.id;
   assert.ok(pendingInviteId, 'Pending invitations must expose revocable IDs without exposing raw tokens.');
 
+  const viewerCannotListInvites = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    headers: sessionHeaders(manufacturerViewerToken),
+  });
+  assert.equal(viewerCannotListInvites.status, 403, 'Manufacturer viewers must not list team invitations.');
+
+
 
   const invalidTeamRole = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
     method: 'POST',
