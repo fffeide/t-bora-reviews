@@ -16,8 +16,29 @@ CREATE INDEX IF NOT EXISTS idx_tenant_invitations_tenant_created
 CREATE INDEX IF NOT EXISTS idx_tenant_invitations_expiry
   ON tenant_invitations(expires_at, used_at, revoked_at);
 
-ALTER TABLE email_otp_challenges
-  ADD COLUMN invitation_id TEXT REFERENCES tenant_invitations(id);
+-- Extend OTP purpose and bind invitation challenges to a single invitation.
+CREATE TABLE email_otp_challenges_new (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('verify','login','invite')),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0 AND attempts <= 5),
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  invitation_id TEXT REFERENCES tenant_invitations(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO email_otp_challenges_new
+  (id, user_id, email, code_hash, purpose, attempts, expires_at, used_at, created_at)
+  SELECT id, user_id, email, code_hash, purpose, attempts, expires_at, used_at, created_at
+  FROM email_otp_challenges;
+DROP TABLE email_otp_challenges;
+ALTER TABLE email_otp_challenges_new RENAME TO email_otp_challenges;
+CREATE INDEX IF NOT EXISTS idx_email_otp_email_expiry
+  ON email_otp_challenges(email, expires_at, used_at, created_at);
+CREATE INDEX IF NOT EXISTS idx_email_otp_user_created
+  ON email_otp_challenges(user_id, created_at);
 
 -- Extend membership roles without weakening the existing role allowlist.
 CREATE TABLE memberships_new (
