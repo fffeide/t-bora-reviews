@@ -67,8 +67,8 @@ export const LandingView: React.FC = () => {
       <section className="tb-section tb-problem"><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">EL PROBLEMA</span><h2>El que se enoja, escribe. El que la pasó bien, se va.</h2><p>Tu local labura bien, pero en Google parece que no. Casi nadie se acuerda de dejar su reseña cuando ya salió por la puerta.</p></div>
         <div className="tb-vs">
-          <article className="tb-stat tb-rv"><small>HOY</small><strong>Buscar, encontrar, escribir…</strong><p>Para opinar tienen que encontrar tu perfil y adivinar dónde. Muchos lo dejan para después, y ese después no llega.</p><div className="tb-bar"><i style={{ '--w': '14%' } as React.CSSProperties}/></div></article>
-          <article className="tb-stat tb-stat-hi tb-rv"><small>CON TÁBORA</small><strong>Un toque y estás en tu ficha</strong><p>El cartel está justo donde pagan. Sin buscar nada y sin instalar apps: el camino ya está servido.</p><div className="tb-bar"><i style={{ '--w': '82%' } as React.CSSProperties}/></div></article>
+          <article className="tb-stat tb-rv"><small>HOY</small><strong>Buscar, encontrar, escribir…</strong><p>Para opinar tienen que encontrar tu perfil y adivinar dónde. Muchos lo dejan para después, y ese después no llega.</p><div className="tb-bar tb-bar-14"><i/></div></article>
+          <article className="tb-stat tb-stat-hi tb-rv"><small>CON TÁBORA</small><strong>Un toque y estás en tu ficha</strong><p>El cartel está justo donde pagan. Sin buscar nada y sin instalar apps: el camino ya está servido.</p><div className="tb-bar tb-bar-82"><i/></div></article>
         </div><p className="tb-ilus">Gráfico ilustrativo. No son datos de clientes reales.</p>
       </div></section>
 
