@@ -483,7 +483,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
-    await issueSession(c, user.id, user.tenant_id);
+    await issueSession(c, user.id, user.tenant_id, user.role);
     return c.json(publicIdentity(user));
   });
 
