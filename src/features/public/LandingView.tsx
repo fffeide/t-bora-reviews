@@ -77,7 +77,7 @@ export const LandingView: React.FC = () => {
                 <div className="tb-camera-detected"><QrCode size={18}/><span><b>QR detectado</b><small>reviews.tabora.ar/r/•••••</small></span></div>
                 <button className="tb-phone-demo-button" onClick={()=>setDemoStep('redirect')} type="button">Abrir enlace <ArrowRight size={15}/></button>
                 <p className="tb-camera-note">Con NFC, el enlace se abre directamente.</p>
-              </div> : demoStep === 'redirect' ? <RedirectExperience compact cartelName="Mostrador" actionLabel="Continuar a Google Maps" onAction={()=>setDemoStep('google')}/> : <div className="tb-google-screen">
+              </div> : demoStep === 'redirect' ? <RedirectExperience compact cartelName="Mostrador" actionLabel="Ir a reseñas ahora" onAction={()=>setDemoStep('google')}/> : <div className="tb-google-screen">
                 <div className="tb-google-top"><span className="tb-google-g">G</span><b>Google Maps</b><span>⋮</span></div>
                 <div className="tb-google-map-art"><MapPin size={30}/><span>Av. de Mayo</span></div>
                 <div className="tb-google-place">
