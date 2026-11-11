@@ -12,13 +12,13 @@ export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children })
       <Link to="/" aria-label="Ir al inicio" className="relative z-10 inline-flex w-fit"><BrandLogo showToqueBadge={false} /></Link>
       <div className="relative z-10">
         <div className="auth-stars" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24" style={{ animationDelay: `${i * 0.25}s` }}><path d={STAR} /></svg>)}
+          {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24" ><path d={STAR} /></svg>)}
         </div>
         <h2 className="mt-7 text-4xl xl:text-5xl font-extrabold leading-[1.08] tracking-tight font-display">Tus clientes salen contentos. Que lo cuenten en Google.</h2>
         <p className="mt-5 max-w-md text-white/80">Un cartel en tu mostrador, un toque, y tu cliente cae directo a tu ficha de reseñas. Vos ves los números en vivo.</p>
       </div>
       <p className="relative z-10 text-xs text-white/70">Hecho en Argentina · Ingreso sin contraseñas</p>
-      <i className="auth-wave" /><i className="auth-wave" style={{ animationDelay: '1.4s' }} />
+      <i className="auth-wave" /><i className="auth-wave" />
     </aside>
     <main className="flex items-center justify-center p-4 sm:p-8">{children}</main>
   </div>
