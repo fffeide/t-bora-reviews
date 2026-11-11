@@ -196,6 +196,9 @@ export interface ToqueApi {
   createManufacturerInvite?(manufacturerId: string, data: { role: 'admin' | 'viewer'; expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }>;
   listManufacturerInvites?(_manufacturerId: string): Promise<Array<{ id: string; role: 'admin' | 'viewer'; expiresAt: string; createdAt: string }>>;
   revokeManufacturerInvite?(_manufacturerId: string, invitationId: string): Promise<void>;
+  createBusinessInvite?(data: { expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }>;
+  listBusinessInvites?(): Promise<Array<{ id: string; role: 'staff'; expiresAt: string; createdAt: string }>>;
+  revokeBusinessInvite?(invitationId: string): Promise<void>;
   listInvoices(manufacturerId: string): Promise<InvoiceItem[]>;
 
   // --- Plataforma / Administración Interna & Estado del Sistema ---
