@@ -138,7 +138,8 @@ wrangler([
     "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'), " +
     "('qa-zzz-tenant', 'business', 'QA Second Tenant', 'qa-second', 'second@example.test', 'active'), " +
     "('qa-risk-tenant', 'business', 'QA At Risk', 'qa-risk', 'risk@example.test', 'active'), " +
-    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
+    "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'), " +
+    "('qa-foreign-manufacturer', 'manufacturer', 'QA Foreign Manufacturer', 'qa-foreign-manufacturer', 'foreign-factory@example.test', 'active'); " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
@@ -166,6 +167,8 @@ wrangler([
   "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-risk-tenant'; " +
   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
    "VALUES ('qa-risk-cartel', 'qa-risk-tenant', 'qa-risk-tenant', 'qa-manufacturer', 'qaRISK01', 'QA At Risk Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-risk-cartel'); " +
+  "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "VALUES ('qa-foreign-cartel', 'qa-other-tenant', 'qa-other-tenant', 'qa-foreign-manufacturer', 'qaFOREIGN01', 'QA Foreign Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-foreign-cartel'); " +
   "INSERT INTO scans (id, cartel_id, channel, is_test, created_at) VALUES " +
     "('qa-mfg-scan-qr', 'qa-mfg-cartel', 'qr', 0, datetime('now')), " +
     "('qa-mfg-scan-nfc', 'qa-mfg-cartel', 'nfc', 0, datetime('now', '-1 day')), " +
@@ -498,7 +501,7 @@ try {
     headers: sessionHeaders(manufacturerToken),
   });
   assert.equal(manufacturerStands.status, 200, 'Manufacturer admin may list its own produced cartels.');
-  assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id), ['qa-mfg-cartel'], 'Manufacturer cartel list must be tenant-scoped.');
+  assert.deepEqual((await manufacturerStands.json()).map((cartel) => cartel.id).sort(), ['qa-mfg-cartel', 'qa-risk-cartel'], 'Manufacturer cartel list must include every cartel in its authenticated network and exclude foreign manufacturers.');
 
   const manufacturerAtRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk?manufacturerId=qa-other-tenant', {
     headers: sessionHeaders(manufacturerToken),
