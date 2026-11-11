@@ -55,3 +55,6 @@ INSERT INTO memberships_new (user_id, tenant_id, role, created_at)
   SELECT user_id, tenant_id, role, created_at FROM memberships;
 DROP TABLE memberships;
 ALTER TABLE memberships_new RENAME TO memberships;
+
+CREATE INDEX IF NOT EXISTS idx_memberships_tenant_user_role
+  ON memberships(tenant_id, user_id, role);
