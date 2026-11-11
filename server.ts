@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
 
@@ -12,15 +11,6 @@ const __dirname = path.dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DIST_DIR = path.resolve(__dirname, 'dist');
-
-let ai: GoogleGenAI | null = null;
-if (process.env.GEMINI_API_KEY) {
-  try {
-    ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  } catch (err) {
-    console.warn('GoogleGenAI init warning:', err);
-  }
-}
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -65,44 +55,6 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('OK');
     return;
-  }
-
-  // 2. Endpoint /api/chat
-  if (pathname === '/api/chat' && req.method === 'POST') {
-    try {
-      const raw = await readBody(req);
-      const data = raw ? JSON.parse(raw) : {};
-      const { message, context } = data;
-
-      if (!message) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'El mensaje es requerido.' }));
-        return;
-      }
-
-      if (ai) {
-        const systemInstruction = `Sos el copiloto oficial de Inteligencia Artificial de Toque (toque.ar), la plataforma líder para carteles inteligentes con tecnología dual NFC y Códigos QR dinámicos para comercios físicos. Responde de forma cálida, concisa, profesional y práctica en español rioplatense o neutro. Contexto: ${JSON.stringify(context || {})}`;
-        const chatResponse = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: message,
-          config: { systemInstruction, temperature: 0.7 },
-        });
-        const reply = chatResponse.text || 'Entendido. ¿En qué más puedo ayudarte hoy en Toque?';
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ reply }));
-        return;
-      } else {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          reply: '¡Hola! Soy el copiloto de Toque. Puedo ayudarte con cualquier consulta sobre tus carteles inteligentes, códigos QR o fichas de reseñas en Google.',
-        }));
-        return;
-      }
-    } catch (err: any) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: err?.message || 'Error interno' }));
-      return;
-    }
   }
 
   // 3. Endpoint /api/telemetry/scan
