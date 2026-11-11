@@ -966,6 +966,110 @@ app.get('/api/business/summary', async (c) => {
   });
 });
 
+async function collectPlatformHealth(env: any) {
+  const checks = await Promise.all([
+    (async () => {
+      const started = Date.now();
+      try {
+        await env.DB.prepare('SELECT 1').first();
+        return { name: 'Base de datos D1', category: 'database', status: 'operational', latencyMs: Date.now() - started, uptime90d: null, description: 'Consulta SELECT 1 ejecutada en esta comprobación. No representa disponibilidad histórica.' };
+      } catch {
+        return { name: 'Base de datos D1', category: 'database', status: 'outage', latencyMs: null, uptime90d: null, description: 'No se pudo ejecutar la consulta de comprobación.' };
+      }
+    })(),
+    (async () => {
+      const started = Date.now();
+      try {
+        await env.KV.get('__tabora_reviews_health_probe__');
+        return { name: 'Almacenamiento KV', category: 'core', status: 'operational', latencyMs: Date.now() - started, uptime90d: null, description: 'Lectura de comprobación ejecutada. No se modificaron datos.' };
+      } catch {
+        return { name: 'Almacenamiento KV', category: 'core', status: 'outage', latencyMs: null, uptime90d: null, description: 'No se pudo ejecutar la lectura de comprobación.' };
+      }
+    })(),
+  ]);
+  return checks;
+}
+
+app.get('/api/admin/stats', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar estas métricas.' } }, 403);
+  const [tenantRows, cartelStats, scanStats, manufacturerRows] = await Promise.all([
+    c.env.DB.prepare("SELECT type, COUNT(*) AS count FROM tenants WHERE status = 'active' GROUP BY type").all<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
+      FROM cartels WHERE status != 'trash'
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN s.channel = 'nfc' THEN 1 ELSE 0 END) AS nfc,
+        SUM(CASE WHEN s.channel = 'qr' THEN 1 ELSE 0 END) AS qr
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE s.is_test = 0
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT t.id, t.name, t.slug, t.contact_email, t.created_at,
+        COUNT(DISTINCT c.business_id) AS businesses_count,
+        COUNT(c.id) AS cartels_count
+      FROM tenants t
+      LEFT JOIN cartels c ON c.manufacturer_id = t.id AND c.status != 'trash'
+      WHERE t.type = 'manufacturer' AND t.status = 'active'
+      GROUP BY t.id ORDER BY t.created_at DESC
+      LIMIT 200
+    `).all<any>(),
+  ]);
+  const counts = new Map((tenantRows.results || []).map((row: any) => [row.type, Number(row.count || 0)]));
+  return c.json({
+    totalScans: Number(scanStats?.total || 0),
+    nfcScans: Number(scanStats?.nfc || 0),
+    qrScans: Number(scanStats?.qr || 0),
+    totalManufacturers: counts.get('manufacturer') || 0,
+    totalBusinesses: counts.get('business') || 0,
+    totalCarteles: Number(cartelStats?.total || 0),
+    activeCarteles: Number(cartelStats?.active || 0),
+    monthlyRevenueArs: null,
+    annualizedRevenueArs: null,
+    openIncidents: null,
+    linkHealthPercentage: null,
+    avgRedirectLatencyMs: null,
+    uptimePercentage: null,
+    manufacturers: (manufacturerRows.results || []).map((row: any) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      contactEmail: row.contact_email || '',
+      businessesCount: Number(row.businesses_count || 0),
+      cartelesCount: Number(row.carteles_count || 0),
+      monthlyFeeArs: null,
+      plan: null,
+      health: 'unknown',
+      createdAt: row.created_at,
+    })),
+    recentIncidents: [],
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/admin/health', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar la salud del sistema.' } }, 403);
+  const checks = await collectPlatformHealth(c.env);
+  const d1 = checks.find((item) => item.category === 'database')?.status === 'operational';
+  const kv = checks.find((item) => item.name === 'Almacenamiento KV')?.status === 'operational';
+  return c.json({ status: d1 && kv ? 'ok' : 'degraded', kv, d1, uptime: null }, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/admin/health/details', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar la salud del sistema.' } }, 403);
+  return c.json(await collectPlatformHealth(c.env), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/admin/health/diagnostic', async (c) => {
+  const user = await platformIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede ejecutar diagnósticos.' } }, 403);
+  return c.json(await collectPlatformHealth(c.env), 200, { 'Cache-Control': 'no-store' });
+});
+
 app.get('/api/admin/tenants', async (c) => {
   const user = await platformIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede ver los comercios.' } }, 403);
