@@ -56,6 +56,8 @@ export interface Tenant {
 export type UserRole = 
   | 'platform_admin' 
   | 'manufacturer_admin' 
+  | 'manufacturer_staff'
+  | 'manufacturer_viewer'
   | 'distributor_admin'
   | 'seller_admin'
   | 'business_owner' 
