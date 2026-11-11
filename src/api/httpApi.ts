@@ -671,6 +671,14 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
+  async listManufacturerInvites(_manufacturerId: string): Promise<Array<{ id: string; role: 'admin' | 'viewer'; expiresAt: string; createdAt: string }>> {
+    return this.request('/manufacturer/users/invitations');
+  }
+
+  async revokeManufacturerInvite(_manufacturerId: string, invitationId: string): Promise<void> {
+    await this.request(`/manufacturer/users/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
+  }
+
   async listInvoices(_manufacturerId: string): Promise<InvoiceItem[]> {
     const res = await this.request<any>('/manufacturer/billing');
     if (!Array.isArray(res?.invoices)) {
