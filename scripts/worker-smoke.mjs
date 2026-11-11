@@ -510,7 +510,7 @@ try {
   assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-risk-tenant'], 'At-risk metrics must use authenticated manufacturer scope and exclude recently scanned businesses.');
 
   const businessCannotReadManufacturer = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
-    headers: sessionHeaders(ownerToken),
+    headers: sessionHeaders(otherToken),
   });
   assert.equal(businessCannotReadManufacturer.status, 403, 'Business owner must not access manufacturer endpoints.');
 
