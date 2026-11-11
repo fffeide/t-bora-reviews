@@ -9,7 +9,6 @@
 import React, { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
 import { Dialog } from '../../components/ui/Dialog';
 import { ManufacturerStaffUser } from '../../api/types';
 import { api } from '../../api';
@@ -20,8 +19,7 @@ import {
   ShieldCheck,
   UserPlus,
   Trash2,
-  Mail,
-  Check,
+  Copy,
   AlertTriangle,
 } from 'lucide-react';
 
@@ -39,10 +37,10 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
   const { success, error: toastError } = useToast();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'owner' | 'admin' | 'viewer'>('admin');
-  const [isBackupAdmin, setIsBackupAdmin] = useState(true);
+  const [role, setRole] = useState<'admin' | 'viewer'>('admin');
+  const [expiresInHours, setExpiresInHours] = useState(24);
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [inviteExpiresAt, setInviteExpiresAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const hasBackupAdmin = staff.some((s) => s.isBackupAdmin || (s.role === 'admin' && staff.length > 1));
@@ -51,21 +49,25 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await api.addManufacturerStaff(manufacturerId, {
-        name,
-        email,
-        role,
-        isBackupAdmin,
-      });
-      success('Colaborador agregado', `${name} ahora tiene acceso al panel de cartelería.`);
-      setIsAddModalOpen(false);
-      setName('');
-      setEmail('');
-      if (onStaffUpdated) onStaffUpdated();
+      if (!api.createManufacturerInvite) throw new Error('La generación de invitaciones no está disponible.');
+      const result = await api.createManufacturerInvite(manufacturerId, { role, expiresInHours });
+      setInviteUrl(result.inviteUrl);
+      setInviteExpiresAt(result.expiresAt);
+      success('Enlace creado', 'Compartilo con la persona que querés sumar al taller.');
     } catch (err) {
-      toastError('No se pudo agregar', err instanceof Error ? err.message : 'Error');
+      toastError('No se pudo crear el enlace', err instanceof Error ? err.message : 'Error');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const copyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      success('Enlace copiado', 'Ya podés compartirlo por WhatsApp o correo.');
+    } catch {
+      toastError('No se pudo copiar', 'Seleccioná y copiá el enlace manualmente.');
     }
   };
 
@@ -185,79 +187,48 @@ export const ManufacturerStaffView: React.FC<ManufacturerStaffViewProps> = ({
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         title="Invitar Colaborador al Taller"
-        description="El usuario recibirá un enlace para ingresar a este panel con el rol asignado."
+        description="Elegí qué puede hacer y cuánto tiempo tiene para aceptar. El enlace se cierra automáticamente cuando se usa."
         size="md"
       >
         <form onSubmit={handleAddMember} className="space-y-4 pt-2">
-          <Input
-            label="Nombre y apellido"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="ej. Carla Martínez"
-            required
-          />
-
-          <Input
-            label="Correo electrónico"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="carla@carteleriademo.com.ar"
-            required
-          />
-
           <div>
-            <label className="block text-small font-medium text-[var(--text-main)] mb-1.5">
-              Rol de permisos
-            </label>
+            <label className="block text-small font-medium text-[var(--text-main)] mb-1.5">Rol de acceso</label>
             <div className="space-y-2">
               {[
-                { id: 'admin', title: 'Administrador', desc: 'Puede dar de alta comercios, generar carteles y modificar marca.' },
-                { id: 'viewer', title: 'Lector / Operario', desc: 'Solo puede consultar códigos y descargar archivos de impresión.' },
+                { id: 'admin', title: 'Administrador', desc: 'Puede gestionar comercios y carteles del taller.' },
+                { id: 'viewer', title: 'Lector', desc: 'Puede consultar la información, sin modificarla.' },
               ].map((r) => (
-                <label
-                  key={r.id}
-                  className={`flex items-start gap-3 p-3 rounded-xl border text-small transition cursor-pointer ${
-                    role === r.id
-                      ? 'border-[var(--brand)] bg-[var(--brand)]/5 font-medium'
-                      : 'border-[var(--border-subtle)] hover:bg-black/5 dark:hover:bg-white/5'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="user_role"
-                    checked={role === r.id}
-                    onChange={() => setRole(r.id as any)}
-                    className="mt-0.5 text-[var(--brand)]"
-                  />
-                  <div>
-                    <span className="text-[var(--text-main)] font-semibold">{r.title}</span>
-                    <p className="text-micro text-[var(--text-muted)]">{r.desc}</p>
-                  </div>
+                <label key={r.id} className={`flex items-start gap-3 p-3 rounded-xl border text-small transition cursor-pointer ${
+                  role === r.id ? 'border-[var(--brand)] bg-[var(--brand)]/5 font-medium' : 'border-[var(--border-subtle)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}>
+                  <input type="radio" name="user_role" checked={role === r.id} onChange={() => setRole(r.id as 'admin' | 'viewer')} className="mt-0.5 text-[var(--brand)]"/>
+                  <div><span className="text-[var(--text-main)] font-semibold">{r.title}</span><p className="text-micro text-[var(--text-muted)]">{r.desc}</p></div>
                 </label>
               ))}
             </div>
           </div>
-
-          <label className="flex items-center gap-2 p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border-subtle)] cursor-pointer text-small">
-            <input
-              type="checkbox"
-              checked={isBackupAdmin}
-              onChange={(e) => setIsBackupAdmin(e.target.checked)}
-              className="w-4 h-4 text-[var(--brand)] rounded focus:ring-[var(--brand)]"
-            />
-            <span className="text-[var(--text-main)] font-medium">
-              Designar como 2º administrador de respaldo (Recomendado)
-            </span>
-          </label>
-
+          <div>
+            <label className="block text-small font-medium text-[var(--text-main)] mb-1.5">El enlace vence en</label>
+            <select value={expiresInHours} onChange={e=>setExpiresInHours(Number(e.target.value))} className="w-full rounded-xl border border-[var(--border-subtle)] bg-transparent px-3 py-3 text-small text-[var(--text-main)]">
+              <option value={0.25}>15 minutos</option>
+              <option value={1}>1 hora</option>
+              <option value={24}>24 horas</option>
+              <option value={72}>3 días</option>
+              <option value={168}>7 días</option>
+            </select>
+          </div>
+          {inviteUrl && <div className="rounded-xl border border-[var(--brand)]/30 bg-[var(--brand)]/5 p-3 space-y-2">
+            <p className="text-small font-semibold text-[var(--text-main)]">Enlace listo para compartir</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Vence: {new Date(inviteExpiresAt).toLocaleString('es-AR')}</p>
+            <div className="flex gap-2">
+              <input readOnly value={inviteUrl} className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-transparent px-2 py-2 text-[11px] text-[var(--text-main)]"/>
+              <Button type="button" variant="secondary" onClick={copyInvite} icon={<Copy className="w-3.5 h-3.5"/>}>Copiar</Button>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">Cuando la persona complete el registro y verifique su correo, el enlace queda cerrado al instante.</p>
+          </div>}
           <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-end gap-2.5">
-            <Button type="button" variant="ghost" onClick={() => setIsAddModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" variant="primary" isLoading={isSubmitting}>
-              Enviar invitación
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => {setIsAddModalOpen(false);setInviteUrl('');}}>Cerrar</Button>
+            <Button type="submit" variant="primary" isLoading={isSubmitting}>Generar enlace</Button>
           </div>
         </form>
       </Dialog>
