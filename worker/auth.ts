@@ -412,7 +412,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
   // Las contraseñas dejaron de ser un método de acceso. El endpoint antiguo
   // responde 410 para clientes desactualizados sin volver a validar credenciales.
   app.post('/api/auth/login-credentials', async (c: any) =>
-    jsonError(c, 410, 'PASSWORD_LOGIN_RETIRED', 'El acceso ahora se realiza mediante un enlace seguro enviado a tu correo.'));
+    jsonError(c, 410, 'PASSWORD_LOGIN_RETIRED', 'El acceso ahora se realiza mediante un código de seis dígitos enviado a tu correo.'));
 
   app.get('/api/me', async (c: any) => {
     const raw = cookieValue(c.req.raw, 'tabora_session');
