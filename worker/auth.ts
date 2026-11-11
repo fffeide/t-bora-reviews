@@ -152,20 +152,21 @@ async function sendEmailCode(
   env: AuthBindings,
   userId: string,
   email: string,
-  purpose: 'verify' | 'login',
+  purpose: 'verify' | 'login' | 'invite',
   name?: string,
+  invitationId?: string,
 ): Promise<boolean> {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM_REVIEWS) return false;
   const challengeId = crypto.randomUUID();
   const code = generateEmailCode();
   const codeHash = await emailCodeHash(env, challengeId, code);
   await env.DB.prepare(
-    "INSERT INTO email_otp_challenges (id, user_id, email, code_hash, purpose, expires_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))",
-  ).bind(challengeId, userId, email, codeHash, purpose, `+${EMAIL_CODE_SECONDS} seconds`).run();
+    "INSERT INTO email_otp_challenges (id, user_id, email, code_hash, purpose, expires_at, invitation_id) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?)",
+  ).bind(challengeId, userId, email, codeHash, purpose, `+${EMAIL_CODE_SECONDS} seconds`, invitationId || null).run();
   const greeting = name ? `Hola ${name}. ` : '';
   const mail = await sendTransactionalEmail(env, 'reviews', {
     to: email,
-    subject: purpose === 'verify' ? 'Tu código para activar Tábora Reviews' : 'Tu código para ingresar a Tábora Reviews',
+    subject: purpose === 'verify' ? 'Tu código para activar Tábora Reviews' : purpose === 'invite' ? 'Tu código para aceptar una invitación a Tábora Reviews' : 'Tu código para ingresar a Tábora Reviews',
     text: `${greeting}Tu código de verificación es: ${code}\n\nVence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignorá este mensaje.`,
     html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
   });
@@ -302,9 +303,84 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     return c.json({ success: true, pendingVerification: true, message: 'Te enviamos un código de seis dígitos.' }, 202);
   });
 
+  app.get('/api/auth/invitations/:token', async (c: any) => {
+    const token = c.req.param('token') || '';
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    const tokenHash = await sha256(token);
+    const invitation = await c.env.DB.prepare(`
+      SELECT i.id, i.role, i.expires_at, i.used_at, i.revoked_at, t.name AS tenant_name, t.type AS tenant_type, t.status AS tenant_status
+      FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+      WHERE i.token_hash = ?
+    `).bind(tokenHash).first<any>();
+    if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+        new Date(invitation.expires_at).getTime() <= Date.now()) {
+      return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    }
+    return c.json({
+      valid: true,
+      tenantName: invitation.tenant_name,
+      tenantType: invitation.tenant_type,
+      role: invitation.role,
+      roleLabel: invitation.role === 'manufacturer_staff' ? 'Administrador del taller' :
+        invitation.role === 'manufacturer_viewer' ? 'Lector del taller' : 'Colaborador del comercio',
+      expiresAt: invitation.expires_at,
+    }, 200, { 'Cache-Control': 'no-store' });
+  });
+
   app.post('/api/auth/request-code', async (c: any) => {
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
+    const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (invitationToken) {
+      if (!EMAIL_RE.test(email) || email.length > 254 || name.length < 2 || name.length > 100) {
+        return jsonError(c, 400, 'INVALID_INVITATION_DETAILS', 'Ingresá tu nombre y un correo válido.');
+      }
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+        return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+      }
+      if (!await rateAllowed(c.env, email, 'invitation_code_request')) {
+        return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+      }
+      const tokenHash = await sha256(invitationToken);
+      const invitation = await c.env.DB.prepare(`
+        SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at,
+               t.type AS tenant_type, t.status AS tenant_status
+        FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+        WHERE i.token_hash = ?
+      `).bind(tokenHash).first<any>();
+      if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+          new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+      }
+      if ((invitation.tenant_type === 'manufacturer' && !['manufacturer_staff','manufacturer_viewer'].includes(invitation.role)) ||
+          (invitation.tenant_type === 'business' && invitation.role !== 'business_staff')) {
+        return jsonError(c, 400, 'INVITATION_INVALID', 'La invitación no tiene un rol válido para este espacio.');
+      }
+      const existing = await c.env.DB.prepare(
+        "SELECT id, name, status FROM users WHERE email = ? COLLATE NOCASE LIMIT 1",
+      ).bind(email).first<{ id: string; name: string; status: string } | null>();
+      if (existing?.status !== undefined && existing.status !== 'active') {
+        return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
+      }
+      if (existing) {
+        const member = await c.env.DB.prepare('SELECT 1 AS ok FROM memberships WHERE user_id = ? AND tenant_id = ?')
+          .bind(existing.id, invitation.tenant_id).first();
+        if (member) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+      }
+      const userId = existing?.id || crypto.randomUUID();
+      if (!existing) {
+        await c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+          .bind(userId, email, name).run();
+      }
+      const sent = await sendEmailCode(c.env, userId, email, 'invite', existing?.name || name, invitation.id);
+      if (!sent) {
+        if (!existing) await c.env.DB.prepare('DELETE FROM users WHERE id = ? AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?)')
+          .bind(userId, userId).run();
+        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
+      }
+      return c.json({ success: true, message: 'Te enviamos un código para aceptar la invitación.' }, 200, { 'Cache-Control': 'no-store' });
+    }
     if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, te enviaremos un código.' });
     if (!await rateAllowed(c.env, email, 'email_code_request')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
@@ -328,8 +404,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const challenge = await (c.env.DB.prepare(
-      "SELECT id, user_id, code_hash, attempts FROM email_otp_challenges WHERE email = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
-    ).bind(email).first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number } | null>);
+      "SELECT id, user_id, code_hash, attempts, invitation_id FROM email_otp_challenges WHERE email = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(email).first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number; invitation_id: string | null } | null>);
     if (!challenge || challenge.attempts >= 5) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     const suppliedHash = await emailCodeHash(c.env, challenge.id, code);
     if (suppliedHash !== challenge.code_hash) {
@@ -339,11 +415,49 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     }
     const consumed = await (c.env.DB.prepare(
-      "UPDATE email_otp_challenges SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now') AND attempts < 5 RETURNING user_id, email",
-    ).bind(challenge.id).first() as Promise<{ user_id: string; email: string } | null>);
+      "UPDATE email_otp_challenges SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now') AND attempts < 5 RETURNING user_id, email, invitation_id",
+    ).bind(challenge.id).first() as Promise<{ user_id: string; email: string; invitation_id: string | null } | null>);
     if (!consumed) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
       .bind(consumed.user_id).run();
+
+    if (consumed.invitation_id) {
+      const invitation = await c.env.DB.prepare(`
+        SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at, t.status AS tenant_status
+        FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+        WHERE i.id = ?
+      `).bind(consumed.invitation_id).first<any>();
+      if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+          new Date(invitation.expires_at).getTime() <= Date.now()) {
+        return jsonError(c, 400, 'INVITATION_EXPIRED', 'La invitación venció o ya fue utilizada. Pedí una nueva.');
+      }
+      const results = await c.env.DB.batch([
+        c.env.DB.prepare(`
+          UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ?
+          WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+        `).bind(consumed.user_id, invitation.id),
+        c.env.DB.prepare(`
+          INSERT OR IGNORE INTO memberships (user_id, tenant_id, role)
+          SELECT ?, tenant_id, role FROM tenant_invitations
+          WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL
+        `).bind(consumed.user_id, invitation.id, consumed.user_id),
+      ]);
+      if (Number((results[0] as any)?.meta?.changes || 0) !== 1) {
+        return jsonError(c, 400, 'INVITATION_USED', 'La invitación ya fue utilizada o venció.');
+      }
+      const invitedUser = await c.env.DB.prepare(`
+        SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
+               m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+               t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+        FROM users u JOIN memberships m ON m.user_id = u.id
+        JOIN tenants t ON t.id = m.tenant_id
+        WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active' AND t.status = 'active'
+      `).bind(consumed.user_id, invitation.tenant_id).first() as AuthUserRow | null;
+      if (!invitedUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
+      await issueSession(c, invitedUser.id, invitedUser.tenant_id);
+      return c.json(publicIdentity(invitedUser), 200, { 'Cache-Control': 'no-store' });
+    }
+
     const user = await findAuthUser(c.env, consumed.email);
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
