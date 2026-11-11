@@ -311,7 +311,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       SELECT i.id, i.role, i.expires_at, i.used_at, i.revoked_at, t.name AS tenant_name, t.type AS tenant_type, t.status AS tenant_status
       FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
       WHERE i.token_hash = ?
-    `).bind(tokenHash).first<any>();
+    `).bind(tokenHash).first() as any;
     if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
         new Date(invitation.expires_at).getTime() <= Date.now()) {
       return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
@@ -359,7 +359,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       }
       const existing = await c.env.DB.prepare(
         "SELECT id, name, status FROM users WHERE email = ? COLLATE NOCASE LIMIT 1",
-      ).bind(email).first<{ id: string; name: string; status: string } | null>();
+      ).bind(email).first() as { id: string; name: string; status: string } | null;
       if (existing?.status !== undefined && existing.status !== 'active') {
         return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
       }
@@ -426,7 +426,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at, t.status AS tenant_status
         FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
         WHERE i.id = ?
-      `).bind(consumed.invitation_id).first<any>();
+      `).bind(consumed.invitation_id).first() as any;
       if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
           new Date(invitation.expires_at).getTime() <= Date.now()) {
         return jsonError(c, 400, 'INVITATION_EXPIRED', 'La invitación venció o ya fue utilizada. Pedí una nueva.');
