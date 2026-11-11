@@ -16,7 +16,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   requestEmailCode: (email: string, options?: { invitationToken?: string; name?: string }) => Promise<{ message?: string }>;
-  verifyEmailCode: (email: string, code: string) => Promise<void>;
+  verifyEmailCode: (email: string, code: string, invitationToken?: string) => Promise<void>;
   createTenant: (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => Promise<void>;
   loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
   verifyToken: (token: string) => Promise<void>;
@@ -93,10 +93,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return { message: res.message };
   };
 
-  const verifyEmailCode = async (email: string, code: string) => {
+  const verifyEmailCode = async (email: string, code: string, invitationToken?: string) => {
     setIsLoading(true);
     try {
-      const result = await api.verifyEmailCode(email, code);
+      const result = await api.verifyEmailCode(email, code, invitationToken);
       setUser(result.user);
       setTenant(result.tenant);
       await refreshTenantOptions();
