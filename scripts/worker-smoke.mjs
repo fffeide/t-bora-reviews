@@ -373,6 +373,52 @@ try {
 
 
 
+  const businessInviteResponse = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ role: 'business_staff', expiresInHours: 24 }),
+  });
+  assert.equal(businessInviteResponse.status, 201, 'Business owner may create an expiring staff invitation.');
+  const businessInvite = await businessInviteResponse.json();
+  const businessInviteToken = new URL(businessInvite.inviteUrl).pathname.split('/').pop();
+  assert.match(businessInviteToken, /^[A-Za-z0-9_-]{40,50}$/, 'Business invitation token must be high entropy.');
+  const businessInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + businessInviteToken);
+  assert.equal(businessInviteInfo.status, 200, 'Business staff invitation may be inspected without a session.');
+  const businessInviteDetails = await businessInviteInfo.json();
+  assert.equal(businessInviteDetails.tenantName, 'QA Smoke');
+  assert.equal(businessInviteDetails.tenantType, 'business');
+  assert.equal(businessInviteDetails.role, 'business_staff');
+
+  const businessPendingInvites = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(businessPendingInvites.status, 200, 'Business owner may list pending staff invitations.');
+  const businessInviteRows = await businessPendingInvites.json();
+  const businessInviteId = businessInviteRows.find((invite) => invite.id)?.id;
+  assert.ok(businessInviteId, 'Business invitations expose revocable IDs, never raw tokens.');
+
+  const staffCannotInvite = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(staffToken, true),
+    body: JSON.stringify({ role: 'business_staff', expiresInHours: 24 }),
+  });
+  assert.equal(staffCannotInvite.status, 403, 'Business staff cannot invite additional team members.');
+
+  const invalidBusinessInviteRole = await smokeFetch(baseUrl + '/api/business/users/invitations', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ role: 'business_owner', expiresInHours: 24 }),
+  });
+  assert.equal(invalidBusinessInviteRole.status, 400, 'Business invitations cannot grant owner or platform roles.');
+
+  const revokeBusinessInvite = await smokeFetch(baseUrl + '/api/business/users/invitations/' + businessInviteId, {
+    method: 'DELETE',
+    headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(revokeBusinessInvite.status, 200, 'Business owner may revoke a pending invitation.');
+  const revokedBusinessInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + businessInviteToken);
+  assert.equal(revokedBusinessInviteInfo.status, 404, 'A revoked business invitation cannot be inspected or accepted.');
+
   const manufacturerUsers = await smokeFetch(baseUrl + '/api/manufacturer/users', {
     headers: sessionHeaders(manufacturerToken),
   });
