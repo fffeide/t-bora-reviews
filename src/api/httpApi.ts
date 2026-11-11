@@ -966,7 +966,7 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number }> {
+  async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }> {
     return this.request('/admin/health');
   }
 
