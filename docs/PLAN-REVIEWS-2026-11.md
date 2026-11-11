@@ -32,9 +32,11 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 
 - El flujo desplegado usa enlaces mágicos de 15 minutos.
 - La petición de acceso está en `POST /api/auth/magic-link`; la verificación se realiza en `POST /api/auth/callback`.
-- Próximo trabajo: reemplazarlo por códigos de seis dígitos, con hash y secreto/nonce por desafío, vencimiento breve, un solo uso, límites de envío y de intentos, invalidación de códigos anteriores y respuestas que no permitan enumerar cuentas.
+- Implementado en la rama: registro y acceso envían códigos de seis dígitos; se guardan como HMAC-SHA256 ligado al identificador del desafío, con vencimiento de 10 minutos, consumo único, máximo de 5 intentos y rate limit por email. Se usa `AUTH_CODE_PEPPER` si está configurado y, como fallback operativo, el secreto `RESEND_API_KEY` con separación de dominio. El formulario usa `autocomplete="one-time-code"`.
+- Los endpoints nuevos son `POST /api/auth/request-code` y `POST /api/auth/verify-code`. La respuesta de solicitud es genérica para no enumerar cuentas.
+- El callback de enlaces anteriores se conserva temporalmente para tokens ya emitidos; el frontend nuevo ya no solicita ni presenta enlaces mágicos.
 - El frontend debe usar `autocomplete="one-time-code"` y un campo accesible. La sugerencia automática depende del sistema operativo y del cliente de correo; no se puede garantizar en todos los dispositivos.
-- No retirar el mecanismo anterior hasta que los nuevos flujos estén probados en preview y el cambio de producción esté listo.
+- Antes de producción, probar entrega real de Resend, código correcto, expiración, reutilización, intentos agotados y registro fallido sin dejar cuentas huérfanas. La columna legacy y los tokens anteriores se retiran después de la transición verificada.
 
 ### Dashboard y métricas
 
@@ -103,8 +105,9 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - Crear una matriz de permisos y una lista de endpoints.
 
 ### Etapa 1 — Identidad y acceso
-- Corregir alta/aceptación de espacios múltiples.
-- Implementar OTP por email y pruebas de abuso, expiración y reutilización.
+- OTP por email implementado en rama y pendiente de CI, preview y prueba real de correo.
+- Corregir alta/aceptación de espacios múltiples con flujo autenticado y membresías explícitas.
+- Probar abuso, expiración, reutilización y aislamiento de espacios.
 - Mantener una migración compatible y una ruta de reversión.
 
 ### Etapa 2 — Invitaciones
