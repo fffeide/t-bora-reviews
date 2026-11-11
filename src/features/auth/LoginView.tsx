@@ -21,7 +21,7 @@ export const LoginView: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated && user && !submitting && !verified) {
       if (user.role === 'platform_admin') navigate('/admin', { replace: true });
-      else if (user.role === 'manufacturer_admin') navigate('/fabricante', { replace: true });
+      else if (['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role)) navigate('/fabricante', { replace: true });
       else navigate('/resumen', { replace: true });
     }
   }, [isAuthenticated, user, submitting, verified, navigate]);
