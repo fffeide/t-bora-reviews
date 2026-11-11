@@ -1516,26 +1516,7 @@ class MockApiImpl implements ToqueApi {
         health: 'unknown',
         createdAt: m.createdAt,
       })),
-      recentIncidents: [
-        {
-          id: 'inc-1',
-          title: 'Mantenimiento preventivo de proxies Google Maps',
-          status: 'resolved',
-          severity: 'maintenance',
-          date: '02 de Octubre 2026',
-          resolutionTime: '12 minutos',
-          description: 'Optimización de DNS Anycast en nodos de Buenos Aires y San Pablo sin impacto en usuarios finales.',
-        },
-        {
-          id: 'inc-2',
-          title: 'Ajuste en crawler de validación Place ID',
-          status: 'resolved',
-          severity: 'minor',
-          date: '24 de Septiembre 2026',
-          resolutionTime: '5 minutos',
-          description: 'Actualización del parser para links generados desde la nueva versión de Google Maps Android.',
-        },
-      ],
+      recentIncidents: [],
     };
   }
 
