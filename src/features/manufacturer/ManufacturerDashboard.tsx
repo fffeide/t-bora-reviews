@@ -92,7 +92,9 @@ type ManufacturerTab =
   | 'plan_facturacion';
 
 export const ManufacturerDashboard: React.FC = () => {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
+  const canManageManufacturer = user?.role === 'manufacturer_admin' || user?.role === 'manufacturer_staff';
+  const canManageTeam = user?.role === 'manufacturer_admin';
   const { brandColor, setBrandColor, contrastInfo } = useTheme();
   const { success, error: toastError } = useToast();
 
@@ -190,7 +192,7 @@ export const ManufacturerDashboard: React.FC = () => {
     data: staffList,
     refetch: refetchStaff,
   } = useDataQuery<ManufacturerStaffUser[]>({
-    queryFn: () => api.listManufacturerStaff(manufacturerId),
+    queryFn: () => canManageTeam ? api.listManufacturerStaff(manufacturerId) : Promise.resolve([]),
   });
 
   // 7. Facturas
@@ -288,7 +290,7 @@ export const ManufacturerDashboard: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {canManageManufacturer && <div className="flex items-center gap-2.5 flex-wrap">
           <Button
             variant="primary"
             onClick={() => setIsCreateCartelOpen(true)}
@@ -297,23 +299,13 @@ export const ManufacturerDashboard: React.FC = () => {
           >
             Crear cartel (solo link)
           </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setIsBatchImportOpen(true)}
-            icon={<UploadCloud className="w-4 h-4 text-white" />}
-          >
+          <Button variant="secondary" onClick={() => setIsBatchImportOpen(true)} icon={<UploadCloud className="w-4 h-4 text-white" />}>
             Alta masiva CSV
           </Button>
-
-          <Button
-            variant="secondary"
-            onClick={() => setIsQuickBizOpen(true)}
-            icon={<Store className="w-4 h-4 text-white" />}
-          >
+          <Button variant="secondary" onClick={() => setIsQuickBizOpen(true)} icon={<Store className="w-4 h-4 text-white" />}>
             Nuevo negocio
           </Button>
-        </div>
+        </div>}
       </div>
 
       {/* Selector de pestañas para móvil (en desktop se controla desde la barra lateral izquierda) */}
@@ -325,7 +317,7 @@ export const ManufacturerDashboard: React.FC = () => {
           { id: 'red_fabricantes', label: 'Red' },
           { id: 'kit_impresion', label: 'Kit Impresión' },
           { id: 'reposiciones', label: 'Reposiciones' },
-          { id: 'equipo', label: 'Equipo' },
+          ...(canManageTeam ? [{ id: 'equipo', label: 'Equipo' }] : []),
           { id: 'plan_facturacion', label: 'Plan' },
         ].map((tab) => (
           <button
@@ -872,13 +864,13 @@ export const ManufacturerDashboard: React.FC = () => {
       {/* ============================================================== */}
       {/* VISTA 7: EQUIPO DEL TALLER                                     */}
       {/* ============================================================== */}
-      {activeTab === 'equipo' && (
+      {activeTab === 'equipo' && (canManageTeam ? (
         <ManufacturerStaffView
           staff={staffList || []}
           manufacturerId={manufacturerId}
           onStaffUpdated={refetchStaff}
         />
-      )}
+      ) : <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/70">Solo el titular del taller puede administrar las invitaciones del equipo.</div>)}
       </div>
 
       {/* ============================================================== */}
