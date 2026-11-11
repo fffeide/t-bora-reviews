@@ -264,6 +264,15 @@ class MockApiImpl implements ToqueApi {
 
   // --- Autenticación ---
 
+  async createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }> {
+    const result = await this.loginDirect('demo@tabora.test', data.type === 'manufacturer' ? 'manufacturer_admin' : 'business_owner');
+    const tenant = { ...result.tenant, id: `tenant-${Date.now()}`, type: data.type, name: data.name, contactEmail: result.user.email, phone: data.phone || '' };
+    const user = { ...result.user, tenantId: tenant.id };
+    this.currentUser = { user, tenant };
+    this.saveSession();
+    return { user, tenant };
+  }
+
   async requestEmailCode(_email: string): Promise<{ success: boolean; message?: string }> {
     return { success: true, message: 'Código de demostración enviado.' };
   }
