@@ -452,8 +452,8 @@ export const ManufacturerDashboard: React.FC = () => {
                 </div>
                 <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 p-4 min-w-0">
                   <p className="text-[11px] text-white/60">Cartel más escaneado</p>
-                  <p className="text-sm font-bold text-white mt-2 truncate">{manufacturerSummary?.topCartel?.name || 'Sin actividad'}</p>
-                  <p className="text-[10px] text-white/50 mt-1">{manufacturerSummary?.topCartel ? formatNumber(manufacturerSummary.topCartel.scans) + ' escaneos · 30 días' : 'Todavía no hay escaneos'}</p>
+                  <p className="text-sm font-bold text-white mt-2 truncate">{manufacturerSummary?.topCartel && manufacturerSummary.topCartel.scans > 0 ? manufacturerSummary.topCartel.name : 'Sin actividad'}</p>
+                  <p className="text-[10px] text-white/50 mt-1">{manufacturerSummary?.topCartel && manufacturerSummary.topCartel.scans > 0 ? formatNumber(manufacturerSummary.topCartel.scans) + ' escaneos · 30 días' : 'Todavía no hay escaneos'}</p>
                 </div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
