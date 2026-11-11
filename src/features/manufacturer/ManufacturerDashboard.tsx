@@ -463,16 +463,27 @@ export const ManufacturerDashboard: React.FC = () => {
                       <p className="text-xs font-semibold text-white/80">Últimos 7 días</p>
                       <p className="text-[10px] text-white/45">Escaneos reales · QR + NFC</p>
                     </div>
-                    <div className="grid grid-cols-7 gap-2 items-end h-28" role="img" aria-label="Gráfico de escaneos diarios de los últimos siete días">
-                      {manufacturerScanSeries.map((item) => {
+                    <svg viewBox="0 0 700 100" className="h-24 w-full" role="img" aria-label="Gráfico de escaneos diarios de los últimos siete días">
+                      <defs>
+                        <linearGradient id="manufacturer-scan-gradient" x1="0" y1="1" x2="0" y2="0">
+                          <stop offset="0%" stopColor="#06b6d4" />
+                          <stop offset="100%" stopColor="#a78bfa" />
+                        </linearGradient>
+                      </defs>
+                      {manufacturerScanSeries.map((item, index) => {
                         const max = Math.max(...manufacturerScanSeries.map((entry) => entry.scans), 1);
-                        const height = item.scans > 0 ? Math.max(8, (item.scans / max) * 100) : 2;
-                        return <div key={item.day} className="h-full flex flex-col justify-end items-center gap-2">
-                          <span className="text-[9px] text-white/55">{item.scans || ''}</span>
-                          <div className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-cyan-500 to-violet-400" style={{ height: height + '%' }} />
-                          <span className="text-[9px] text-white/50 capitalize">{item.label}</span>
-                        </div>;
+                        const height = item.scans > 0 ? Math.max(8, (item.scans / max) * 76) : 2;
+                        const x = index * 100 + 30;
+                        return <g key={item.day}>
+                          {item.scans > 0 && <text x={x + 20} y={Math.max(8, 90 - height - 5)} textAnchor="middle" fill="rgba(255,255,255,.65)" fontSize="9">{item.scans}</text>}
+                          <rect x={x} y={92 - height} width="40" height={height} rx="5" fill="url(#manufacturer-scan-gradient)" />
+                        </g>;
                       })}
+                    </svg>
+                    <div className="grid grid-cols-7 gap-2">
+                      {manufacturerScanSeries.map((item) => (
+                        <span key={item.day} className="text-[9px] text-white/50 capitalize text-center">{item.label}</span>
+                      ))}
                     </div>
                   </>
                 ) : (
