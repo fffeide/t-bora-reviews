@@ -52,13 +52,9 @@ export const AccountView: React.FC = () => {
   const { density, setDensity, brandColor, setBrandColor, contrastInfo } = useTheme();
   const { success, error: toastError } = useToast();
 
-  const isManufacturer = 
-    tenant?.type === 'manufacturer' || 
-    user?.role === 'manufacturer_admin' || 
-    user?.email?.toLowerCase().includes('fabricante') ||
-    tenant?.plan === 'taller' ||
-    tenant?.plan === 'fabrica' ||
-    tenant?.plan === 'arranque';
+  const isManufacturer =
+    tenant?.type === 'manufacturer' ||
+    ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
