@@ -1458,17 +1458,26 @@ class MockApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
-    mrr: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
   }> {
     const businesses = await this.listBusinesses();
     const carteles = await this.listCarteles();
     const atRisk = await this.getBusinessesAtRisk('tenant-mfg-demo');
-    const plan = await this.getManufacturerPlan('tenant-mfg-demo');
     return {
       businessesCount: businesses.length,
       activeCartelesCount: carteles.filter(c => c.status === 'active').length,
       atRiskCount: atRisk.length,
-      mrr: plan.pricePerMonth,
+      scans30d: 0,
+      qrScans30d: 0,
+      nfcScans30d: 0,
+      scansByDay: [],
+      topCartel: null,
+      mrr: null,
     };
   }
 
