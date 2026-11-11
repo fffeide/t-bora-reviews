@@ -235,10 +235,10 @@ class HttpApiImpl implements ToqueApi {
     return this.request(`/auth/invitations/${encodeURIComponent(token)}`);
   }
 
-  async verifyEmailCode(email: string, code: string): Promise<{ user: User; tenant: Tenant }> {
+  async verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }> {
     const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/verify-code', {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase(), code }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), code, ...(invitationToken ? { invitationToken } : {}) }),
     });
     return {
       user: this.normalizeUser(res.user),
