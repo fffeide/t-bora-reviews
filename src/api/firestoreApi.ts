@@ -1363,54 +1363,29 @@ export class FirestoreApiAdapter implements ToqueApi {
 
     return {
       totalScans: scans,
-      nfcScans: 0,
-      qrScans: scans,
+      nfcScans: null,
+      qrScans: null,
       totalManufacturers: 1,
       totalBusinesses: businesses.length,
       totalCarteles: carteles.length,
       activeCarteles: active,
-      monthlyRevenueArs: businesses.length * 12500,
-      annualizedRevenueArs: businesses.length * 150000,
-      openIncidents: 0,
-      linkHealthPercentage: 100,
-      avgRedirectLatencyMs: 38,
-      uptimePercentage: 99.98,
+      monthlyRevenueArs: null,
+      annualizedRevenueArs: null,
+      openIncidents: null,
+      linkHealthPercentage: null,
+      avgRedirectLatencyMs: null,
+      uptimePercentage: null,
       manufacturers: [],
       recentIncidents: [],
     };
   }
 
   async getSystemHealth(): Promise<SystemHealthItem[]> {
-    return [
-      {
-        name: 'Motor de Redirección Toque',
-        category: 'redirect',
-        status: 'operational',
-        latencyMs: 35,
-        uptime90d: 99.99,
-        description: 'Redirección ultrarrápida a perfiles oficiales de Google.',
-      },
-      {
-        name: 'Base de Datos Cloud Firestore',
-        category: 'database',
-        status: 'operational',
-        latencyMs: 42,
-        uptime90d: 99.98,
-        description: 'Sincronización multi-tenant y persistencia en tiempo real.',
-      },
-      {
-        name: 'Verificador de URLs de Google',
-        category: 'crawler',
-        status: 'operational',
-        latencyMs: 120,
-        uptime90d: 99.95,
-        description: 'Validación estricta de dominios permitidos sin review-gating.',
-      },
-    ];
+    return [];
   }
 
   async runSystemDiagnostic(): Promise<SystemHealthItem[]> {
-    return this.getSystemHealth();
+    return [];
   }
 }
 
