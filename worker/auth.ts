@@ -29,6 +29,7 @@ export interface AuthUserRow {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
+const PLATFORM_ADMIN_SESSION_SECONDS = 60 * 60 * 4;
 const MAGIC_SECONDS = 60 * 15;
 const EMAIL_CODE_SECONDS = 60 * 10;
 // Correlation IDs are held only in memory and never persisted with user data.
@@ -233,7 +234,8 @@ function publicIdentity(user: AuthUserRow) {
   };
 }
 
-async function issueSession(c: any, userId: string, tenantId: string) {
+async function issueSession(c: any, userId: string, tenantId: string, role?: string) {
+  const sessionSeconds = role === 'platform_admin' ? PLATFORM_ADMIN_SESSION_SECONDS : SESSION_SECONDS;
   const previous = cookieValue(c.req.raw, 'tabora_session');
   if (previous) {
     await c.env.DB.prepare('DELETE FROM sessions WHERE id_hash = ?')
@@ -243,8 +245,8 @@ async function issueSession(c: any, userId: string, tenantId: string) {
   const hash = await sha256(raw);
   await c.env.DB.prepare(
     "INSERT INTO sessions (id_hash, user_id, active_tenant_id, expires_at) VALUES (?, ?, ?, datetime('now', ?))",
-  ).bind(hash, userId, tenantId, `+${SESSION_SECONDS} seconds`).run();
-  c.header('Set-Cookie', sessionCookie(raw, SESSION_SECONDS, c.env.COOKIE_INSECURE === '1'));
+  ).bind(hash, userId, tenantId, `+${sessionSeconds} seconds`).run();
+  c.header('Set-Cookie', sessionCookie(raw, sessionSeconds, c.env.COOKIE_INSECURE === '1'));
 }
 
 export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings: T }>) {
@@ -454,7 +456,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active' AND t.status = 'active'
       `).bind(consumed.user_id, invitation.tenant_id).first() as AuthUserRow | null;
       if (!invitedUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
-      await issueSession(c, invitedUser.id, invitedUser.tenant_id);
+      await issueSession(c, invitedUser.id, invitedUser.tenant_id, invitedUser.role);
       return c.json(publicIdentity(invitedUser), 200, { 'Cache-Control': 'no-store' });
     }
 
@@ -462,7 +464,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
-    await issueSession(c, user.id, user.tenant_id);
+    await issueSession(c, user.id, user.tenant_id, user.role);
     return c.json(publicIdentity(user), 200, { 'Cache-Control': 'no-store' });
   });
 
