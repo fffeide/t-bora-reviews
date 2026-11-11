@@ -85,6 +85,14 @@ export class FirestoreApiAdapter implements ToqueApi {
   }
 
   // --- Autenticación ---
+  async requestEmailCode(_email: string) {
+    return { success: true, message: 'Código de demostración enviado.' };
+  }
+
+  async verifyEmailCode(email: string, _code: string) {
+    return this.loginDirect(email);
+  }
+
   async requestMagicLink(email: string) {
     return { success: true, token: 'magic-' + Date.now() };
   }
