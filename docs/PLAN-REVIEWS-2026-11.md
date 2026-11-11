@@ -39,6 +39,8 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 ### Dashboard y métricas
 
 - Ya existen paneles separados de negocio y fabricante, además de tipos y métodos para estadísticas.
+- El endpoint de resumen del negocio actualmente devuelve escaneos del período, desglose QR/NFC, serie diaria/horaria, carteles destacados, actividad reciente y carteles activos. No devuelve reseñas confirmadas ni visitantes únicos.
+- El resumen del fabricante devuelve comercios vinculados, carteles activos, comercios en riesgo y MRR nulo (no hay ledger de suscripciones/cobros).
 - El panel de negocio incluye escaneos, carteles y datos de Google Reviews; hay que verificar qué métricas son reales, cuáles son estimaciones y cuáles dependen de una conexión externa.
 - Próximo trabajo: definir una portada breve con datos reales: escaneos del período, variación frente al período anterior, carteles activos, cartel con mejor rendimiento, distribución QR/NFC, reseñas recibidas y evolución de calificación cuando la conexión oficial esté disponible.
 - Nunca presentar escaneos como reseñas confirmadas. No inventar conversiones ni personas únicas si el sistema no las mide.
@@ -63,7 +65,16 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 
 ### Asistente
 
-- Eliminar o desactivar la experiencia que simula ser una IA si no existe un modelo real detrás.
+- Hallazgo confirmado: el widget flotante actual no era un modelo de IA; respondía con textos prearmados y temporizadores. Se quitó del panel y se eliminó el endpoint local `/api/chat` que devolvía una respuesta genérica cuando no había Gemini configurado.
+- La futura integración debe pasar por una API propia, con herramientas permitidas por rol/tenant. El modelo no recibe acceso directo a D1 ni puede ejecutar operaciones fuera de los permisos del usuario.
+- Consultas estadísticas pueden ser de solo lectura. Cambios de nombres, descripciones, configuración o permisos requieren validación y confirmación; acciones críticas requieren reautenticación.
+- Comparar proveedores por precio real, límites, privacidad, retención, calidad y disponibilidad antes de elegir uno.
+
+### Seguridad del Super Admin
+
+- Los endpoints de plataforma encontrados usan una comprobación server-side que exige `platform_admin` y tenant de tipo `platform`; los endpoints de negocio/fabricante también comprueban rol y tipo de tenant.
+- Esto es una buena base, pero falta completar una matriz de permisos por endpoint y probar intentos de acceso cruzado entre tenants, roles y cuentas.
+- El panel React tiene una ruta visible `/admin`; ocultarla no agrega seguridad. La protección efectiva debe seguir estando en cada endpoint del Worker.
 - La futura integración debe pasar por una API propia, con herramientas permitidas por rol/tenant. El modelo no recibe acceso directo a D1 ni puede ejecutar operaciones fuera de los permisos del usuario.
 - Consultas estadísticas pueden ser de solo lectura. Cambios de nombres, descripciones, configuración o permisos requieren validación y confirmación; acciones críticas requieren reautenticación.
 - Comparar proveedores por precio real, límites, privacidad, retención, calidad y disponibilidad antes de elegir uno.
