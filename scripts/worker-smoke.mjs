@@ -9,7 +9,9 @@ const loginSource = readFileSync(new URL('../src/features/auth/LoginView.tsx', i
 const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
-assert.equal(loginSource.includes("searchParams.has('pass')"), true, 'Legacy URLs containing passwords must be sanitized.');
+assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
+assert.ok(loginSource.includes('autoComplete="one-time-code"'), 'OTP input must support native one-time-code autofill.');
+assert.ok(loginSource.includes('requestEmailCode') && loginSource.includes('verifyEmailCode'), 'Login must use email code authentication.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -229,7 +231,7 @@ try {
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'legacy-password@example.test', pass: 'retired' }),
   });
-  assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email magic links.');
+  assert.equal(retiredPasswordLogin.status, 410, 'Password login must be retired; accounts use email verification codes.');
 
 
   const unauthenticated = await smokeFetch(baseUrl + '/api/business/stands');
@@ -249,7 +251,7 @@ try {
     body: JSON.stringify({ name: 'QA Passwordless', email: 'passwordless@example.test', whatsapp: '1155555555', activity: 'negocio' }),
   });
   assert.equal(passwordlessRegistration.status, 503, 'Passwordless registration must reach email delivery; local smoke has no Resend secret.');
-  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM tenants WHERE contact_email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM magic_link_tokens WHERE email = 'passwordless@example.test') = 0 THEN 'PASS' ELSE 'FAIL' END;");
+  queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM tenants WHERE contact_email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM magic_link_tokens WHERE email = 'passwordless@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'passwordless@example.test') = 0 THEN 'PASS' ELSE 'FAIL' END;");
 
   const invalidRegistration = await smokeFetch(baseUrl + '/api/auth/register', {
     method: 'POST',
