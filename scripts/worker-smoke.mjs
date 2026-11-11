@@ -356,6 +356,13 @@ try {
   assert.ok(spaceList.tenants.some((space) => space.id === secondSpaceIdentity.tenant.id), 'The same identity must retain access to both spaces.');
   assert.ok(spaceList.tenants.some((space) => space.id === 'qa-smoke-tenant'), 'Creating a second space must not remove the original membership.');
 
+  const restoreOriginalSpace = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ tenantId: 'qa-smoke-tenant' }),
+  });
+  assert.equal(restoreOriginalSpace.status, 200, 'The user may return to the original business after creating a second space.');
+
   const viewerCannotCreateSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
     method: 'POST',
     headers: sessionHeaders(manufacturerViewerToken, true),
