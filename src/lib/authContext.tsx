@@ -17,6 +17,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   requestEmailCode: (email: string) => Promise<{ message?: string }>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
+  createTenant: (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => Promise<void>;
   loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
   verifyToken: (token: string) => Promise<void>;
   loginDirect: (email: string, role?: UserRole) => Promise<{ user: User; tenant: Tenant }>;
@@ -74,6 +75,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     initAuth();
   }, [initAuth]);
+
+  const createTenant = async (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => {
+    setIsLoading(true);
+    try {
+      const result = await api.createTenant(data);
+      setUser(result.user);
+      setTenant(result.tenant);
+      await refreshTenantOptions();
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const requestEmailCode = async (email: string) => {
     const res = await api.requestEmailCode(email);
@@ -206,6 +219,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isAuthenticated: !!user,
         requestEmailCode,
         verifyEmailCode,
+        createTenant,
         loginWithMagicLink,
         verifyToken,
         loginDirect,
