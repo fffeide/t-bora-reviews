@@ -684,6 +684,21 @@ class HttpApiImpl implements ToqueApi {
     await this.request(`/manufacturer/users/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
   }
 
+  async createBusinessInvite(data: { expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }> {
+    return this.request('/business/users/invitations', {
+      method: 'POST',
+      body: JSON.stringify({ role: 'business_staff', expiresInHours: data.expiresInHours }),
+    });
+  }
+
+  async listBusinessInvites(): Promise<Array<{ id: string; role: 'staff'; expiresAt: string; createdAt: string }>> {
+    return this.request('/business/users/invitations');
+  }
+
+  async revokeBusinessInvite(invitationId: string): Promise<void> {
+    await this.request(`/business/users/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
+  }
+
   async listInvoices(_manufacturerId: string): Promise<InvoiceItem[]> {
     const res = await this.request<any>('/manufacturer/billing');
     if (!Array.isArray(res?.invoices)) {
