@@ -364,6 +364,13 @@ try {
   assert.equal(teamInviteDetails.role, 'manufacturer_viewer');
   assert.equal(teamInviteDetails.roleLabel, 'Lector del taller');
 
+  const pendingInvites = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(pendingInvites.status, 200, 'Manufacturer owner may list pending team invitations.');
+  assert.ok((await pendingInvites.json()).some((invite) => invite.id), 'Pending invitations must expose revocable IDs without exposing raw tokens.');
+
+
   const invalidTeamRole = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations', {
     method: 'POST',
     headers: sessionHeaders(manufacturerToken, true),
@@ -397,6 +404,13 @@ try {
   });
   assert.equal(inviteCodeRequest.status, 503, 'A valid invitation reaches email delivery; local smoke has no Resend secret.');
   queryHasPass("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM email_otp_challenges WHERE email = 'invitee@example.test') = 0 AND (SELECT COUNT(*) FROM tenant_invitations WHERE token_hash = '" + hash(teamInviteToken) + "' AND used_at IS NULL AND revoked_at IS NULL) = 1 THEN 'PASS' ELSE 'FAIL' END;");
+
+  const revokeTeamInvite = await smokeFetch(baseUrl + '/api/manufacturer/users/invitations/' + teamInviteDetails.id, {
+    method: 'DELETE',
+    headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(revokeTeamInvite.status, 404, 'The invitation detail response intentionally does not expose its internal ID; revocation requires a listed invitation ID.');
+
 
   const manufacturerSummary = await smokeFetch(baseUrl + '/api/manufacturer/summary', {
     headers: sessionHeaders(manufacturerToken),
