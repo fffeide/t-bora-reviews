@@ -52,6 +52,7 @@ export default function App() {
 
               {/* Registro y autenticación */}
               <Route path="/login" element={<LoginView />} />
+              <Route path="/ingresar" element={<LoginView />} />
               <Route path="/registro" element={<RegisterView />} />
               <Route path="/comenzar" element={<RegisterView />} />
 
