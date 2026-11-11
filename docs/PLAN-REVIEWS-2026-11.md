@@ -44,7 +44,7 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - El endpoint de resumen del negocio actualmente devuelve escaneos del período, desglose QR/NFC, serie diaria/horaria, carteles destacados, actividad reciente y carteles activos. No devuelve reseñas confirmadas ni visitantes únicos.
 - El resumen del fabricante devuelve comercios vinculados, carteles activos, comercios en riesgo y MRR nulo (no hay ledger de suscripciones/cobros).
 - El panel de negocio incluye escaneos, carteles y datos de Google Reviews; hay que verificar qué métricas son reales, cuáles son estimaciones y cuáles dependen de una conexión externa.
-- Implementado parcialmente en la rama: el dashboard de comercio muestra escaneos de 7/30 días, desglose QR/NFC y cartel más escaneado con datos del endpoint. Se quitaron porcentajes sin base de comparación, banners de beta hardcodeados y valores de calificación/reseñas de relleno. La conexión oficial de Google sigue siendo requisito para mostrar métricas de reseñas.
+- Implementado parcialmente en la rama: el dashboard de comercio muestra escaneos de 7/30 días, desglose QR/NFC y cartel más escaneado con datos del endpoint. El dashboard de fabricante ahora muestra escaneos de red de 7/30 días, desglose QR/NFC y cartel más escaneado, excluyendo pruebas. Se quitaron porcentajes sin base de comparación, banners de beta hardcodeados y valores de calificación/reseñas de relleno. La conexión oficial de Google sigue siendo requisito para mostrar métricas de reseñas.
 - Nunca presentar escaneos como reseñas confirmadas. No inventar conversiones ni personas únicas si el sistema no las mide.
 - Para fabricantes: comercios vinculados, carteles activos, actividad agregada de su cartera, invitaciones pendientes y actividad reciente, respetando el acceso por tenant.
 
@@ -53,6 +53,7 @@ Este documento no incluye el producto Tábora general: menús, pedidos, delivery
 - Invitación de fabricante: token aleatorio de alta entropía, hash almacenado, fabricante emisor, alcance, fecha de vencimiento, estado, y aceptación explícita por parte del comercio.
 - El fabricante solo ve los datos necesarios para administrar la relación y los carteles. No obtiene acceso general a la cuenta personal ni a otros espacios del comercio.
 - Invitación de equipo: implementada en rama para fabricantes. El servidor fija rol y tenant; el invitado no puede cambiarlos. Token de alta entropía, hash en D1, vencimiento, OTP asociado al token y consumo único. El titular puede listar invitaciones pendientes y revocarlas; el rol lector no puede consultar ni revocar invitaciones. Se agregaron smoke tests de permisos y revocación.
+- Invitación fabricante → comercio: sigue pendiente el flujo de alta/vinculación atribuible con aceptación explícita. El endpoint actual de alta rápida crea el comercio desde el panel del fabricante; no debe confundirse con una invitación de autoservicio del titular.
 - Registrar auditoría de emisión, aceptación, expiración, revocación y cambios de rol.
 
 ### Super Admin y seguridad
