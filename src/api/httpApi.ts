@@ -213,6 +213,24 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/auth/logout
   // GET /api/me → usuario, rol, tenant, marca.
 
+  async requestEmailCode(email: string): Promise<{ success: boolean; message?: string }> {
+    return this.request('/auth/request-code', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+  }
+
+  async verifyEmailCode(email: string, code: string): Promise<{ user: User; tenant: Tenant }> {
+    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/verify-code', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase(), code }),
+    });
+    return {
+      user: this.normalizeUser(res.user),
+      tenant: this.normalizeTenant(res.tenant, res.marca),
+    };
+  }
+
   async requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }> {
     const res = await this.request<{ success?: boolean; message?: string; link?: string; simulatedLink?: string; token?: string }>(
       '/auth/magic-link',
