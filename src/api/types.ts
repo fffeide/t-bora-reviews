@@ -382,8 +382,8 @@ export interface SystemHealthItem {
 
 export interface PlatformStats {
   totalScans: number;
-  nfcScans: number;
-  qrScans: number;
+  nfcScans: number | null;
+  qrScans: number | null;
   totalManufacturers: number;
   totalBusinesses: number;
   totalCarteles: number;
