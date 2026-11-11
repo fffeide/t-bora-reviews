@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, LockKeyhole, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Sparkles, Star, Store, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, ExternalLink, LockKeyhole, MapPin, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Sparkles, Star, Store, Zap } from 'lucide-react';
+import { RedirectExperience } from '../../components/public/RedirectExperience';
 import '../../styles/landing-tabora.css';
 
 const FAQ = [
@@ -19,7 +20,7 @@ const BENEFITS = [
 ];
 
 export const LandingView: React.FC = () => {
-  const [demoStep, setDemoStep] = useState<'card' | 'redirect'>('card');
+  const [demoStep, setDemoStep] = useState<'camera' | 'redirect' | 'google'>('camera');
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
 
   return (
@@ -61,31 +62,41 @@ export const LandingView: React.FC = () => {
         <div className="tb-demo-grid">
           <div className="tb-demo-phone-wrap">
             <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA · NO REGISTRA ESCANEOS REALES</div>
-            <div className="tb-phone"><div className="tb-phone-status"><span>9:41</span><span>●●●　▰</span></div>
-              {demoStep === 'card' ? <div className="tb-camera-screen">
+            <div className="tb-phone">
+              <div className="tb-phone-status"><span>9:41</span><span>●●●　▰</span></div>
+              {demoStep === 'camera' ? <div className="tb-camera-screen">
                 <div className="tb-camera-top"><span>Cámara</span><span>●　◉　⚙</span></div>
-                <div className="tb-camera-view">
-                  <div className="tb-camera-focus"><span className="tb-sample-logo">CJ</span><b>Café Jacarandá</b><small>Cartel de ejemplo · QR + NFC</small></div>
+                <div className="tb-camera-view tb-camera-view-tortoni">
+                  <div className="tb-camera-focus">
+                    <img className="tb-tortoni-logo tb-tortoni-logo-camera" src="https://copperbridge.org/wp-content/uploads/2019/10/logo-rectangular-01.jpg" alt="Logotipo de Café Tortoni" onError={(event)=>{event.currentTarget.style.display='none';}}/>
+                    <b>Gran Café Tortoni</b><small>Mostrador · Cartel QR + NFC</small>
+                  </div>
                   <div className="tb-camera-corners"/>
                   <div className="tb-camera-scanline"/>
                 </div>
-                <div className="tb-camera-detected"><QrCode size={18}/><span><b>Enlace detectado</b><small>reviews.tabora.ar/r/demo</small></span></div>
+                <div className="tb-camera-detected"><QrCode size={18}/><span><b>QR detectado</b><small>reviews.tabora.ar/r/•••••</small></span></div>
                 <button className="tb-phone-demo-button" onClick={()=>setDemoStep('redirect')} type="button">Abrir enlace <ArrowRight size={15}/></button>
-                <p className="tb-camera-note">En NFC, esta pantalla se abre directamente.</p>
-              </div> : <div className="tb-redirect-screen">
-                <div className="tb-redirect-logo"><span>tábora</span><small>Carteles inteligentes y reseñas en Google</small></div>
-                <div className="tb-scan-loader"><ScanLine size={36}/></div><h3>Abriendo Google Reseñas</h3><p>Cartel inicial · Café Jacarandá · Redirigiendo...</p>
-                <div className="tb-progress"><i/></div><div className="tb-redirect-foot"><ShieldCheck size={14}/> Redirección de Tábora Reviews</div>
-                <button className="tb-phone-demo-button" onClick={()=>setDemoStep('card')} type="button">Probar de nuevo <RefreshCw size={14}/></button>
+                <p className="tb-camera-note">Con NFC, el enlace se abre directamente.</p>
+              </div> : demoStep === 'redirect' ? <RedirectExperience compact cartelName="Mostrador" actionLabel="Continuar a Google Maps" onAction={()=>setDemoStep('google')}/> : <div className="tb-google-screen">
+                <div className="tb-google-top"><span className="tb-google-g">G</span><b>Google Maps</b><span>⋮</span></div>
+                <div className="tb-google-map-art"><MapPin size={30}/><span>Av. de Mayo</span></div>
+                <div className="tb-google-place">
+                  <img className="tb-tortoni-logo" src="https://copperbridge.org/wp-content/uploads/2019/10/logo-rectangular-01.jpg" alt="Logotipo de Café Tortoni" onError={(event)=>{event.currentTarget.style.display='none';}}/>
+                  <div><h3>Gran Café Tortoni</h3><p>Av. de Mayo 825 · Buenos Aires</p><small>Cafetería · Sitio histórico de Buenos Aires</small></div>
+                </div>
+                <div className="tb-google-actions"><span>Cómo llegar</span><span>Guardar</span><span>Compartir</span></div>
+                <a className="tb-google-open" href="https://www.google.com/maps/search/Lunch%2Bat%2BCaf%C3%A9+Tortoni%2C%2BBuenos+Aires%2C%2BArgentina" target="_blank" rel="noreferrer">Ver ficha en Google Maps <ExternalLink size={13}/></a>
+                <button className="tb-google-retry" onClick={()=>setDemoStep('camera')} type="button">Volver a probar</button>
               </div>}
             </div>
-            <p className="tb-phone-caption">Tocá el botón para simular la lectura del cartel.</p>
+            <p className="tb-phone-caption">Tocá el botón para recorrer el escaneo, la redirección y el destino.</p>
+            <p className="tb-real-business-note">Ejemplo con un comercio real. Tábora no está afiliada a Café Tortoni.</p>
           </div>
           <div className="tb-demo-explain">
-            <div className="tb-demo-step"><span>01</span><div><b>El cliente acerca el celular</b><p>Puede usar NFC o escanear el QR con la cámara.</p></div></div>
-            <div className="tb-demo-step"><span>02</span><div><b>Tábora reconoce el cartel</b><p>Registra el canal y busca el destino configurado para ese comercio.</p></div></div>
-            <div className="tb-demo-step"><span>03</span><div><b>Se abre Google</b><p>El cliente llega a la ficha de reseñas del negocio. Sin pasos innecesarios.</p></div></div>
-            <div className="tb-demo-disclaimer"><LockKeyhole size={17}/><span>La demo no consulta la base de datos ni suma escaneos a ningún comercio.</span></div>
+            <div className="tb-demo-step"><span>01</span><div><b>Escaneás el QR</b><p>La cámara detecta el enlace único del cartel. Con NFC, el celular abre ese enlace directamente.</p></div></div>
+            <div className="tb-demo-step"><span>02</span><div><b>Tábora procesa el cartel</b><p>Registra el escaneo y prepara la redirección al destino configurado por el comercio.</p></div></div>
+            <div className="tb-demo-step"><span>03</span><div><b>Llegás a Google Maps</b><p>El cliente termina en la ficha del comercio para consultar o dejar su reseña.</p></div></div>
+            <div className="tb-demo-disclaimer"><LockKeyhole size={17}/><span>Esta demo es ilustrativa: no consulta la base de datos ni suma escaneos reales.</span></div>
           </div>
         </div>
       </div></section>
