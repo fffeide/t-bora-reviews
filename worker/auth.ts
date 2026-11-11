@@ -8,6 +8,7 @@ export interface AuthBindings {
   MAIL_FROM_REVIEWS?: string;
   MAIL_FROM_SECURITY?: string;
   RESEND_API_KEY?: string;
+  AUTH_CODE_PEPPER?: string;
   COOKIE_INSECURE?: string;
 }
 
@@ -29,6 +30,7 @@ export interface AuthUserRow {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const MAGIC_SECONDS = 60 * 15;
+const EMAIL_CODE_SECONDS = 60 * 10;
 // Correlation IDs are held only in memory and never persisted with user data.
 const requestIds = new WeakMap<Request, string>();
 export function setAuthRequestId(request: Request, requestId: string): void {
@@ -130,6 +132,50 @@ async function createMagicToken(env: AuthBindings, userId: string, email: string
   return token;
 }
 
+async function emailCodeHash(env: AuthBindings, challengeId: string, code: string): Promise<string> {
+  // A keyed digest prevents a database-only leak from exposing six-digit codes to offline brute force.
+  const pepper = env.AUTH_CODE_PEPPER || env.RESEND_API_KEY;
+  if (!pepper) throw new Error('EMAIL_CODE_SECRET_UNAVAILABLE');
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`tabora-reviews:email-code:${challengeId}:${code}`));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function generateEmailCode(): string {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(value).padStart(6, '0');
+}
+
+async function sendEmailCode(
+  env: AuthBindings,
+  userId: string,
+  email: string,
+  purpose: 'verify' | 'login',
+  name?: string,
+): Promise<boolean> {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM_REVIEWS) return false;
+  const challengeId = crypto.randomUUID();
+  const code = generateEmailCode();
+  const codeHash = await emailCodeHash(env, challengeId, code);
+  await env.DB.prepare(
+    "INSERT INTO email_otp_challenges (id, user_id, email, code_hash, purpose, expires_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))",
+  ).bind(challengeId, userId, email, codeHash, purpose, `+${EMAIL_CODE_SECONDS} seconds`).run();
+  const greeting = name ? `Hola ${name}. ` : '';
+  const mail = await sendTransactionalEmail(env, 'reviews', {
+    to: email,
+    subject: purpose === 'verify' ? 'Tu código para activar Tábora Reviews' : 'Tu código para ingresar a Tábora Reviews',
+    text: `${greeting}Tu código de verificación es: ${code}\n\nVence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignorá este mensaje.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
+  });
+  if (!mail.ok) {
+    await env.DB.prepare('DELETE FROM email_otp_challenges WHERE id = ?').bind(challengeId).run();
+    return false;
+  }
+  return true;
+}
+
 export async function authenticateRequest(request: Request, env: AuthBindings): Promise<AuthUserRow | null> {
   const raw = cookieValue(request, 'tabora_session');
   if (!raw) return null;
@@ -215,20 +261,41 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await (c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string } | null>);
+    const existing = await (c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string; name: string } | null>);
     if (existing) {
-      const token = await createMagicToken(c.env, existing.id, email);
-      const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-      const mail = await sendTransactionalEmail(c.env, 'reviews', {
-        to: email,
-        subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
-        text: `Usá este enlace para confirmar tu correo o ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
-      });
-      if (!mail.ok) {
-        await c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(existing.id).run();
-        return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo. Intentá más tarde.');
-      }
-      return c.json({ success: true, pendingVerification: true }, 202);
+      const sent = await sendEmailCode(c.env, existing.id, email, 'login', existing.name);
+      if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
+      return c.json({ success: true, pendingVerification: true, message: 'Si el correo corresponde a una cuenta, te enviamos un código.' }, 202);
+    }
+    const userId = crypto.randomUUID();
+    const tenantId = crypto.randomUUID();
+    const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
+    const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
+    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
+    try {
+      await c.env.DB.batch([
+        c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
+          .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
+        c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+          .bind(userId, email, name),
+        c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
+          .bind(userId, tenantId, role),
+      ]);
+    } catch (error) {
+      logAuthStageFailure(c, 'registration_database_batch', error);
+      throw error;
+    }
+    const sent = await sendEmailCode(c.env, userId, email, 'verify', name);
+    if (!sent) {
+      await c.env.DB.batch([
+        c.env.DB.prepare('DELETE FROM email_otp_challenges WHERE user_id = ?').bind(userId),
+        c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(userId),
+        c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+        c.env.DB.prepare('DELETE FROM tenants WHERE id = ?').bind(tenantId),
+      ]);
+      return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código de verificación. No se activó la cuenta; intentá más tarde.');
+    }
+    return c.json({ success: true, pendingVerification: true, message: 'Te enviamos un código de seis dígitos.' }, 202);
     }
     const userId = crypto.randomUUID();
     const tenantId = crypto.randomUUID();
@@ -273,24 +340,54 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     return c.json({ success: true, pendingVerification: true }, 202);
   });
 
-  app.post('/api/auth/magic-link', async (c: any) => {
+  app.post('/api/auth/request-code', async (c: any) => {
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
-    if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true });
-    if (!await rateAllowed(c.env, email, 'magic')) {
+    if (!EMAIL_RE.test(email) || email.length > 254) return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, te enviaremos un código.' });
+    if (!await rateAllowed(c.env, email, 'email_code_request')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
     const user = await findAuthUser(c.env, email);
     if (user) {
-      const token = await createMagicToken(c.env, user.id, email);
-      const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-      await sendTransactionalEmail(c.env, 'reviews', {
-        to: email,
-        subject: 'Tu enlace seguro para ingresar a Tábora Reviews',
-        text: `Usá este enlace para ingresar. Vence en 15 minutos: ${link}\n\nSi no solicitaste el acceso, ignorá este mensaje.`,
-      });
+      const sent = await sendEmailCode(c.env, user.id, email, user.email_verified_at ? 'login' : 'verify', user.name);
+      if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
     }
-    return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, recibirás un enlace.' });
+    return c.json({ success: true, message: 'Si el correo corresponde a una cuenta activa, te enviamos un código.' }, 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.post('/api/auth/verify-code', async (c: any) => {
+    const body = await c.req.json().catch(() => null) as any;
+    const email = normalizeEmail(body?.email);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    if (!EMAIL_RE.test(email) || email.length > 254 || !/^\\d{6}$/.test(code)) {
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    if (!await rateAllowed(c.env, email, 'email_code_verify')) {
+      return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+    }
+    const challenge = await (c.env.DB.prepare(
+      "SELECT id, user_id, code_hash, attempts FROM email_otp_challenges WHERE email = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(email).first() as Promise<{ id: string; user_id: string; code_hash: string; attempts: number } | null>);
+    if (!challenge || challenge.attempts >= 5) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    const suppliedHash = await emailCodeHash(c.env, challenge.id, code);
+    if (suppliedHash !== challenge.code_hash) {
+      await c.env.DB.prepare(
+        "UPDATE email_otp_challenges SET attempts = attempts + 1, used_at = CASE WHEN attempts + 1 >= 5 THEN datetime('now') ELSE used_at END WHERE id = ? AND used_at IS NULL",
+      ).bind(challenge.id).run();
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    const consumed = await (c.env.DB.prepare(
+      "UPDATE email_otp_challenges SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now') AND attempts < 5 RETURNING user_id, email",
+    ).bind(challenge.id).first() as Promise<{ user_id: string; email: string } | null>);
+    if (!consumed) return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
+      .bind(consumed.user_id).run();
+    const user = await findAuthUser(c.env, consumed.email);
+    if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
+      return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
+    }
+    await issueSession(c, user.id, user.tenant_id);
+    return c.json(publicIdentity(user), 200, { 'Cache-Control': 'no-store' });
   });
 
   app.post('/api/auth/callback', async (c: any) => {
