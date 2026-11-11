@@ -436,6 +436,11 @@ class HttpApiImpl implements ToqueApi {
     businessesCount: number;
     activeCartelesCount: number;
     atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
     mrr: number | null;
   }> {
     return this.request('/manufacturer/summary');
