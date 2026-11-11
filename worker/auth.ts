@@ -348,7 +348,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
                t.type AS tenant_type, t.status AS tenant_status
         FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
         WHERE i.token_hash = ?
-      `).bind(tokenHash).first<any>();
+      `).bind(tokenHash).first() as any;
       if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
           new Date(invitation.expires_at).getTime() <= Date.now()) {
         return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
