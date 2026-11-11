@@ -415,7 +415,7 @@ app.post('/api/manufacturer/users/invitations', async (c) => {
     return c.json({ error: { code: 'INVALID_INVITATION', message: 'Elegí un rol y un vencimiento válidos.' } }, 400);
   }
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const inviteToken = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const inviteToken = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
   const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const invitationId = crypto.randomUUID();
@@ -423,7 +423,7 @@ app.post('/api/manufacturer/users/invitations', async (c) => {
     INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
     VALUES (?, ?, ?, ?, ?, datetime('now', ?))
   `).bind(invitationId, user.tenant_id, user.id, role, tokenHash, `+${expiresInHours * 60} minutes`).run();
-  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\\/$/, '');
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
   return c.json({
     success: true,
     inviteUrl: `${baseUrl}/invitacion/${inviteToken}`,
