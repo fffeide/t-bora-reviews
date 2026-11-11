@@ -370,9 +370,80 @@ async function businessIdentity(c: any) {
 
 async function manufacturerIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
-  if (!user || user.role !== 'manufacturer_admin' || user.tenant_type !== 'manufacturer') return null;
+  if (!user || !['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role) || user.tenant_type !== 'manufacturer') return null;
   return user;
 }
+
+async function manufacturerWriteIdentity(c: any) {
+  const user = await manufacturerIdentity(c);
+  return user && user.role !== 'manufacturer_viewer' ? user : null;
+}
+
+async function manufacturerAdminIdentity(c: any) {
+  const user = await manufacturerIdentity(c);
+  return user?.role === 'manufacturer_admin' ? user : null;
+}
+
+// Invitaciones de equipo: rol, tenant y vencimiento quedan definidos en el servidor.
+app.get('/api/manufacturer/users', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede administrar los accesos del taller.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT u.id, u.name, u.email, m.role, m.created_at
+    FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.tenant_id = ? AND m.role IN ('manufacturer_admin','manufacturer_staff','manufacturer_viewer')
+    ORDER BY CASE m.role WHEN 'manufacturer_admin' THEN 0 WHEN 'manufacturer_staff' THEN 1 ELSE 2 END, m.created_at ASC
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role === 'manufacturer_admin' ? 'owner' : row.role === 'manufacturer_staff' ? 'admin' : 'viewer',
+    isBackupAdmin: false,
+    addedAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/manufacturer/users/invitations', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede invitar personas al taller.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  const role = body?.role;
+  const expiresInHours = Number(body?.expiresInHours);
+  const allowedDurations = [0.25, 1, 24, 72, 168];
+  if (!['manufacturer_staff', 'manufacturer_viewer'].includes(role) || !allowedDurations.includes(expiresInHours)) {
+    return c.json({ error: { code: 'INVALID_INVITATION', message: 'Elegí un rol y un vencimiento válidos.' } }, 400);
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const inviteToken = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now', ?))
+  `).bind(invitationId, user.tenant_id, user.id, role, tokenHash, `+${expiresInHours * 60} minutes`).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\\/$/, '');
+  return c.json({
+    success: true,
+    inviteUrl: `${baseUrl}/invitacion/${inviteToken}`,
+    expiresAt: new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString(),
+    role,
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/manufacturer/users/:id', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar accesos del taller.' } }, 403);
+  const memberId = c.req.param('id');
+  if (!memberId || memberId === user.id) return c.json({ error: { code: 'INVALID_MEMBER', message: 'No podés quitarte el acceso desde esta pantalla.' } }, 400);
+  const result = await c.env.DB.prepare(`
+    DELETE FROM memberships
+    WHERE user_id = ? AND tenant_id = ? AND role IN ('manufacturer_staff','manufacturer_viewer')
+  `).bind(memberId, user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese integrante del taller.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
 
 // Los datos del fabricante siempre se derivan de la membership autenticada.
 // Nunca se acepta manufacturerId del navegador como límite de seguridad.
