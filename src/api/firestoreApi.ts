@@ -93,7 +93,7 @@ export class FirestoreApiAdapter implements ToqueApi {
     return { user, tenant };
   }
 
-  async requestEmailCode(_email: string) {
+  async requestEmailCode(_email: string, _options?: { invitationToken?: string; name?: string }) {
     return { success: true, message: 'Código de demostración enviado.' };
   }
 
