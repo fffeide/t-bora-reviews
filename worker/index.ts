@@ -475,7 +475,7 @@ app.get('/api/manufacturer/summary', async (c) => {
 
 
 app.post('/api/manufacturer/businesses', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede dar de alta comercios.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -539,7 +539,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
 
 
 app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerAdminIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para invitar a este comercio.' } }, 403);
   const business = await c.env.DB.prepare(`
     SELECT t.id, t.contact_email, u.id AS user_id
@@ -593,7 +593,7 @@ app.get('/api/manufacturer/stands', async (c) => {
 
 
 app.patch('/api/manufacturer/businesses/:id', async (c) => {
-  const user = await manufacturerIdentity(c);
+  const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede actualizar comercios de su red.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   if (!body || Object.keys(body).length !== 1 || !['active', 'paused'].includes(body.status)) {
