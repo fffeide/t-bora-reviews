@@ -104,7 +104,7 @@ export const BusinessDashboard: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as CardConfig[];
-        return parsed.map((card) => card.id === ('potential_reviews' as CardConfig['id']) ? { ...card, id: 'scans_week', label: 'Escaneos esta semana' } : card);
+        return parsed.map((card) => String(card.id) === 'potential_reviews' ? { ...card, id: 'scans_week', label: 'Escaneos esta semana' } : card);
       } catch {
         // fallback
       }
