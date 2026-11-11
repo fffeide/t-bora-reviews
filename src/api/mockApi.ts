@@ -1547,9 +1547,9 @@ class MockApiImpl implements ToqueApi {
 
   async adminHealth(): Promise<{ status: string; kv: boolean; d1: boolean; uptime: number | null }> {
     return {
-      status: 'ok',
-      kv: true,
-      d1: true,
+      status: 'unknown',
+      kv: false,
+      d1: false,
       uptime: null,
     };
   }
