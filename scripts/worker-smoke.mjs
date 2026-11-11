@@ -137,6 +137,7 @@ wrangler([
     "('qa-smoke-tenant', 'business', 'QA Smoke', 'qa-smoke', 'owner@example.test', 'active'), " +
     "('qa-other-tenant', 'business', 'QA Other', 'qa-other', 'other@example.test', 'active'), " +
     "('qa-zzz-tenant', 'business', 'QA Second Tenant', 'qa-second', 'second@example.test', 'active'), " +
+    "('qa-risk-tenant', 'business', 'QA At Risk', 'qa-risk', 'risk@example.test', 'active'), " +
     "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'); " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
@@ -162,6 +163,9 @@ wrangler([
    "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
   "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
    "VALUES ('qa-mfg-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', 'qa-manufacturer', 'qaMFG01', 'QA Manufacturer Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-mfg-cartel'); " +
+  "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-risk-tenant'; " +
+  "INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
+   "VALUES ('qa-risk-cartel', 'qa-risk-tenant', 'qa-risk-tenant', 'qa-manufacturer', 'qaRISK01', 'QA At Risk Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-risk-cartel'); " +
   "INSERT INTO scans (id, cartel_id, channel, is_test, created_at) VALUES " +
     "('qa-mfg-scan-qr', 'qa-mfg-cartel', 'qr', 0, datetime('now')), " +
     "('qa-mfg-scan-nfc', 'qa-mfg-cartel', 'nfc', 0, datetime('now', '-1 day')), " +
@@ -450,8 +454,8 @@ try {
   });
   assert.equal(manufacturerSummary.status, 200, 'Manufacturer admin may read its summary.');
   const manufacturerStats = await manufacturerSummary.json();
-  assert.equal(manufacturerStats.businessesCount, 1, 'Manufacturer summary counts only linked businesses.');
-  assert.equal(manufacturerStats.activeCartelesCount, 1, 'Manufacturer summary counts only its active cartels.');
+  assert.equal(manufacturerStats.businessesCount, 2, 'Manufacturer summary counts only linked businesses.');
+  assert.equal(manufacturerStats.activeCartelesCount, 2, 'Manufacturer summary counts only its active cartels.');
   assert.equal(manufacturerStats.scans30d, 2, 'Manufacturer analytics count real scans from its own network only.');
   assert.equal(manufacturerStats.qrScans30d, 1, 'Manufacturer analytics separate QR scans.');
   assert.equal(manufacturerStats.nfcScans30d, 1, 'Manufacturer analytics separate NFC scans.');
@@ -464,7 +468,7 @@ try {
   });
   assert.equal(manufacturerBusinesses.status, 200, 'Manufacturer admin may list linked businesses.');
   const manufacturerBusinessRows = await manufacturerBusinesses.json();
-  assert.deepEqual(manufacturerBusinessRows.map((business) => business.id), ['qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
+  assert.deepEqual(manufacturerBusinessRows.map((business) => business.id).sort(), ['qa-risk-tenant', 'qa-smoke-tenant'], 'Client-supplied manufacturerId must not override authenticated tenant scope.');
 
 
   const pauseLinkedBusiness = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-smoke-tenant', {
