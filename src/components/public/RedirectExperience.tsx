@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
+import '../../styles/redirect-experience.css';
 
 type RedirectExperienceProps = {
   cartelName?: string;
