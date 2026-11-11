@@ -604,7 +604,7 @@ export const BusinessDashboard: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-gradient-to-br from-amber-950/70 to-slate-900/80 border border-amber-300/20">
           <p className="text-[11px] text-white/60">Cartel más escaneado</p>
           <p className="text-base font-bold text-white mt-2 truncate">{stats.topCarteles?.[0]?.name || 'Sin actividad todavía'}</p>
-          <p className="text-[10px] text-white/45 mt-1">{stats.topCarteles?.[0] ? \`\${formatNumber(stats.topCarteles[0].scans)} escaneos · 30 días\` : 'Cuando reciba escaneos, aparece acá'}</p>
+          <p className="text-[10px] text-white/45 mt-1">{stats.topCarteles?.[0] ? formatNumber(stats.topCarteles[0].scans) + ' escaneos · 30 días' : 'Cuando reciba escaneos, aparece acá'}</p>
         </Card>
       </section>
 
