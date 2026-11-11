@@ -316,6 +316,29 @@ try {
   });
   assert.equal(switchBack.status, 200, 'The user may switch back to the original tenant.');
 
+  const createSecondSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ type: 'manufacturer', name: 'QA Second Workshop', phone: '+54 11 5555 1212' }),
+  });
+  assert.equal(createSecondSpace.status, 201, 'An authenticated business owner may create a second manufacturer space.');
+  const secondSpaceIdentity = await createSecondSpace.json();
+  assert.equal(secondSpaceIdentity.tenant.type, 'manufacturer');
+  assert.equal(secondSpaceIdentity.user.role, 'manufacturer_admin', 'The server assigns the owner role from the requested tenant type.');
+  const spacesAfterCreation = await smokeFetch(baseUrl + '/api/auth/tenants', { headers: sessionHeaders(ownerToken) });
+  assert.equal(spacesAfterCreation.status, 200);
+  const spaceList = await spacesAfterCreation.json();
+  assert.ok(spaceList.tenants.some((space) => space.id === secondSpaceIdentity.tenant.id), 'The same identity must retain access to both spaces.');
+  assert.ok(spaceList.tenants.some((space) => space.id === 'qa-smoke-tenant'), 'Creating a second space must not remove the original membership.');
+
+  const viewerCannotCreateSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ type: 'business', name: 'Viewer must not create a space' }),
+  });
+  assert.equal(viewerCannotCreateSpace.status, 403, 'A viewer cannot create a new tenant.');
+
+
 
 
   const manufacturerUsers = await smokeFetch(baseUrl + '/api/manufacturer/users', {
