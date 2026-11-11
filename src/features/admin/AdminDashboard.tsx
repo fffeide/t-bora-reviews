@@ -109,8 +109,12 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  const nfcRatio = stats.totalScans > 0 ? Math.round((stats.nfcScans / stats.totalScans) * 100) : 58;
-  const qrRatio = 100 - nfcRatio;
+  const nfcRatio = stats.totalScans > 0 && stats.nfcScans != null
+    ? Math.round((stats.nfcScans / stats.totalScans) * 100)
+    : null;
+  const qrRatio = stats.totalScans > 0 && stats.qrScans != null
+    ? Math.round((stats.qrScans / stats.totalScans) * 100)
+    : null;
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 text-white pb-12">
@@ -199,9 +203,9 @@ export const AdminDashboard: React.FC = () => {
             {formatNumber(stats.totalScans)}
           </div>
           <p className="text-[11px] text-white/60 flex items-center gap-2">
-            <span>{nfcRatio}% NFC</span>
+            <span>{nfcRatio != null ? `${nfcRatio}% NFC` : 'NFC: sin datos'}</span>
             <span>•</span>
-            <span>{qrRatio}% QR</span>
+            <span>{qrRatio != null ? `${qrRatio}% QR` : 'QR: sin datos'}</span>
           </p>
         </Card>
 
