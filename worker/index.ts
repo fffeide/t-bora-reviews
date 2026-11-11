@@ -486,7 +486,7 @@ app.get('/api/manufacturer/summary', async (c) => {
       SELECT COUNT(*) AS count FROM (
         SELECT c.business_id
         FROM cartels c
-        LEFT JOIN scans s ON s.cartel_id = c.id
+        LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0
         WHERE c.manufacturer_id = ? AND c.status = 'active'
         GROUP BY c.business_id
         HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
@@ -497,17 +497,17 @@ app.get('/api/manufacturer/summary', async (c) => {
         SUM(CASE WHEN s.channel = 'qr' THEN 1 ELSE 0 END) AS qr,
         SUM(CASE WHEN s.channel = 'nfc' THEN 1 ELSE 0 END) AS nfc
       FROM scans s JOIN cartels c ON c.id = s.cartel_id
-      WHERE c.manufacturer_id = ? AND s.created_at >= datetime('now', '-29 days')
+      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
     `).bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
       SELECT date(s.created_at) AS day, COUNT(*) AS total
       FROM scans s JOIN cartels c ON c.id = s.cartel_id
-      WHERE c.manufacturer_id = ? AND s.created_at >= datetime('now', '-6 days')
+      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-6 days')
       GROUP BY date(s.created_at) ORDER BY day ASC
     `).bind(user.tenant_id).all<any>(),
     c.env.DB.prepare(`
       SELECT c.id, c.name, COUNT(s.id) AS scans
-      FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.created_at >= datetime('now', '-29 days')
+      FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
       WHERE c.manufacturer_id = ?
       GROUP BY c.id ORDER BY scans DESC, c.created_at DESC LIMIT 1
     `).bind(user.tenant_id).first<any>(),
