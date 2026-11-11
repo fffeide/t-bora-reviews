@@ -271,7 +271,7 @@ export const BusinessDashboard: React.FC = () => {
   const yesterdayScans = last7Days[last7Days.length - 2]?.total || 0;
   const todayTrend = yesterdayScans > 0
     ? `${todayScans >= yesterdayScans ? '+' : ''}${Math.round(((todayScans - yesterdayScans) / yesterdayScans) * 100)}% vs ayer`
-    : todayScans > 0 ? '+100% hoy' : 'Sin cambios';
+    : todayScans > 0 ? 'Sin base de comparación' : 'Sin actividad hoy';
 
   const last7DaysScans = last7Days.reduce((acc, d) => acc + d.total, 0);
   const potentialReviewsThisWeek = Math.max(1, Math.round(last7DaysScans / calibrationFactor));
@@ -330,34 +330,6 @@ export const BusinessDashboard: React.FC = () => {
             Vincular cartel por código o link
           </Button>
         </div>
-      </div>
-
-      {/* Aviso de Prueba Beta de 30 días (Punto 2) */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-blue-900/40 to-slate-900/60 border border-blue-400/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-blue-500/20 text-cyan-300 flex items-center justify-center shrink-0 border border-blue-400/30">
-            <Clock className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-white">Prueba Beta de 30 días activa</span>
-              <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                24 días restantes
-              </span>
-            </div>
-            <p className="text-[11px] text-white/70 mt-0.5">
-              Acceso completo a métricas y carteles. Luego de los 30 días de prueba, el comercio continuará con su abono mensual.
-            </p>
-          </div>
-        </div>
-
-        <Link
-          to="/precios"
-          className="text-xs font-semibold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition shrink-0 flex items-center gap-1.5"
-        >
-          <span>Ver planes</span>
-          <ArrowUpRight className="w-3.5 h-3.5" />
-        </Link>
       </div>
 
       {/* Cartel de Vinculación Directa (Sin registro ni trámites para el comercio) */}
@@ -452,7 +424,7 @@ export const BusinessDashboard: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 text-xs text-white/70">
               <MapPin className="w-3.5 h-3.5 text-white/90" />
-              <span>Estación Central · Toques acumulados hoy</span>
+              <span>Escaneos registrados hoy · ${tenant?.name || 'Tu comercio'}</span>
             </div>
 
             <div className="flex items-baseline gap-4 mt-2">
@@ -465,7 +437,7 @@ export const BusinessDashboard: React.FC = () => {
                   {todayTrend}
                 </span>
                 <p className="text-xs text-white/60">
-                  Visitas directas a tu perfil
+                  Escaneos registrados en tus carteles
                 </p>
               </div>
             </div>
@@ -475,7 +447,7 @@ export const BusinessDashboard: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
               <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-              <span>Google Reviews ★ {googleProfile?.rating?.toFixed(1) || '5.0'}</span>
+              <span>{googleProfile?.isConnected ? `Google · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) : 'Conectado'}` : 'Google sin conectar'}</span>
             </div>
 
             <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
@@ -484,8 +456,8 @@ export const BusinessDashboard: React.FC = () => {
             </div>
 
             <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
-              <span>~{potentialReviewsThisWeek} reseñas potenciales/sem</span>
+              <TrendingUp className="w-3.5 h-3.5 text-indigo-300" />
+              <span>{last7DaysScans} escaneos en 7 días</span>
             </div>
           </div>
         </div>
@@ -495,7 +467,7 @@ export const BusinessDashboard: React.FC = () => {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-semibold text-white">
-                Flujo de visitas semanal
+                Escaneos por día
               </h3>
               <p className="text-xs text-white/60">
                 Seleccioná un día para ver la actividad registrada.
@@ -599,13 +571,40 @@ export const BusinessDashboard: React.FC = () => {
                   <span className="font-bold text-emerald-300">{activeDayData.total}</span>
                 </div>
                 <div className="border-l border-white/20 pl-3">
-                  <span className="text-white/60 block text-[10px]">Opiniones est.</span>
-                  <span className="font-bold text-amber-300">~{Math.round(activeDayData.total * 0.28)}</span>
+                  <span className="text-white/60 block text-[10px]">QR</span>
+                  <span className="font-bold text-cyan-300">{activeDayData.qr}</span>
+                </div>
+                <div className="border-l border-white/20 pl-3">
+                  <span className="text-white/60 block text-[10px]">NFC</span>
+                  <span className="font-bold text-emerald-300">{activeDayData.nfc}</span>
                 </div>
               </div>
             )}
           </div>
         </div>
+      </section>
+
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumen de métricas de los últimos 30 días">
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-indigo-950/70 to-slate-900/80 border border-indigo-300/20">
+          <p className="text-[11px] text-white/60">Escaneos · 30 días</p>
+          <p className="text-3xl font-bold text-white mt-2">{formatNumber(stats.totalScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Todos tus carteles</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-cyan-950/70 to-slate-900/80 border border-cyan-300/20">
+          <p className="text-[11px] text-white/60">Escaneos por QR</p>
+          <p className="text-3xl font-bold text-cyan-200 mt-2">{formatNumber(stats.qrScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Últimos 30 días</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-emerald-950/70 to-slate-900/80 border border-emerald-300/20">
+          <p className="text-[11px] text-white/60">Escaneos por NFC</p>
+          <p className="text-3xl font-bold text-emerald-200 mt-2">{formatNumber(stats.nfcScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Últimos 30 días</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-amber-950/70 to-slate-900/80 border border-amber-300/20">
+          <p className="text-[11px] text-white/60">Cartel más escaneado</p>
+          <p className="text-base font-bold text-white mt-2 truncate">{stats.topCarteles?.[0]?.name || 'Sin actividad todavía'}</p>
+          <p className="text-[10px] text-white/45 mt-1">{stats.topCarteles?.[0] ? \`\${formatNumber(stats.topCarteles[0].scans)} escaneos · 30 días\` : 'Cuando reciba escaneos, aparece acá'}</p>
+        </Card>
       </section>
 
       {/* 4. MODULAR LIQUID GLASS CARDS (Google Reviews, Calibrador, Carteles en Salón) */}
@@ -636,15 +635,15 @@ export const BusinessDashboard: React.FC = () => {
               <div className="space-y-4 pt-1">
                 <div className="flex items-baseline gap-3">
                   <span className="font-headline text-4xl font-bold text-white">
-                    {googleProfile.rating?.toFixed(1) || '4.8'}
+                    {googleProfile.rating != null ? googleProfile.rating.toFixed(1) : '—'}
                   </span>
-                  <div className="flex items-center gap-1 text-amber-400">
+                  {googleProfile.rating != null ? <div className="flex items-center gap-1 text-amber-400">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <Star key={s} className="w-4 h-4 fill-amber-400" />
                     ))}
-                  </div>
+                  </div> : <span className="text-xs text-white/50">Sin calificación disponible</span>}
                   <span className="text-xs text-white/60">
-                    ({formatNumber(googleProfile.reviewCount || 432)} opiniones)
+                    ({googleProfile.reviewCount != null ? formatNumber(googleProfile.reviewCount) : 'cantidad no disponible'} opiniones)
                   </span>
                 </div>
 
@@ -652,12 +651,12 @@ export const BusinessDashboard: React.FC = () => {
                   <span className="text-white/70">Sumadas este mes:</span>
                   <strong className="text-emerald-300 font-semibold flex items-center gap-1">
                     <ArrowUpRight className="w-4 h-4" />
-                    <span>+{googleProfile.newReviewsThisMonth || 18} reseñas</span>
+                    <span>{googleProfile.newReviewsThisMonth != null ? `+${googleProfile.newReviewsThisMonth} reseñas` : 'Sin dato mensual'}</span>
                   </strong>
                 </div>
 
                 <p className="text-xs text-white/60 leading-relaxed">
-                  Ficha: <strong className="text-white">{googleProfile.businessName}</strong>. Si Google cambia tu URL, Toque la redirige sin cambiar el cartel.
+                  Ficha: <strong className="text-white">{googleProfile.businessName}</strong>. Si Google cambia tu URL, Tábora la redirige sin cambiar el cartel.
                 </p>
               </div>
             ) : (
