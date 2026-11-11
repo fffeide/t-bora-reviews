@@ -432,6 +432,35 @@ app.post('/api/manufacturer/users/invitations', async (c) => {
   }, 201, { 'Cache-Control': 'no-store' });
 });
 
+app.get('/api/manufacturer/users/invitations', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del taller.' } }, 403);
+  const rows = await c.env.DB.prepare(`
+    SELECT id, role, expires_at, created_at
+    FROM tenant_invitations
+    WHERE tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    ORDER BY created_at DESC
+    LIMIT 50
+  `).bind(user.tenant_id).all<any>();
+  return c.json((rows.results || []).map((row: any) => ({
+    id: row.id,
+    role: row.role === 'manufacturer_staff' ? 'admin' : 'viewer',
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.delete('/api/manufacturer/users/invitations/:id', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del taller.' } }, 403);
+  const result = await c.env.DB.prepare(`
+    UPDATE tenant_invitations SET revoked_at = datetime('now')
+    WHERE id = ? AND tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+  `).bind(c.req.param('id'), user.tenant_id).run();
+  if (!Number(result.meta?.changes || 0)) return c.json({ error: { code: 'NOT_FOUND', message: 'La invitación no existe, venció o ya fue utilizada.' } }, 404);
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+});
+
 app.delete('/api/manufacturer/users/:id', async (c) => {
   const user = await manufacturerAdminIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar accesos del taller.' } }, 403);
