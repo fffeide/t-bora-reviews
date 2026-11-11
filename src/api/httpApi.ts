@@ -213,6 +213,17 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/auth/logout
   // GET /api/me → usuario, rol, tenant, marca.
 
+  async createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }> {
+    const res = await this.request<{ user: any; tenant: any; marca?: any }>('/auth/create-tenant', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return {
+      user: this.normalizeUser(res.user),
+      tenant: this.normalizeTenant(res.tenant, res.marca),
+    };
+  }
+
   async requestEmailCode(email: string): Promise<{ success: boolean; message?: string }> {
     return this.request('/auth/request-code', {
       method: 'POST',
