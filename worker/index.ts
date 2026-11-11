@@ -479,24 +479,48 @@ app.delete('/api/manufacturer/users/:id', async (c) => {
 app.get('/api/manufacturer/summary', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede consultar este panel.' } }, 403);
-  const [businesses, stands, atRisk] = await Promise.all([
+  const [businesses, stands, atRisk, scanTotals, dailyScans, topCartel] = await Promise.all([
     c.env.DB.prepare("SELECT COUNT(DISTINCT business_id) AS count FROM cartels WHERE manufacturer_id = ?").bind(user.tenant_id).first<any>(),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE manufacturer_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
       SELECT COUNT(*) AS count FROM (
         SELECT c.business_id
         FROM cartels c
-        LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0
+        LEFT JOIN scans s ON s.cartel_id = c.id
         WHERE c.manufacturer_id = ? AND c.status = 'active'
         GROUP BY c.business_id
         HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
       )
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN s.channel = 'qr' THEN 1 ELSE 0 END) AS qr,
+        SUM(CASE WHEN s.channel = 'nfc' THEN 1 ELSE 0 END) AS nfc
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.manufacturer_id = ? AND s.created_at >= datetime('now', '-29 days')
+    `).bind(user.tenant_id).first<any>(),
+    c.env.DB.prepare(`
+      SELECT date(s.created_at) AS day, COUNT(*) AS total
+      FROM scans s JOIN cartels c ON c.id = s.cartel_id
+      WHERE c.manufacturer_id = ? AND s.created_at >= datetime('now', '-6 days')
+      GROUP BY date(s.created_at) ORDER BY day ASC
+    `).bind(user.tenant_id).all<any>(),
+    c.env.DB.prepare(`
+      SELECT c.id, c.name, COUNT(s.id) AS scans
+      FROM cartels c LEFT JOIN scans s ON s.cartel_id = c.id AND s.created_at >= datetime('now', '-29 days')
+      WHERE c.manufacturer_id = ?
+      GROUP BY c.id ORDER BY scans DESC, c.created_at DESC LIMIT 1
     `).bind(user.tenant_id).first<any>(),
   ]);
   return c.json({
     businessesCount: Number(businesses?.count || 0),
     activeCartelesCount: Number(stands?.count || 0),
     atRiskCount: Number(atRisk?.count || 0),
+    scans30d: Number(scanTotals?.total || 0),
+    qrScans30d: Number(scanTotals?.qr || 0),
+    nfcScans30d: Number(scanTotals?.nfc || 0),
+    scansByDay: (dailyScans.results || []).map((row: any) => ({ day: row.day, scans: Number(row.total || 0) })),
+    topCartel: topCartel ? { id: topCartel.id, name: topCartel.name, scans: Number(topCartel.scans || 0) } : null,
     // No existe todavía un ledger de suscripciones/cobros para calcular MRR.
     mrr: null,
   });
