@@ -226,6 +226,20 @@ try {
   assert.ok(indexHtml.includes('property="og:image"'));
   assert.ok(indexHtml.includes('name="twitter:card"'));
 
+  const unknownCodeRequest = await smokeFetch(baseUrl + '/api/auth/request-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'unknown-otp@example.test' }),
+  });
+  assert.equal(unknownCodeRequest.status, 200, 'Unknown emails must receive a generic OTP response without account enumeration.');
+
+  const malformedCode = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'owner@example.test', code: '12ab' }),
+  });
+  assert.equal(malformedCode.status, 400, 'OTP verification must reject malformed codes.');
+
   const retiredPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
