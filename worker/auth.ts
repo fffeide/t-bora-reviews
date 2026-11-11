@@ -261,12 +261,15 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
     }
-    const existing = await (c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)').bind(email).first() as Promise<{ id: string; name: string } | null>);
+
+    const existing = await (c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)')
+      .bind(email).first() as Promise<{ id: string; name: string } | null>);
     if (existing) {
       const sent = await sendEmailCode(c.env, existing.id, email, 'login', existing.name);
       if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
       return c.json({ success: true, pendingVerification: true, message: 'Si el correo corresponde a una cuenta, te enviamos un código.' }, 202);
     }
+
     const userId = crypto.randomUUID();
     const tenantId = crypto.randomUUID();
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
@@ -285,6 +288,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       logAuthStageFailure(c, 'registration_database_batch', error);
       throw error;
     }
+
     const sent = await sendEmailCode(c.env, userId, email, 'verify', name);
     if (!sent) {
       await c.env.DB.batch([
@@ -296,48 +300,6 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código de verificación. No se activó la cuenta; intentá más tarde.');
     }
     return c.json({ success: true, pendingVerification: true, message: 'Te enviamos un código de seis dígitos.' }, 202);
-    }
-    const userId = crypto.randomUUID();
-    const tenantId = crypto.randomUUID();
-    const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
-    const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
-    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
-    try {
-      await c.env.DB.batch([
-      c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
-        .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
-      c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
-        .bind(userId, email, name),
-      c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
-        .bind(userId, tenantId, role),
-      ]);
-    } catch (error) {
-      logAuthStageFailure(c, 'registration_database_batch', error);
-      throw error;
-    }
-    let token: string;
-    try {
-      token = await createMagicToken(c.env, userId, email);
-    } catch (error) {
-      logAuthStageFailure(c, 'registration_magic_token', error);
-      throw error;
-    }
-    const link = `${c.env.APP_BASE_URL || 'https://reviews.tabora.ar'}/login?token=${encodeURIComponent(token)}`;
-    const mail = await sendTransactionalEmail(c.env, 'reviews', {
-      to: email,
-      subject: 'Confirmá tu correo para activar Tábora Reviews',
-      text: `Hola ${name}. Para confirmar tu correo y activar tu cuenta, abrí este enlace (vence en 15 minutos): ${link}\n\nSi no creaste esta cuenta, ignorá este mensaje.`,
-    });
-    if (!mail.ok) {
-      await c.env.DB.batch([
-        c.env.DB.prepare('DELETE FROM magic_link_tokens WHERE user_id = ?').bind(userId),
-        c.env.DB.prepare('DELETE FROM memberships WHERE user_id = ?').bind(userId),
-        c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
-        c.env.DB.prepare('DELETE FROM tenants WHERE id = ?').bind(tenantId),
-      ]);
-      return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el correo de verificación. No se activó la cuenta; intentá más tarde.');
-    }
-    return c.json({ success: true, pendingVerification: true }, 202);
   });
 
   app.post('/api/auth/request-code', async (c: any) => {
