@@ -45,6 +45,7 @@ export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
   requestEmailCode(email: string): Promise<{ success: boolean; message?: string }>;
   verifyEmailCode(email: string, code: string): Promise<{ user: User; tenant: Tenant }>;
+  createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
   verifyMagicLink(token: string): Promise<{ user: User; tenant: Tenant }>;
   loginDirect(email: string, role?: UserRole): Promise<{ user: User; tenant: Tenant }>;
