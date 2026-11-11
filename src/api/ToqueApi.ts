@@ -43,7 +43,8 @@ export interface TenantMembershipOption {
 
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
-  requestEmailCode(email: string): Promise<{ success: boolean; message?: string }>;
+  requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }>;
+  getInvitationInfo?(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }>;
   verifyEmailCode(email: string, code: string): Promise<{ user: User; tenant: Tenant }>;
   createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   requestMagicLink(email: string): Promise<{ success: boolean; message?: string; simulatedLink?: string; token?: string }>;
@@ -187,6 +188,7 @@ export interface ToqueApi {
     user: { name: string; email: string; role: 'owner' | 'admin' | 'viewer'; isBackupAdmin?: boolean }
   ): Promise<ManufacturerStaffUser>;
   removeManufacturerStaff(manufacturerId: string, staffId: string): Promise<void>;
+  createManufacturerInvite?(manufacturerId: string, data: { role: 'admin' | 'viewer'; expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }>;
   listInvoices(manufacturerId: string): Promise<InvoiceItem[]>;
 
   // --- Plataforma / Administración Interna & Estado del Sistema ---
