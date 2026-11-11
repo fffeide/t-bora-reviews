@@ -74,7 +74,7 @@ export const InvitationAcceptView: React.FC = () => {
     }
     setSubmitting(true);
     try {
-      await verifyEmailCode(email.trim().toLowerCase(), code);
+      await verifyEmailCode(email.trim().toLowerCase(), code, token);
       success('¡Listo!', 'Ya tenés acceso al espacio.');
       navigate('/panel', { replace: true });
     } catch (err) {
