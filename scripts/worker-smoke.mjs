@@ -561,6 +561,51 @@ try {
   });
   assert.equal(adminDenied.status, 403, 'Business owner must not access platform administration.');
 
+  const adminStatsDenied = await smokeFetch(baseUrl + '/api/admin/stats', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(adminStatsDenied.status, 403, 'Business owner must not access platform-wide metrics.');
+
+  const adminStatsResponse = await smokeFetch(baseUrl + '/api/admin/stats', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminStatsResponse.status, 200, 'Platform admin may read real platform metrics.');
+  const platformStats = await adminStatsResponse.json();
+  assert.ok(platformStats.totalScans >= 2, 'Platform scan totals must include real non-test scans.');
+  assert.ok(platformStats.qrScans >= 1 && platformStats.nfcScans >= 1, 'Platform metrics must split QR and NFC scans.');
+  assert.equal(platformStats.monthlyRevenueArs, null, 'Platform revenue must remain unavailable without a billing ledger.');
+  assert.equal(platformStats.annualizedRevenueArs, null, 'ARR must remain unavailable without a billing ledger.');
+  assert.equal(platformStats.uptimePercentage, null, 'Historical uptime must remain unavailable without monitoring data.');
+  assert.equal(platformStats.linkHealthPercentage, null, 'Link health must remain unavailable without a real crawler metric.');
+  assert.equal(platformStats.manufacturers[0]?.monthlyFeeArs, null, 'Manufacturer fees must not be fabricated.');
+
+  const adminHealthDenied = await smokeFetch(baseUrl + '/api/admin/health/details', {
+    headers: sessionHeaders(ownerToken),
+  });
+  assert.equal(adminHealthDenied.status, 403, 'Business owner must not access platform health diagnostics.');
+
+  const adminHealthResponse = await smokeFetch(baseUrl + '/api/admin/health/details', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminHealthResponse.status, 200, 'Platform admin may run read-only health checks.');
+  const platformHealth = await adminHealthResponse.json();
+  assert.equal(platformHealth.find((item) => item.category === 'database')?.status, 'operational', 'D1 health check must execute a real query.');
+  assert.equal(platformHealth.find((item) => item.name === 'Almacenamiento KV')?.status, 'operational', 'KV health check must execute a real read.');
+  assert.equal(platformHealth[0]?.uptime90d, null, 'Health checks must not invent historical uptime.');
+
+  const adminHealthSummary = await smokeFetch(baseUrl + '/api/admin/health', {
+    headers: sessionHeaders(adminToken),
+  });
+  assert.equal(adminHealthSummary.status, 200);
+  assert.equal((await adminHealthSummary.json()).uptime, null, 'Admin health summary must not claim historical uptime.');
+
+  const adminDiagnostic = await smokeFetch(baseUrl + '/api/admin/health/diagnostic', {
+    method: 'POST',
+    headers: sessionHeaders(adminToken, true),
+  });
+  assert.equal(adminDiagnostic.status, 200, 'Platform admin may execute the read-only diagnostics endpoint.');
+
+
   const adminTenants = await smokeFetch(baseUrl + '/api/admin/tenants', {
     headers: sessionHeaders(adminToken),
   });
