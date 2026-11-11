@@ -1174,14 +1174,29 @@ export class FirestoreApiAdapter implements ToqueApi {
   }
 
   // --- Panel del Fabricante ---
-  async getManufacturerSummary() {
+  async getManufacturerSummary(): Promise<{
+    businessesCount: number;
+    activeCartelesCount: number;
+    atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
+  }> {
     const businesses = await this.listBusinesses();
     const carteles = await this.listCarteles(undefined, false);
     return {
       businessesCount: businesses.length,
       activeCartelesCount: carteles.filter((c) => c.status === 'active').length,
       atRiskCount: 0,
-      mrr: businesses.length * 12500,
+      scans30d: 0,
+      qrScans30d: 0,
+      nfcScans30d: 0,
+      scansByDay: [],
+      topCartel: null,
+      mrr: null,
     };
   }
 
