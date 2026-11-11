@@ -47,7 +47,7 @@ import {
 } from 'lucide-react';
 
 export const AccountView: React.FC = () => {
-  const { user, tenant, logout, updateTenantState } = useAuth();
+  const { user, tenant, tenantOptions, logout, updateTenantState, createTenant } = useAuth();
   const navigate = useNavigate();
   const { density, setDensity, brandColor, setBrandColor, contrastInfo } = useTheme();
   const { success, error: toastError } = useToast();
@@ -62,6 +62,31 @@ export const AccountView: React.FC = () => {
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
+  const [newSpaceType, setNewSpaceType] = useState<'business' | 'manufacturer'>(tenant?.type === 'manufacturer' ? 'business' : 'manufacturer');
+  const [newSpaceName, setNewSpaceName] = useState('');
+  const [newSpacePhone, setNewSpacePhone] = useState('');
+  const [isCreatingSpace, setIsCreatingSpace] = useState(false);
+
+  const canCreateSpace = user?.role === 'business_owner' || user?.role === 'manufacturer_admin';
+
+  const handleCreateSpace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSpaceName.trim()) {
+      toastError('Falta el nombre', 'Ingresá el nombre del nuevo espacio.');
+      return;
+    }
+    setIsCreatingSpace(true);
+    try {
+      await createTenant({ type: newSpaceType, name: newSpaceName.trim(), phone: newSpacePhone.trim() || undefined });
+      success('Nuevo espacio creado', 'La misma cuenta ya puede administrar ambos espacios. Cambiás desde el selector superior.');
+      setNewSpaceName('');
+      setNewSpacePhone('');
+    } catch (err) {
+      toastError('No pudimos crear el espacio', err instanceof Error ? err.message : 'Intentá nuevamente.');
+    } finally {
+      setIsCreatingSpace(false);
+    }
+  };
 
   // Datos editables del comercio / cuenta
   const [bizName, setBizName] = useState(tenant?.name || '');
@@ -250,6 +275,40 @@ export const AccountView: React.FC = () => {
           Configuración visual, datos de contacto comercial y personalización de marca.
         </p>
       </div>
+
+      {canCreateSpace && (
+        <Card className="p-6 border-violet-300/20 bg-violet-500/10 backdrop-blur-md space-y-4">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-violet-200">Una cuenta, varios espacios</div>
+            <h2 className="font-headline text-lg font-bold text-white mt-1">¿También administrás otro tipo de cuenta?</h2>
+            <p className="text-xs text-white/70 mt-1">Creá un espacio de comercio o fabricante sin cerrar sesión ni usar otro correo. Los permisos y los datos siguen separados.</p>
+          </div>
+          <form onSubmit={handleCreateSpace} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-xs text-white/80 space-y-1">
+              <span>Tipo de espacio</span>
+              <select value={newSpaceType} onChange={(e) => setNewSpaceType(e.target.value as 'business' | 'manufacturer')} className="w-full rounded-xl bg-slate-950/60 border border-white/20 px-3 py-2.5 text-white">
+                <option value="business">Comercio</option>
+                <option value="manufacturer">Fabricante</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/80 space-y-1">
+              <span>Nombre</span>
+              <input value={newSpaceName} onChange={(e) => setNewSpaceName(e.target.value)} maxLength={100} required placeholder={newSpaceType === 'business' ? 'Nombre del comercio' : 'Nombre del fabricante'} className="w-full rounded-xl bg-slate-950/60 border border-white/20 px-3 py-2.5 text-white placeholder-white/35"/>
+            </label>
+            <label className="text-xs text-white/80 space-y-1">
+              <span>WhatsApp (opcional)</span>
+              <input value={newSpacePhone} onChange={(e) => setNewSpacePhone(e.target.value)} maxLength={32} placeholder="11 1234-5678" className="w-full rounded-xl bg-slate-950/60 border border-white/20 px-3 py-2.5 text-white placeholder-white/35"/>
+            </label>
+            <div className="flex items-end">
+              <Button type="submit" isLoading={isCreatingSpace} className="w-full justify-center" rightIcon={<ArrowUpRight className="w-4 h-4"/>}>Crear espacio</Button>
+            </div>
+          </form>
+          {tenantOptions.length > 1 && <div className="pt-3 border-t border-white/10">
+            <p className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Tus espacios</p>
+            <div className="flex flex-wrap gap-2">{tenantOptions.map((option) => <span key={option.id} className="text-[11px] px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-white/80">{option.type === 'manufacturer' ? 'Fabricante' : 'Comercio'} · {option.name}</span>)}</div>
+          </div>}
+        </Card>
+      )}
 
       {/* 1. PLAN Y FACTURACIÓN (30 DÍAS DE PRUEBA BETA - PUNTOS 1 Y 2) */}
       {!isManufacturer && (
