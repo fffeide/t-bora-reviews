@@ -274,7 +274,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tenantId = crypto.randomUUID();
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
     const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
-    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
+    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
     try {
       await c.env.DB.batch([
         c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
@@ -321,7 +321,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
-    if (!EMAIL_RE.test(email) || email.length > 254 || !/^\\d{6}$/.test(code)) {
+    if (!EMAIL_RE.test(email) || email.length > 254 || !/^\d{6}$/.test(code)) {
       return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     }
     if (!await rateAllowed(c.env, email, 'email_code_verify')) {
