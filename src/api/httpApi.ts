@@ -224,11 +224,15 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async requestEmailCode(email: string): Promise<{ success: boolean; message?: string }> {
+  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
     return this.request('/auth/request-code', {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}) }),
     });
+  }
+
+  async getInvitationInfo(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }> {
+    return this.request(`/auth/invitations/${encodeURIComponent(token)}`);
   }
 
   async verifyEmailCode(email: string, code: string): Promise<{ user: User; tenant: Tenant }> {
@@ -657,6 +661,13 @@ class HttpApiImpl implements ToqueApi {
   async removeManufacturerStaff(manufacturerId: string, staffId: string): Promise<void> {
     await this.request(`/manufacturer/users/${encodeURIComponent(staffId)}`, {
       method: 'DELETE',
+    });
+  }
+
+  async createManufacturerInvite(_manufacturerId: string, data: { role: 'admin' | 'viewer'; expiresInHours: number }): Promise<{ success: boolean; inviteUrl: string; expiresAt: string; role: string }> {
+    return this.request('/manufacturer/users/invitations', {
+      method: 'POST',
+      body: JSON.stringify({ role: data.role === 'admin' ? 'manufacturer_staff' : 'manufacturer_viewer', expiresInHours: data.expiresInHours }),
     });
   }
 
