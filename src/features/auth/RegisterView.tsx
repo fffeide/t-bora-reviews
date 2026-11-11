@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../../lib/authContext';
+import { AuthShell } from '../../components/layout/AuthShell';
 import { BrandLogo } from '../../components/ui/Avatar';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -116,7 +117,7 @@ export const RegisterView: React.FC = () => {
       ];
 
   return (
-    <div className="aurora-stage min-h-screen flex items-center justify-center p-4 selection:bg-white/20 selection:text-white">
+    <AuthShell>
       <div className="w-full max-w-xl space-y-6 py-6">
         {/* Cabecera con Logo y Progreso */}
         <div className="text-center space-y-2">
@@ -527,6 +528,6 @@ export const RegisterView: React.FC = () => {
           </div>
         </Card>
       </div>
-    </div>
+    </AuthShell>
   );
 };
