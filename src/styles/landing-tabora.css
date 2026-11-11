@@ -47,33 +47,4 @@
 .tb-google-open{margin-top:13px;background:#1a73e8;color:#fff!important;border-radius:8px;padding:11px 9px;display:flex;align-items:center;justify-content:center;gap:7px;font:700 10px Arial}
 .tb-google-retry{margin-top:auto;border:0;background:transparent;color:#5f6368;font-size:10px;padding:10px;cursor:pointer}
 .tb-real-business-note{font-size:9px;color:#8992a7;margin-top:5px;text-align:center}
-.tr-redirect{font-family:Inter,system-ui,sans-serif;box-sizing:border-box}
-.tr-redirect *{box-sizing:border-box}
-.tr-redirect-full{min-height:100vh;background:#040e1b;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;overflow:hidden}
-.tr-redirect-glow{position:absolute;width:430px;height:430px;border-radius:50%;background:#2468bd55;filter:blur(110px);left:50%;top:45%;transform:translate(-50%,-50%);pointer-events:none}
-.tr-redirect-card{position:relative;z-index:1;width:min(100%,390px);padding:34px 30px;border-radius:28px;background:rgba(10,20,36,.96);border:1px solid #ffffff26;box-shadow:0 28px 75px #0006;display:flex;align-items:center;flex-direction:column;text-align:center}
-.tr-redirect-brand{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:30px}
-.tr-redirect-brand strong{font-size:25px;font-weight:850;letter-spacing:-.05em}
-.tr-redirect-brand span{font-size:10px;color:#9aabc0}
-.tr-redirect-loader{width:68px;height:68px;border-radius:20px;border:1px solid #75cbe955;background:#49a6d31c;color:#a8edf4;display:grid;place-items:center;animation:tr-pulse 1.5s ease-in-out infinite}
-.tr-redirect-copy h1{font-size:17px;font-weight:700;margin-top:22px;letter-spacing:-.02em}
-.tr-redirect-copy p{font-size:12px;color:#a8bdd0;margin-top:7px}
-.tr-redirect-progress{width:88%;height:4px;border-radius:5px;background:#ffffff24;overflow:hidden;margin-top:23px}
-.tr-redirect-progress i{display:block;width:72%;height:100%;border-radius:5px;background:linear-gradient(90deg,#7e74f3,#55d0d8);animation:tr-progress 1.2s ease-in-out infinite alternate}
-.tr-redirect-action{margin-top:18px;width:100%;min-height:42px;border:0;border-radius:12px;background:#fff;color:#14233b;text-decoration:none;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
-.tr-redirect-foot{display:flex;align-items:center;justify-content:center;gap:7px;color:#8299b0;font-size:10px;margin-top:26px}
-.tr-redirect-compact{height:490px;width:100%;border-radius:25px;overflow:hidden;background:radial-gradient(circle at 50% 32%,#123b61,#061629 70%);color:#fff;padding:24px 15px 16px}
-.tr-redirect-compact .tr-redirect-card{height:100%;width:100%;padding:8px 0 0;border:0;background:transparent;box-shadow:none;border-radius:0}
-.tr-redirect-compact .tr-redirect-brand{margin-bottom:45px}
-.tr-redirect-compact .tr-redirect-brand strong{font-size:24px}
-.tr-redirect-compact .tr-redirect-brand span{font-size:8px}
-.tr-redirect-compact .tr-redirect-loader{width:66px;height:66px}
-.tr-redirect-compact .tr-redirect-copy h1{font-size:16px}
-.tr-redirect-compact .tr-redirect-copy p{font-size:10px}
-.tr-redirect-compact .tr-redirect-progress{margin-top:20px}
-.tr-redirect-compact .tr-redirect-action{font-size:10px;min-height:39px;margin-top:18px}
-.tr-redirect-compact .tr-redirect-foot{font-size:8px;margin-top:auto}
-@keyframes tr-pulse{50%{transform:scale(1.05);opacity:.8}}
-@keyframes tr-progress{from{transform:translateX(-18%)}to{transform:translateX(35%)}}
-@media(prefers-reduced-motion:reduce){.tr-redirect-loader,.tr-redirect-progress i{animation:none!important}}
 @media(max-width:760px){.tb-demo-grid{grid-template-columns:1fr;gap:36px}.tb-phone{width:min(290px,100%)}}
