@@ -9,6 +9,10 @@ const loginSource = readFileSync(new URL('../src/features/auth/LoginView.tsx', i
 const registerSource = readFileSync(new URL('../src/features/auth/RegisterView.tsx', import.meta.url), 'utf8');
 const invitationSource = readFileSync(new URL('../src/features/auth/InvitationAcceptView.tsx', import.meta.url), 'utf8');
 const manufacturerStaffSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerStaffView.tsx', import.meta.url), 'utf8');
+const landingSource = readFileSync(new URL('../src/features/public/LandingView.tsx', import.meta.url), 'utf8');
+const landingStyles = readFileSync(new URL('../src/styles/landing-tabora.css', import.meta.url), 'utf8');
+const businessDashboardSource = readFileSync(new URL('../src/features/business/BusinessDashboard.tsx', import.meta.url), 'utf8');
+const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
 assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
@@ -18,6 +22,12 @@ assert.ok(invitationSource.includes('autoComplete="one-time-code"'), 'Team invit
 assert.ok(invitationSource.includes('invitationToken') && invitationSource.includes('verifyEmailCode') && invitationSource.includes('code, token'), 'Invitation acceptance must bind email-code verification to its invitation token.');
 assert.ok(readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8').includes('i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL'), 'Invitation OTP lookup must be bound to the unexpired invitation token.');
 assert.ok(manufacturerStaffSource.includes('expiresInHours') && manufacturerStaffSource.includes('createManufacturerInvite'), 'Manufacturer team invites must have a role and explicit expiry.');
+assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes('no está afiliada'), 'Landing demo must use a clearly disclosed real-business example.');
+assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
+assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
+assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
+assert.ok(businessDashboardSource.includes('Escaneos · 30 días') && !businessDashboardSource.includes('24 días restantes'), 'Business dashboard must use measured scan metrics, not a hardcoded beta countdown.');
+assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
