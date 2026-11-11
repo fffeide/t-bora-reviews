@@ -1,7 +1,7 @@
 /**
  * Toque — Panel del Fabricante Integral (ManufacturerDashboard)
  * Rediseñado con la estética Aurora Liquid Glass:
- * - Centro neurálgico con gran métrica editorial ("42 de 50 Carteles Activos").
+ * - Centro neurálgico con gran métrica editorial ("métricas de carteles y escaneos verificables").
  * - Curva de onda SVG interactiva (Spline wave) con flujo de red.
  * - Navegación en chips de vidrio líquido con indicador activo luminoso.
  * - Tarjeta "Negocios en riesgo" en vidrio ámbar con WhatsApp en 1 clic.
@@ -170,6 +170,34 @@ export const ManufacturerDashboard: React.FC = () => {
   } = useDataQuery<BusinessAtRisk[]>({
     queryFn: () => api.getBusinessesAtRisk(manufacturerId),
   });
+
+  const { data: manufacturerSummary } = useDataQuery<{
+    businessesCount: number;
+    activeCartelesCount: number;
+    atRiskCount: number;
+    scans30d: number;
+    qrScans30d: number;
+    nfcScans30d: number;
+    scansByDay: Array<{ day: string; scans: number }>;
+    topCartel: { id: string; name: string; scans: number } | null;
+    mrr: number | null;
+  } | null>({
+    queryFn: () => api.getManufacturerSummary ? api.getManufacturerSummary() : Promise.resolve(null),
+  });
+
+  const manufacturerScanSeries = useMemo(() => {
+    const byDay = new Map((manufacturerSummary?.scansByDay || []).map((item) => [item.day, item.scans]));
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(Date.now() - (6 - index) * 24 * 60 * 60 * 1000);
+      const day = date.toISOString().slice(0, 10);
+      return {
+        day,
+        label: new Date(day + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }),
+        scans: byDay.get(day) || 0,
+      };
+    });
+  }, [manufacturerSummary]);
+
 
   // 4. Plan del fabricante
   const {
@@ -391,7 +419,7 @@ export const ManufacturerDashboard: React.FC = () => {
 
                 <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-300" />
-                  <span>100% Identidad Propia</span>
+                  <span>Espacios y datos separados</span>
                 </div>
               </div>
             </div>
@@ -409,10 +437,47 @@ export const ManufacturerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="relative w-full h-40 bg-white/5 rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-6 text-center">
-                <p className="text-sm text-white/60 max-w-lg">
-                  El gráfico de actividad aparecerá cuando existan escaneos reales en la red de este fabricante. No mostramos curvas ni picos de demostración como si fueran actividad real.
-                </p>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-cyan-300/20 bg-cyan-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Escaneos · 30 días</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.scans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-sky-300/20 bg-sky-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Por QR</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.qrScans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-4">
+                  <p className="text-[11px] text-white/60">Por NFC</p>
+                  <p className="text-2xl font-bold text-white mt-1">{formatNumber(manufacturerSummary?.nfcScans30d || 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 p-4 min-w-0">
+                  <p className="text-[11px] text-white/60">Cartel más escaneado</p>
+                  <p className="text-sm font-bold text-white mt-2 truncate">{manufacturerSummary?.topCartel?.name || 'Sin actividad'}</p>
+                  <p className="text-[10px] text-white/50 mt-1">{manufacturerSummary?.topCartel ? formatNumber(manufacturerSummary.topCartel.scans) + ' escaneos · 30 días' : 'Todavía no hay escaneos'}</p>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+                {manufacturerSummary?.scans30d ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <p className="text-xs font-semibold text-white/80">Últimos 7 días</p>
+                      <p className="text-[10px] text-white/45">Escaneos reales · QR + NFC</p>
+                    </div>
+                    <div className="grid grid-cols-7 gap-2 items-end h-28" role="img" aria-label="Gráfico de escaneos diarios de los últimos siete días">
+                      {manufacturerScanSeries.map((item) => {
+                        const max = Math.max(...manufacturerScanSeries.map((entry) => entry.scans), 1);
+                        const height = item.scans > 0 ? Math.max(8, (item.scans / max) * 100) : 2;
+                        return <div key={item.day} className="h-full flex flex-col justify-end items-center gap-2">
+                          <span className="text-[9px] text-white/55">{item.scans || ''}</span>
+                          <div className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-cyan-500 to-violet-400" style={{ height: height + '%' }} />
+                          <span className="text-[9px] text-white/50 capitalize">{item.label}</span>
+                        </div>;
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-white/60 text-center py-8">Todavía no hay escaneos reales en la red de este fabricante. Cuando lleguen los primeros, vas a ver la actividad acá.</p>
+                )}
               </div>
             </div>
           </section>
