@@ -20,7 +20,6 @@ import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatNumber, formatDateTime } from '../../lib/formatters';
 import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 import {
-  Smartphone,
   QrCode,
   Clock,
   Calendar,
@@ -30,7 +29,6 @@ import {
   Copy,
   Check,
   RotateCcw,
-  AlertTriangle,
   History,
   FileCheck,
   Sparkles,
