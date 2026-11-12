@@ -621,7 +621,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
   }
   const existingUser = await c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)').bind(email).first<{id:string;name:string}>();
   const existingBusiness = existingUser ? await c.env.DB.prepare(`
-    SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at
+    SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at, t.manufacturer_id
     FROM tenants t JOIN memberships m ON m.tenant_id = t.id
     WHERE m.user_id = ? AND m.role = 'business_owner'
       AND t.type = 'business' AND (t.manufacturer_id = ? OR t.manufacturer_id IS NULL) AND t.status = 'active'
