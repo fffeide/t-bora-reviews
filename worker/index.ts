@@ -624,9 +624,9 @@ app.post('/api/manufacturer/businesses', async (c) => {
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at, t.manufacturer_id
     FROM tenants t JOIN memberships m ON m.tenant_id = t.id
     WHERE m.user_id = ? AND m.role = 'business_owner'
-      AND t.type = 'business' AND (t.manufacturer_id = ? OR t.manufacturer_id IS NULL) AND t.status = 'active'
+      AND t.type = 'business' AND (t.manufacturer_id = ? OR t.manufacturer_id IS NULL) AND lower(t.name) = lower(?) AND t.status = 'active'
     ORDER BY m.created_at ASC LIMIT 1
-  `).bind(existingUser.id, user.tenant_id).first<any>() : null;
+  `).bind(existingUser.id, user.tenant_id, name).first<any>() : null;
 
   const businessId = existingBusiness?.id || crypto.randomUUID();
   const userId = existingUser?.id || crypto.randomUUID();
@@ -791,7 +791,7 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     cartelesCount: Number(row.carteles_count || 0),
     phone: row.phone || '',
     suggestedMessage: row.phone
-      ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`
+      ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o revisarlos, estamos para darles una mano.`
       : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
   })));
 });
