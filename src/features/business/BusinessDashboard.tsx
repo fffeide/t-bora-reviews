@@ -19,7 +19,7 @@ export const BusinessDashboard: React.FC = () => {
   const { tenant, user } = useAuth();
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
-  const isPaidPlan = tenant?.plan === 'pro';
+  const isPaidPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
   const [range, setRange] = useState<7 | 30>(7);
   const [activationCartel, setActivationCartel] = useState<Cartel | null>(null);
   const [activationName, setActivationName] = useState('');
@@ -162,7 +162,7 @@ export const BusinessDashboard: React.FC = () => {
         </div>
         <div className="prototype-kpi" style={{'--metric-color':'#f5b942'} as React.CSSProperties}>
           <span className="prototype-kpi-icon"><Star className="w-4 h-4" /></span>
-          <span>Fueron a reseñar</span>
+          <span>Aperturas a Google</span>
           <strong>{formatNumber(stats.totalScans)}</strong>
           <small>Aperturas hacia Google</small>
         </div>
