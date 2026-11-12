@@ -10,7 +10,7 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '../../lib/authContext';
-import { api, Report, WeeklyReportPreview, ReportConfig } from '../../api';
+import { api, Report, WeeklyReportPreview } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -18,7 +18,6 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Dialog } from '../../components/ui/Dialog';
-import { Input } from '../../components/ui/Input';
 import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -44,16 +43,7 @@ export const ReportsView: React.FC = () => {
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [selectedReportForPdf, setSelectedReportForPdf] = useState<Report | null>(null);
-
-  // Configuración de reportes
-  const [deliveryDay, setDeliveryDay] = useState<'monday' | 'friday' | 'sunday'>('monday');
-  const [deliveryHour, setDeliveryHour] = useState('09:00');
-  const [channel, setChannel] = useState<'email' | 'whatsapp' | 'both'>('both');
-  const [emailRecipient, setEmailRecipient] = useState(tenant?.contactEmail || 'hola@cafedelaesquina.ar');
-  const [whatsappPhone, setWhatsappPhone] = useState('+54 9 11 4455-8899');
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
 
   // 1. Resumen semanal en 3 líneas + acción sugerida
   const {
@@ -75,47 +65,10 @@ export const ReportsView: React.FC = () => {
     queryFn: () => api.listReports(businessId),
   });
 
-  // 3. Configuración actual
-  const {
-    data: configData,
-    refetch: refetchConfig,
-  } = useDataQuery<ReportConfig>({
-    queryFn: async () => {
-      const cfg = await api.getReportConfig(businessId);
-      setDeliveryDay(cfg.deliveryDay);
-      setDeliveryHour(cfg.deliveryHour);
-      setChannel(cfg.channel);
-      setEmailRecipient(cfg.emailRecipient);
-      setWhatsappPhone(cfg.whatsappPhone);
-      return cfg;
-    },
-  });
-
   const monthNames: Record<string, string> = {
     '2026-09': 'Septiembre 2026',
     '2026-08': 'Agosto 2026',
     '2026-07': 'Julio 2026',
-  };
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSavingConfig(true);
-    try {
-      await api.updateReportConfig(businessId, {
-        deliveryDay,
-        deliveryHour,
-        channel,
-        emailRecipient,
-        whatsappPhone,
-      });
-      success('Configuración de reportes guardada', 'Recibirás el resumen en el día y horario elegido.');
-      setIsConfigOpen(false);
-      refetchConfig();
-    } catch (err) {
-      toastError('No se pudo guardar la configuración', err instanceof Error ? err.message : 'Error');
-    } finally {
-      setIsSavingConfig(false);
-    }
   };
 
   if (isErrorReports) {
@@ -154,7 +107,7 @@ export const ReportsView: React.FC = () => {
           </div>
 
           <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">
-            Se envía cada lunes a las 09:00 h
+            Disponible en tu panel · Sin envíos por correo
           </span>
         </div>
 
