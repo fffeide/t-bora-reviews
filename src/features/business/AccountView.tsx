@@ -56,6 +56,8 @@ export const AccountView: React.FC = () => {
   const isManufacturer =
     tenant?.type === 'manufacturer' ||
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
+  const isProPlan = tenant?.plan === 'pro';
+  const trialDaysLeft = tenant?.trialEndsAt ? Math.max(0, Math.ceil((new Date(tenant.trialEndsAt).getTime() - Date.now()) / 86400000)) : null;
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
@@ -320,17 +322,17 @@ export const AccountView: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 block">
-                    Plan Comercio Pro
+                    {isProPlan ? 'Plan Comercio Pro' : 'Plan Comercio Free'}
                   </span>
                   <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                    Prueba Beta Activa (30 días)
+                    {isProPlan ? (trialDaysLeft !== null ? `Prueba beta · ${trialDaysLeft} días restantes` : 'Plan Pro activo') : 'Plan gratuito activo'}
                   </span>
                 </div>
                 <h3 className="font-headline text-base font-bold text-white mt-0.5">
-                  $7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">(luego del período de prueba)</span>
+                  {isProPlan ? <>$7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">{trialDaysLeft !== null ? '(luego de la prueba)' : '(plan Pro)'}</span></> : <>$0 /mes <span className="text-xs font-normal text-white/60 font-mono">(sin vencimiento)</span></>}
                 </h3>
                 <p className="text-xs text-white/70 mt-0.5">
-                  Tiempo de prueba beta: 30 días garantizados sin tarjeta. Luego de los 30 días, el comercio abonará la cuota mensual para mantener el servicio activo.
+                  {isProPlan ? 'Tu plan incluye equipo, actividad, resumen semanal en el panel, alertas e integración con Google Business Profile.' : 'Incluye estadísticas básicas y gestión de carteles. El plan Pro suma equipo, actividad, resumen semanal, alertas e integración con Google Business Profile.'}
                 </p>
               </div>
             </div>
