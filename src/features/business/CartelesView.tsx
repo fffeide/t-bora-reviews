@@ -3,7 +3,7 @@
  * Glosario: Cartel, Escaneo, Reemplazo.
  * Lista y tarjetas con estado (activo / silencioso / con problema con ícono + texto, zero-pill discipline),
  * último escaneo, escaneos del mes, desglose NFC vs QR.
- * Acciones: Probar, Descargar QR, Ver detalle, Reemplazar (hoja con motivo).
+ * Acciones: Descargar QR, Ver detalle y Reemplazar (hoja con motivo).
  * Papelera de 30 días con acción directa "Deshacer".
  */
 
@@ -581,22 +581,6 @@ export const CartelesView: React.FC = () => {
               required
             />
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const val = validateGoogleReviewUrl(newTargetUrl);
-                if (val.isValid) {
-                  window.open(newTargetUrl, '_blank', 'noopener,noreferrer');
-                } else {
-                  setUrlError(val.error || 'Enlace inválido');
-                }
-              }}
-              icon={<ExternalLink className="w-3.5 h-3.5" />}
-            >
-              Probar enlace en Google antes de guardar
-            </Button>
           </div>
 
           <div className="pt-4 border-t border-[var(--border-subtle)] flex items-center justify-end gap-3">
