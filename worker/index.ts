@@ -373,6 +373,22 @@ async function businessOwnerIdentity(c: any) {
   return user?.role === 'business_owner' ? user : null;
 }
 
+async function businessPaidIdentity(c: any) {
+  const user = await businessIdentity(c);
+  if (!user || user.tenant_plan !== 'pro') return null;
+  if (user.tenant_trial_ends_at) {
+    const raw = user.tenant_trial_ends_at;
+    const expiry = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+    if (Number.isFinite(expiry) && expiry <= Date.now()) return null;
+  }
+  return user;
+}
+
+async function businessPaidOwnerIdentity(c: any) {
+  const user = await businessPaidIdentity(c);
+  return user?.role === 'business_owner' ? user : null;
+}
+
 async function manufacturerIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
   if (!user || !['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role) || user.tenant_type !== 'manufacturer') return null;
@@ -391,8 +407,8 @@ async function manufacturerAdminIdentity(c: any) {
 
 // Invitaciones de equipo para comercios. El titular define el rol; nunca se acepta tenant/role arbitrario.
 app.post('/api/business/users/invitations', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede invitar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const expiresInHours = Number(body?.expiresInHours);
   if (body?.role !== 'business_staff' || ![0.25, 1, 24, 72, 168].includes(expiresInHours)) {
@@ -417,8 +433,8 @@ app.post('/api/business/users/invitations', async (c) => {
 });
 
 app.get('/api/business/users/invitations', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del comercio.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const rows = await c.env.DB.prepare(`
     SELECT id, expires_at, created_at
     FROM tenant_invitations
@@ -431,8 +447,8 @@ app.get('/api/business/users/invitations', async (c) => {
 });
 
 app.delete('/api/business/users/invitations/:id', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del comercio.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const result = await c.env.DB.prepare(`
     UPDATE tenant_invitations SET revoked_at = datetime('now')
     WHERE id = ? AND tenant_id = ? AND role = 'business_staff'
@@ -600,14 +616,21 @@ app.post('/api/manufacturer/businesses', async (c) => {
       !isAllowedReviewDestination(reviewUrl)) {
     return c.json({ error: { code: 'INVALID_BUSINESS', message: 'Revisá nombre, email, teléfono, rubro y enlace HTTPS de Google Reseñas.' } }, 400);
   }
-  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first();
-  if (existing) return c.json({ error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Ese correo ya tiene una cuenta. El comercio deberá vincularse desde su acceso existente.' } }, 409);
+  const existingUser = await c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)').bind(email).first<{id:string;name:string}>();
+  const existingBusiness = existingUser ? await c.env.DB.prepare(`
+    SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at
+    FROM tenants t JOIN memberships m ON m.tenant_id = t.id
+    WHERE m.user_id = ? AND m.role = 'business_owner'
+      AND t.type = 'business' AND t.manufacturer_id = ? AND t.status = 'active'
+    ORDER BY m.created_at ASC LIMIT 1
+  `).bind(existingUser.id, user.tenant_id).first<any>() : null;
 
-  const businessId = crypto.randomUUID();
-  const userId = crypto.randomUUID();
+  const businessId = existingBusiness?.id || crypto.randomUUID();
+  const userId = existingUser?.id || crypto.randomUUID();
   const cartelId = crypto.randomUUID();
-  const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
-  const slug = `${slugBase}-${businessId.slice(0, 8)}`;
+  const businessName = existingBusiness?.name || name;
+  const slugBase = businessName.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
+  const slug = existingBusiness?.slug || `${slugBase}-${businessId.slice(0, 8)}`;
   let shortCode = '';
   for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = makeShortCode();
@@ -617,30 +640,38 @@ app.post('/api/manufacturer/businesses', async (c) => {
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
 
   const inviteToken = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
   const tokenHashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
   const tokenHash = [...new Uint8Array(tokenHashBytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  const statements = [
-    c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
-      .bind(businessId, name, slug, email, phone, user.tenant_id),
-    c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
-      .bind(userId, email, name),
-    c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
-      .bind(userId, businessId),
-    c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
-      .bind(tokenHash, userId, email),
-    c.env.DB.prepare(`
-      INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, 1, ?)
-    `).bind(cartelId, businessId, businessId, user.tenant_id, shortCode, `Cartel inicial · ${name}`, category, reviewUrl, cartelId),
-  ];
+  const statements = [];
+  if (!existingBusiness) {
+    statements.push(c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
+      .bind(businessId, businessName, slug, email, phone, user.tenant_id));
+  }
+  if (!existingUser) {
+    statements.push(c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+      .bind(userId, email, name));
+  }
+  statements.push(c.env.DB.prepare("INSERT OR IGNORE INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
+    .bind(userId, businessId));
+  statements.push(c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, tenant_id, expires_at) VALUES (?, ?, ?, ?, datetime('now', '+15 minutes'))")
+    .bind(tokenHash, userId, email, businessId));
+  statements.push(c.env.DB.prepare(`
+    INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+    VALUES (?, ?, ?, ?, ?, 'Nuevo cartel', '', ?, 'active', 1, 1, ?)
+  `).bind(cartelId, businessId, businessId, user.tenant_id, shortCode, reviewUrl, cartelId));
   await c.env.DB.batch(statements);
-  const cartel = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
+  const [businessRow, cartel] = await Promise.all([
+    c.env.DB.prepare('SELECT id, type, name, slug, contact_email, phone, plan, trial_ends_at, status, created_at, manufacturer_id FROM tenants WHERE id = ?').bind(businessId).first<any>(),
+    c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>(),
+  ]);
   return c.json({
     business: {
-      id: businessId, type: 'business', name, slug, contactEmail: email, phone,
-      status: 'active', isPaused: false, createdAt: new Date().toISOString(),
-      manufacturerId: user.tenant_id,
+      id: businessRow.id, type: businessRow.type, name: businessRow.name, slug: businessRow.slug,
+      contactEmail: businessRow.contact_email, phone: businessRow.phone || '',
+      plan: businessRow.plan || 'free', trialEndsAt: businessRow.trial_ends_at || undefined,
+      status: businessRow.status, isPaused: false, createdAt: businessRow.created_at,
+      manufacturerId: businessRow.manufacturer_id,
     },
     cartel: mapCartel(cartel),
     shortCode,
@@ -665,8 +696,8 @@ app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
   const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
-    .bind(tokenHash, business.user_id, business.contact_email).run();
+  await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, tenant_id, expires_at) VALUES (?, ?, ?, ?, datetime('now', '+15 minutes'))")
+    .bind(tokenHash, business.user_id, business.contact_email, business.id).run();
   return c.json({ success: true, inviteToken: token, expiresInSeconds: 900 });
 });
 
@@ -1151,8 +1182,8 @@ app.post('/api/admin/tenants/:id/restore', async (c) => {
 });
 
 app.get('/api/business/staff', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver el equipo.' } }, 403);
+  const user = await businessPaidIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La actividad del equipo está disponible en el plan Pro.' } }, 403);
   const rows = await c.env.DB.prepare(`
     SELECT s.id, s.tenant_id, s.name, s.role, s.short_code, s.active,
       COUNT(CASE WHEN sc.created_at >= datetime('now', 'start of month') AND sc.is_test = 0 THEN 1 END) AS scans_this_month
@@ -1167,8 +1198,8 @@ app.get('/api/business/staff', async (c) => {
 });
 
 app.post('/api/business/staff', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede agregar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = typeof body?.role === 'string' ? body.role.trim() : 'Atención';
@@ -1190,8 +1221,8 @@ app.post('/api/business/staff', async (c) => {
 });
 
 app.patch('/api/business/staff/:id', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const current = await c.env.DB.prepare('SELECT id, name, role FROM business_staff WHERE id = ? AND tenant_id = ? AND active = 1')
     .bind(c.req.param('id'), user.tenant_id).first<any>();
@@ -1205,8 +1236,8 @@ app.patch('/api/business/staff/:id', async (c) => {
 });
 
 app.delete('/api/business/staff/:id', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede quitar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const result = await c.env.DB.prepare("UPDATE business_staff SET active = 0, updated_at = datetime('now') WHERE id = ? AND tenant_id = ? AND active = 1")
     .bind(c.req.param('id'), user.tenant_id).run();
   if (result.meta.changes !== 1) return c.json({ error: { code: 'NOT_FOUND', message: 'Colaborador no encontrado o ya inactivo.' } }, 404);
@@ -1251,8 +1282,8 @@ app.get('/api/business/reports', async (c) => {
 });
 
 app.get('/api/business/reports/weekly-preview', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver este resumen.' } }, 403);
+  const user = await businessPaidIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'El resumen semanal está disponible en el plan Pro.' } }, 403);
   const [current, previous, top, quiet] = await Promise.all([
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr
@@ -1372,7 +1403,9 @@ app.get('/api/business/alerts', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas alertas.' } }, 403);
   const rows = await c.env.DB.prepare(
-    'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+    user.tenant_plan === 'pro'
+      ? 'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+      : "SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? AND type != 'inactivity' ORDER BY created_at DESC LIMIT 100"
   ).bind(user.tenant_id).all<any>();
   return c.json((rows.results || []).map((row: any) => ({
     id: row.id,
