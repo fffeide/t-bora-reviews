@@ -40,6 +40,7 @@ import {
 
 export const ReportsView: React.FC = () => {
   const { tenant } = useAuth();
+  const isPaidPlan = tenant?.plan === 'pro';
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
@@ -52,6 +53,7 @@ export const ReportsView: React.FC = () => {
     refetch: refetchWeekly,
   } = useDataQuery<WeeklyReportPreview>({
     queryFn: () => api.getWeeklyReportPreview(businessId),
+    enabled: isPaidPlan,
   });
 
   // 2. Historial de reportes mensuales
@@ -97,6 +99,7 @@ export const ReportsView: React.FC = () => {
         </div>
       </div>
 
+      {isPaidPlan && (
       {/* 1. VISTA PREVIA DEL RESUMEN SEMANAL EN 3 LÍNEAS + ACCIÓN SUGERIDA */}
       <Card className="p-6 relative overflow-hidden border-white/20">
         <div className="flex items-center justify-between mb-4">
@@ -150,6 +153,8 @@ export const ReportsView: React.FC = () => {
           </div>
         )}
       </Card>
+
+      )}
 
       {/* 2. HISTORIAL DE REPORTES MENSUALES */}
       <div className="space-y-4">
