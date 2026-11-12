@@ -183,39 +183,6 @@ export const BusinessDashboard: React.FC = () => {
     }
   };
 
-  // Vincular cartel por código corto o enlace de Google Maps
-  const handleClaimCartel = async (inputVal: string) => {
-    if (!inputVal.trim()) return;
-    try {
-      const res = await api.claimCartelesByGoogleMapsUrl(tenant?.id || businessId, inputVal.trim());
-      if (res.claimedCount > 0) {
-        success(
-          '¡Cartel vinculado con éxito!',
-          `Se asociaron ${res.claimedCount} cartel(es) a tu panel. Ya podés ver tus toques en tiempo real.`
-        );
-        refetchCarteles();
-        refetchStats();
-        setIsClaimModalOpen(false);
-      } else {
-        toastError(
-          'No encontramos carteles pendientes',
-          'Verificá que el código o el link de Google Maps coincida con el generado por el fabricante.'
-        );
-      }
-    } catch (err) {
-      toastError('Error al vincular', err instanceof Error ? err.message : 'Error inesperado');
-    }
-  };
-
-  // Detección automática si ingresa con ?claim=TQ-xxxx o ?link=...
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const claimCode = params.get('claim') || params.get('codigo') || params.get('link');
-    if (claimCode && (tenant?.id || businessId)) {
-      handleClaimCartel(claimCode);
-    }
-  }, [tenant?.id, businessId]);
-
   if (isLoadingStats) {
     return (
       <div className="space-y-6">
@@ -547,6 +514,28 @@ export const BusinessDashboard: React.FC = () => {
           <p className="text-base font-bold text-white mt-2 truncate">{stats.topCarteles?.[0]?.name || 'Sin actividad todavía'}</p>
           <p className="text-[10px] text-white/45 mt-1">{stats.topCarteles?.[0] ? formatNumber(stats.topCarteles[0].scans) + ' escaneos · 30 días' : 'Cuando reciba escaneos, aparece acá'}</p>
         </Card>
+      </section>
+
+      <section className="prototype-achievements" aria-label="Logros de tu comercio">
+        <div className="prototype-section-heading">
+          <div><h3>Logros</h3><p>Hitos alcanzados con interacciones reales.</p></div>
+          <span className="prototype-live-dot">● Progreso real</span>
+        </div>
+        <div className="prototype-achievement-grid">
+          {[
+            { title: 'Tu primer toque', detail: 'La primera interacción de tu cartel.', threshold: 1, icon: '✦' },
+            { title: '100 toques', detail: 'Tu cartel ya generó 100 interacciones.', threshold: 100, icon: '↗' },
+            { title: '500 toques', detail: 'Medio millar de interacciones.', threshold: 500, icon: '✧' },
+            { title: '1.000 toques', detail: 'Mil oportunidades de conectar.', threshold: 1000, icon: '★' },
+          ].map((milestone) => {
+            const unlocked = stats.totalScans >= milestone.threshold;
+            return <div key={milestone.threshold} className={`prototype-achievement ${unlocked ? 'is-unlocked' : 'is-locked'}`}>
+              <span className="prototype-achievement-icon" aria-hidden="true">{milestone.icon}</span>
+              <div><strong>{milestone.title}</strong><small>{unlocked ? 'Desbloqueado' : `${formatNumber(stats.totalScans)} / ${formatNumber(milestone.threshold)} toques`}</small><p>{milestone.detail}</p></div>
+              {unlocked && <CheckCircle2 className="w-4 h-4" aria-label="Desbloqueado" />}
+            </div>;
+          })}
+        </div>
       </section>
 
       {/* 4. MODULAR LIQUID GLASS CARDS (Google Reviews, Calibrador, Carteles en Salón) */}
