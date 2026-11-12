@@ -875,11 +875,6 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async testCartelLink(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }> {
-    return this.request(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/test-link`, {
-      method: 'POST',
-    });
-  }
 
   async getCartelQr(cartelId: string, size = 300): Promise<{ qrUrl: string }> {
     return this.request(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/qr?size=${size}`);
@@ -890,13 +885,6 @@ class HttpApiImpl implements ToqueApi {
     return (summary.recentScans || []).slice(0, Math.max(0, limit));
   }
 
-  async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const res = await this.request<{ targetUrl: string; cartel: any; test: boolean }>(
-      `/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(shortCode)}/test-scan`,
-      { method: 'POST', body: JSON.stringify({ channel }) }
-    );
-    return { targetUrl: res.targetUrl, cartel: this.normalizeCartel(res.cartel) };
-  }
 
   async listAlerts(tenantId: string): Promise<Alert[]> {
     return this.request('/business/alerts');
