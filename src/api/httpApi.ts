@@ -886,16 +886,6 @@ class HttpApiImpl implements ToqueApi {
     return this.request('/business/reports/weekly-preview');
   }
 
-  async getReportConfig(businessId: string): Promise<ReportConfig> {
-    return this.request('/business/reports/settings');
-  }
-
-  async updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig> {
-    return this.request('/business/reports/settings', {
-      method: 'PATCH',
-      body: JSON.stringify(config),
-    });
-  }
 
   async startGoogleBusinessOAuth(): Promise<{ authorizationUrl: string }> { return this.request('/business/google/oauth/start', { method:'POST', body:JSON.stringify({}) }); }
   async getGoogleBusinessConnection(): Promise<GoogleBusinessConnection> { return this.request('/business/google/connection'); }
