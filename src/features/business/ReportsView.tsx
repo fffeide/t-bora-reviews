@@ -36,7 +36,7 @@ import {
 
 export const ReportsView: React.FC = () => {
   const { tenant } = useAuth();
-  const isPaidPlan = tenant?.plan === 'pro';
+  const isPaidPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
