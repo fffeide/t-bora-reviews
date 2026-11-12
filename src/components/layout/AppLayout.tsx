@@ -1,5 +1,5 @@
 /**
- * Toque — Layout Principal (AppLayout)
+ * Tábora Reviews — Layout Principal (AppLayout)
  * Estética Aurora Liquid Glass sobre fondo de tormenta atmosférico (#04121b).
  * - Barra lateral Liquid Glass con pip activo blanco luminoso.
  * - Barra superior con herramientas circulares translúcidas y avatar.
@@ -122,10 +122,10 @@ export const AppLayout: React.FC = () => {
             </NavLink>
             <div className="min-w-0">
               <span className="font-display font-bold text-white text-base tracking-tight block truncate">
-                Toque
+                Tábora Reviews
               </span>
               <span className="text-[10px] text-white/60 block truncate">
-                Tu cartel, con datos
+                Tu reputación, en datos
               </span>
             </div>
           </div>
@@ -339,7 +339,7 @@ export const AppLayout: React.FC = () => {
                   }
                   if (location.pathname === '/admin') return 'Super Admin';
                   if (location.pathname === '/cuenta') return 'Mi Cuenta';
-                  return 'Toque';
+                  return 'Tábora Reviews';
                 })()}
               </h1>
             </div>
