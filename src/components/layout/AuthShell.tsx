@@ -10,8 +10,8 @@ export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children })
     <aside className="auth-brand hidden lg:flex flex-col justify-between p-12 border-r border-[#242426] bg-[#111113] relative overflow-hidden">
       <Link to="/" aria-label="Ir al inicio" className="relative z-10 inline-flex w-fit"><BrandLogo showToqueBadge={false} /></Link>
       <div className="relative z-10">
-        <div className="auth-stars" aria-hidden="true">{[0,1,2,3,4].map(i=><svg key={i} viewBox="0 0 24 24" style={{animationDelay:`${i*.25}s`}}><path d={STAR}/></svg>)}</div>
-        <h2 className="mt-8 text-4xl xl:text-5xl font-extrabold leading-[1.08] tracking-tight" style={{fontFamily:"'Sora','Inter',sans-serif"}}>Tus clientes están contentos. <span className="text-[#bec8ff]">Que lo digan en Google.</span></h2>
+        <div className="auth-stars" aria-hidden="true">{[0,1,2,3,4].map(i=><svg key={i} viewBox="0 0 24 24"><path d={STAR}/></svg>)}</div>
+        <h2 className="mt-8 text-4xl xl:text-5xl font-extrabold leading-[1.08] tracking-tight">Tus clientes están contentos. <span className="text-[#bec8ff]">Que lo digan en Google.</span></h2>
         <p className="mt-5 max-w-md text-[#9c9c98]">Un cartel en tu mostrador, un toque y tu cliente cae directo a dejar su reseña. Vos ves los números en vivo.</p>
       </div>
       <p className="text-xs text-[#9c9c98] relative z-10">Hecho en Argentina · Sin contraseñas · Ley 25.326</p>
