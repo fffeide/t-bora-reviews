@@ -98,7 +98,7 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
       });
 
       setCreatedResult(result);
-      success('Negocio y cartel creados', `${name} ya tiene su código corto y QR asignado.`);
+      success('Cartel y enlace listos', `${name} ya tiene su código corto, QR y enlace de activación para el cliente.`);
       if (onBusinessCreated) onBusinessCreated(result.business);
     } catch (err) {
       toastError('Error al crear negocio', err instanceof Error ? err.message : 'Error');
@@ -109,7 +109,7 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
 
   const shortUrl = createdResult ? `https://r.tabora.ar/${createdResult.shortCode}` : '';
   const inviteMessage = createdResult
-    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Podés ver tus escaneos y estadísticas en tu panel de control ingresando acá: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}&activation=1`
+    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Abrí este enlace para activar tu cuenta y vincularlo: Podés ver tus escaneos y estadísticas en tu panel de control ingresando acá: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}&activation=1`
     : '';
 
   return (
