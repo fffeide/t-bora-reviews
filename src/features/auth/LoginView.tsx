@@ -97,7 +97,7 @@ export const LoginView: React.FC = () => {
               <div>
                 <label htmlFor="login-otp-code" className="block text-xs font-medium text-[#f1f1ee] mb-1.5">Código de 6 dígitos</label>
                 <div className="relative"><KeyRound className="w-4 h-4 text-[#9c9c98] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="123456" className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-[#18181b] border border-[#242426] text-lg font-mono tracking-[0.3em] text-[#f1f1ee] placeholder-[#9c9c98]/40 focus:outline-none focus:border-[#bec8ff]" />
+                  <input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-[#18181b] border border-[#242426] text-lg font-mono tracking-[0.3em] text-[#f1f1ee] placeholder-[#9c9c98]/40 focus:outline-none focus:border-[#bec8ff]" />
                 </div>
                 <p className="text-[11px] text-[#9c9c98] mt-1.5">Vence en 10 minutos · Se usa una sola vez · Máximo 5 intentos.</p>
               </div>
