@@ -715,7 +715,6 @@ class HttpApiImpl implements ToqueApi {
   // GET /api/business/summary?range=7d|30d
   // GET /api/business/stands
   // GET|PATCH /api/business/stands/:id (cambia destino con validación)
-  // POST /api/business/stands/:id/test-link
   // POST /api/business/stands/:id/replace {reason} → crea token nuevo, hereda historial y no consume cupo
   // GET /api/business/stands/:id/qr?size=
   // GET /api/business/alerts
@@ -823,24 +822,6 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async claimCartelesByGoogleMapsUrl(
-    businessId: string,
-    googleMapsUrl: string,
-    shortCode?: string,
-    businessName?: string
-  ): Promise<{ claimedCount: number; carteles: Cartel[] }> {
-    const res = await this.request<{ claimedCount: number; carteles: any[] }>(
-      `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
-      }
-    );
-    return {
-      claimedCount: res.claimedCount || 0,
-      carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
-    };
-  }
 
   async replaceCartel(
     oldCartelId: string,
