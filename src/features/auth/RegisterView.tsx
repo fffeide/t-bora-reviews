@@ -50,6 +50,7 @@ export const RegisterView: React.FC = () => {
   const [whatsapp, setWhatsapp] = useState('');
   const [activity, setActivity] = useState<ActivityType>(initialType);
   const [volume, setVolume] = useState('11-50');
+  const [selectedPlan, setSelectedPlan] = useState<'free' | 'pro'>(planFromQuery === 'comercio_pro' || planFromQuery === 'pro' ? 'pro' : 'free');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Errores paso 1
@@ -81,7 +82,7 @@ export const RegisterView: React.FC = () => {
         whatsapp,
         activity,
         volume,
-        plan: planFromQuery,
+        plan: activity === 'negocio' ? selectedPlan : undefined,
       });
 
       if ('accountExists' in res) {
@@ -449,6 +450,26 @@ export const RegisterView: React.FC = () => {
                   </p>
                 </div>
 
+                {activity === 'negocio' && (
+                  <section className="prototype-plan-picker space-y-3" aria-label="Elegí tu plan">
+                    <div><h3 className="text-sm font-bold text-white">Elegí tu plan</h3><p className="text-xs text-white/60 mt-1">Podés empezar gratis y cambiarlo más adelante.</p></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button type="button" aria-pressed={selectedPlan === 'free'} onClick={() => setSelectedPlan('free')} className={`prototype-plan-option ${selectedPlan === 'free' ? 'is-selected' : ''}`}>
+                        <span className="prototype-plan-option-top"><strong>Free</strong><span>GRATIS</span></span>
+                        <b>$0 <small>/ mes</small></b>
+                        <ul><li>Estadísticas básicas</li><li>Carteles QR y NFC</li><li>Panel de negocio</li></ul>
+                        <small className="prototype-plan-foot">Sin equipo, actividad ni resumen semanal</small>
+                      </button>
+                      <button type="button" aria-pressed={selectedPlan === 'pro'} onClick={() => setSelectedPlan('pro')} className={`prototype-plan-option ${selectedPlan === 'pro' ? 'is-selected' : ''}`}>
+                        <span className="prototype-plan-option-top"><strong>Pro</strong><span>30 DÍAS DE PRUEBA</span></span>
+                        <b>$7.899 <small>/ mes</small></b>
+                        <ul><li>Todo lo de Free</li><li>Equipo y actividad</li><li>Resumen semanal en el panel</li><li>Alertas e integración con Google</li></ul>
+                        <small className="prototype-plan-foot">Prueba beta de 30 días · sin tarjeta</small>
+                      </button>
+                    </div>
+                  </section>
+                )}
+
                 {/* Resumen Real (Sin datos ficticios #48) */}
                 <div className="p-4 rounded-xl bg-black/40 border border-white/15 space-y-3 text-xs">
                   <div className="flex justify-between items-center py-1 border-b border-white/10">
@@ -471,6 +492,7 @@ export const RegisterView: React.FC = () => {
                       {activity === 'fabricante' ? 'Soy fabricante' : 'Soy dueño'}
                     </span>
                   </div>
+                  {activity === 'negocio' && <div className="flex justify-between items-center py-1 border-b border-white/10"><span className="text-white/60">Plan:</span><span className="font-semibold text-white">{selectedPlan === 'pro' ? 'Pro · 30 días de prueba' : 'Free · $0/mes'}</span></div>}
                   <div className="flex justify-between items-center py-1 border-b border-white/10">
                     <span className="text-white/60">Panel de destino:</span>
                     <span className="font-mono text-white font-bold">
