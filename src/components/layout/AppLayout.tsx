@@ -258,6 +258,7 @@ export const AppLayout: React.FC = () => {
                   {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
 
+                {tenant?.plan === 'pro' && (
                 <NavLink
                   to="/equipo"
                   className={({ isActive }) =>
@@ -272,6 +273,7 @@ export const AppLayout: React.FC = () => {
                   </div>
                   {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
+                )}
               </>
             )}
 
