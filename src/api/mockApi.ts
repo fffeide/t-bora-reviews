@@ -873,30 +873,6 @@ class MockApiImpl implements ToqueApi {
     };
   }
 
-  async getReportConfig(businessId: string): Promise<ReportConfig> {
-    const stored = sessionStorage.getItem(`toque_report_cfg_${businessId}`);
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        // fallback
-      }
-    }
-    return {
-      deliveryDay: 'monday',
-      deliveryHour: '09:00',
-      channel: 'both',
-      emailRecipient: 'contacto@cafedelaesquina.ar',
-      whatsappPhone: '+54 9 11 4455-8899',
-    };
-  }
-
-  async updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig> {
-    const current = await this.getReportConfig(businessId);
-    const updated = { ...current, ...config };
-    sessionStorage.setItem(`toque_report_cfg_${businessId}`, JSON.stringify(updated));
-    return updated;
-  }
 
   // --- Reseñas de Google Ficha Oficial ---
 
