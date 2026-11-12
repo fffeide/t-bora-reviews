@@ -373,14 +373,17 @@ async function businessOwnerIdentity(c: any) {
   return user?.role === 'business_owner' ? user : null;
 }
 
+function hasProAccess(user: any): boolean {
+  if (user?.tenant_plan !== 'pro') return false;
+  if (!user.tenant_trial_ends_at) return true;
+  const raw = user.tenant_trial_ends_at;
+  const expiry = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  return !Number.isFinite(expiry) || expiry > Date.now();
+}
+
 async function businessPaidIdentity(c: any) {
   const user = await businessIdentity(c);
-  if (!user || user.tenant_plan !== 'pro') return null;
-  if (user.tenant_trial_ends_at) {
-    const raw = user.tenant_trial_ends_at;
-    const expiry = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
-    if (Number.isFinite(expiry) && expiry <= Date.now()) return null;
-  }
+  if (!user || !hasProAccess(user)) return null;
   return user;
 }
 
@@ -1004,7 +1007,9 @@ app.get('/api/business/summary', async (c) => {
     c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
     c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
     c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, SUM(s.channel = 'nfc') AS nfc, SUM(s.channel = 'qr') AS qr FROM cartels c LEFT JOIN cartels related ON related.business_id = c.business_id AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id) LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0 AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
-    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
+    hasProAccess(user)
+      ? c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all()
+      : Promise.resolve({ results: [] }),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE business_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
   ]);
   const total = Number(totals?.total || 0);
@@ -1335,75 +1340,11 @@ app.get('/api/business/reports/weekly-preview', async (c) => {
   });
 });
 
-app.get('/api/business/reports/settings', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver esta configuración.' } }, 403);
-  const row = await c.env.DB.prepare(
-    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
-  ).bind(user.tenant_id).first<any>();
-  return c.json({
-    deliveryDay: row?.delivery_day || 'monday',
-    deliveryHour: row?.delivery_hour || '09:00',
-    channel: row?.channel || 'email',
-    emailRecipient: row?.email_recipient || user.email,
-    whatsappPhone: row?.whatsapp_phone || '',
-  });
-});
-
-app.patch('/api/business/reports/settings', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') {
-    return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede cambiar la configuración de reportes.' } }, 403);
-  }
-  const body = await c.req.json().catch(() => null) as any;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'La configuración enviada no es válida.' } }, 400);
-  }
-  const existing = await c.env.DB.prepare(
-    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
-  ).bind(user.tenant_id).first<any>();
-  const day = body.deliveryDay ?? existing?.delivery_day ?? 'monday';
-  const hour = body.deliveryHour ?? existing?.delivery_hour ?? '09:00';
-  const channel = body.channel ?? existing?.channel ?? 'email';
-  const emailValue = body.emailRecipient ?? existing?.email_recipient ?? user.email;
-  const phoneValue = body.whatsappPhone ?? existing?.whatsapp_phone ?? '';
-  const email = typeof emailValue === 'string' ? emailValue.trim() : '';
-  const phone = typeof phoneValue === 'string' ? phoneValue.trim() : '';
-  if (!['monday', 'friday', 'sunday'].includes(day) ||
-      typeof hour !== 'string' || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour) ||
-      !['email', 'whatsapp', 'both'].includes(channel) ||
-      (['email', 'both'].includes(channel) &&
-        (!email.includes('@') || email.lastIndexOf('@') !== email.indexOf('@') ||
-         !email.slice(email.indexOf('@') + 1).includes('.') || email.split('').some((character) => character.charCodeAt(0) <= 32))) ||
-      (['whatsapp', 'both'].includes(channel) &&
-        (!phone.startsWith('+') || !/^[1-9][0-9]{7,14}$/.test(phone.slice(1))))) {
-    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'Revisá el día, horario y los datos del canal elegido. WhatsApp debe incluir código de país.' } }, 400);
-  }
-  await c.env.DB.prepare(`
-    INSERT INTO business_report_settings (tenant_id, delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(tenant_id) DO UPDATE SET
-      delivery_day = excluded.delivery_day,
-      delivery_hour = excluded.delivery_hour,
-      channel = excluded.channel,
-      email_recipient = excluded.email_recipient,
-      whatsapp_phone = excluded.whatsapp_phone,
-      updated_at = datetime('now')
-  `).bind(user.tenant_id, day, hour, channel, email, phone).run();
-  return c.json({
-    deliveryDay: day,
-    deliveryHour: hour,
-    channel,
-    emailRecipient: email,
-    whatsappPhone: phone,
-  });
-});
-
 app.get('/api/business/alerts', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas alertas.' } }, 403);
   const rows = await c.env.DB.prepare(
-    user.tenant_plan === 'pro'
+    hasProAccess(user)
       ? 'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
       : "SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? AND type != 'inactivity' ORDER BY created_at DESC LIMIT 100"
   ).bind(user.tenant_id).all<any>();
@@ -1520,6 +1461,7 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
     `),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM magic_link_tokens WHERE expires_at <= datetime('now') OR used_at IS NOT NULL"),
+    env.DB.prepare("UPDATE tenants SET plan = 'free', trial_ends_at = NULL WHERE plan = 'pro' AND trial_ends_at IS NOT NULL AND trial_ends_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_start < datetime('now', '-1 day')"),
     env.DB.prepare(`DELETE FROM scans WHERE cartel_id IN (
       SELECT id FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})
