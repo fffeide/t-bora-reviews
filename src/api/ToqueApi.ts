@@ -122,8 +122,6 @@ export interface ToqueApi {
   // --- Reportes y Configuración de Envíos ---
   listReports(businessId: string): Promise<Report[]>;
   getWeeklyReportPreview(businessId: string): Promise<WeeklyReportPreview>;
-  getReportConfig(businessId: string): Promise<ReportConfig>;
-  updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig>;
 
   // --- Reseñas de Google y Calibración ---
   getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile>;
