@@ -60,6 +60,7 @@ export const BusinessDashboard: React.FC = () => {
   const qrPercent = stats && stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
   const nfcPercent = stats && stats.totalScans > 0 ? 100 - qrPercent : 0;
   const activeCarteles = carteles?.filter((cartel) => cartel.status === 'active') || [];
+  const lifetimeScans = carteles?.reduce((total, cartel) => total + Number(cartel.scansCount || 0), 0) || 0;
   const firstName = (user?.name || 'bienvenido').trim().split(/\s+/)[0];
 
   const recentActivity = useMemo(() => {
@@ -225,11 +226,11 @@ export const BusinessDashboard: React.FC = () => {
         </Card>
 
         <Card className="prototype-panel">
-          <div className="prototype-panel-heading"><div><h2>Logros</h2><p>Hitos basados en actividad real de los últimos {range} días.</p></div><Sparkles className="w-4 h-4 text-[#bec8ff]" /></div>
+          <div className="prototype-panel-heading"><div><h2>Logros</h2><p>Hitos acumulados con actividad real de tus carteles.</p></div><Sparkles className="w-4 h-4 text-[#bec8ff]" /></div>
           <div className="prototype-milestones">
             {milestones.map((milestone) => {
-              const unlocked = stats.totalScans >= milestone.threshold;
-              const progress = Math.min(100, Math.round(stats.totalScans / milestone.threshold * 100));
+              const unlocked = lifetimeScans >= milestone.threshold;
+              const progress = Math.min(100, Math.round(lifetimeScans / milestone.threshold * 100));
               return <div className={`prototype-milestone ${unlocked ? 'is-unlocked' : ''}`} key={milestone.threshold}>
                 {unlocked ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
                 <div><strong>{milestone.title}</strong><small>{unlocked ? 'Desbloqueado' : milestone.detail}</small>{!unlocked && <div className="prototype-progress"><i style={{width:`${progress}%`}} /></div>}</div>
