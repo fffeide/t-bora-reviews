@@ -311,7 +311,7 @@ export const AccountView: React.FC = () => {
 
       {/* 1. PLAN Y FACTURACIÓN (30 DÍAS DE PRUEBA BETA - PUNTOS 1 Y 2) */}
       {!isManufacturer && (
-        <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-4">
+        <Card className="p-6 border-white/20 bg-gradient-to-br from-[#bec8ff]/15 via-[#5ed3e6]/10 to-[#a78bfa]/10 backdrop-blur-md space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-blue-500/30 text-cyan-300 flex items-center justify-center border border-cyan-400/30 shrink-0">
@@ -734,7 +734,7 @@ export const AccountView: React.FC = () => {
         </form>
       </Card>
 
-      {!isManufacturer && user?.role === 'business_owner' && <GoogleBusinessConnectionCard />}
+      {!isManufacturer && user?.role === 'business_owner' && tenant?.plan === 'pro' && <GoogleBusinessConnectionCard />}
 
       {/* 3. COLOR DE ACENTO DE MARCA CON PICKER Y HEX (Puntos 14) */}
       <Card className="p-6 space-y-6 border-white/20 bg-white/10 backdrop-blur-md">
