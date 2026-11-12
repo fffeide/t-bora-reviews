@@ -68,7 +68,6 @@ export const BusinessDashboard: React.FC = () => {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isCustomizingCards, setIsCustomizingCards] = useState(false);
   const [cartelToInspect, setCartelToInspect] = useState<Cartel | null>(null);
-  const [isClaiming, setIsClaiming] = useState(false);
 
   // Alerta descartada en sesión
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
@@ -187,7 +186,6 @@ export const BusinessDashboard: React.FC = () => {
   // Vincular cartel por código corto o enlace de Google Maps
   const handleClaimCartel = async (inputVal: string) => {
     if (!inputVal.trim()) return;
-    setIsClaiming(true);
     try {
       const res = await api.claimCartelesByGoogleMapsUrl(tenant?.id || businessId, inputVal.trim());
       if (res.claimedCount > 0) {
@@ -197,7 +195,6 @@ export const BusinessDashboard: React.FC = () => {
         );
         refetchCarteles();
         refetchStats();
-        setClaimInput('');
         setIsClaimModalOpen(false);
       } else {
         toastError(
@@ -207,8 +204,6 @@ export const BusinessDashboard: React.FC = () => {
       }
     } catch (err) {
       toastError('Error al vincular', err instanceof Error ? err.message : 'Error inesperado');
-    } finally {
-      setIsClaiming(false);
     }
   };
 
