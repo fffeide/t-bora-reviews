@@ -24,15 +24,8 @@ import {
   FileText,
   Download,
   Printer,
-  Sparkles,
-  Smartphone,
-  QrCode,
   Calendar,
     Lightbulb,
-  Check,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
 
 export const ReportsView: React.FC = () => {
