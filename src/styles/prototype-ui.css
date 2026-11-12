@@ -52,3 +52,20 @@
 .aurora-stage .dock-mobile,.aurora-stage nav.dock-mobile{background:#0b0b0cf5!important;border-top:1px solid var(--proto-line)!important;backdrop-filter:blur(12px)!important}
 @media(max-width:767px){.aurora-stage>div.relative.z-10{display:block!important}.aurora-stage aside.aurora-sidebar-glass{display:none!important}.aurora-stage header{padding:12px 16px!important}.aurora-stage main{padding:18px 16px 100px!important}.aurora-stage .pb-24{padding-bottom:96px!important}}
 @media(prefers-reduced-motion:reduce){.prototype-auth *,.aurora-stage *{animation:none!important;transition:none!important}}
+
+.prototype-achievements{margin:14px 0 4px;padding:20px;background:var(--proto-card);border:1px solid var(--proto-line);border-radius:22px}
+.prototype-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.prototype-section-heading h3{font:700 16px Sora,Inter,sans-serif;color:var(--proto-text)}
+.prototype-section-heading p{font-size:12px;color:var(--proto-muted);margin-top:3px}
+.prototype-live-dot{font-size:10px;color:var(--proto-green);white-space:nowrap}
+.prototype-achievement-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.prototype-achievement{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:13px;border:1px solid var(--proto-line);border-radius:16px;background:var(--proto-card-2)}
+.prototype-achievement-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#bec8ff1c;color:var(--proto-brand);font-size:20px}
+.prototype-achievement strong{display:block;font:700 12px Sora,Inter,sans-serif;color:var(--proto-text)}
+.prototype-achievement small{display:block;margin-top:3px;font-size:10px;color:var(--proto-muted)}
+.prototype-achievement p{font-size:10px;line-height:1.4;color:var(--proto-muted);margin-top:5px}
+.prototype-achievement.is-locked{opacity:.68}
+.prototype-achievement.is-unlocked{border-color:#2fb36a55;background:linear-gradient(135deg,#2fb36a12,var(--proto-card-2))}
+.prototype-achievement.is-unlocked>svg{color:var(--proto-green);flex:none}
+@media(max-width:900px){.prototype-achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.prototype-achievement-grid{grid-template-columns:1fr}.prototype-achievements{padding:16px}}
