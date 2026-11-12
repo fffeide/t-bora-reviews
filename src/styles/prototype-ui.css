@@ -153,3 +153,16 @@
 .prototype-first-cartel>svg{color:var(--proto-brand);flex:none}
 @media(max-width:900px){.prototype-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prototype-dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.prototype-page-heading{align-items:flex-start;flex-direction:column}.prototype-heading-actions{width:100%;justify-content:space-between}.prototype-kpi{padding:14px}.prototype-kpi strong{font-size:24px}.prototype-panel{padding:15px!important}.prototype-google-panel,.prototype-plan-note{align-items:flex-start;flex-direction:column}.prototype-rank-content>div:first-child{flex-direction:column;gap:3px}.prototype-bars{gap:3px}.prototype-bar-column small{font-size:8px}}
+
+.prototype-register{max-width:540px!important}
+.prototype-register-card{background:var(--proto-card)!important;border:1px solid var(--proto-line)!important;border-radius:24px!important;box-shadow:0 28px 80px #0008!important}
+.prototype-register-card [class*=bg-emerald-500\/10]{background:#bec8ff12!important;border-color:#bec8ff30!important;color:var(--proto-brand)!important}
+.prototype-register-card button:focus-visible{outline:2px solid var(--proto-brand)!important;outline-offset:2px}
+.prototype-register-card .bg-blue-600\/25,.prototype-register-card .bg-emerald-600\/25{background:#bec8ff17!important;border-color:#bec8ff80!important;box-shadow:0 0 0 1px #bec8ff33!important}
+.prototype-register-card .text-blue-300,.prototype-register-card .text-emerald-300{color:var(--proto-brand)!important}
+.prototype-register-card .bg-white\/15{background:#bec8ff14!important;border-color:#bec8ff80!important}
+.prototype-register-card button[type=submit],.prototype-register-card button.bg-emerald-500{background:var(--proto-brand)!important;color:#09090b!important}
+.prototype-login-card{background:var(--proto-card)!important;border-color:var(--proto-line)!important;box-shadow:0 24px 70px #0008!important}
+.prototype-login-content{max-width:480px!important}
+.prototype-login-heading h1{font-size:clamp(26px,3vw,34px)!important}
+@media(max-width:600px){.prototype-register{padding-top:0!important;padding-bottom:0!important}.prototype-register-card{padding:19px!important}}
