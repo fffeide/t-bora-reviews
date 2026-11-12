@@ -25,6 +25,7 @@ import { GoogleBusinessConnectionCard } from './GoogleBusinessConnectionCard';
 import { ManufacturerNetworkSection } from '../manufacturer/ManufacturerNetworkSection';
 import { BusinessTeamInvitations } from './BusinessTeamInvitations';
 import { useToast } from '../../components/ui/Toast';
+import { getTrialDaysRemaining, hasProAccess } from '../../lib/planAccess';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import {
   Sun,
@@ -56,8 +57,8 @@ export const AccountView: React.FC = () => {
   const isManufacturer =
     tenant?.type === 'manufacturer' ||
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
-  const isProPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
-  const trialDaysLeft = tenant?.trialEndsAt ? Math.max(0, Math.ceil((new Date(tenant.trialEndsAt).getTime() - Date.now()) / 86400000)) : null;
+  const isProPlan = hasProAccess(tenant);
+  const trialDaysLeft = getTrialDaysRemaining(tenant?.trialEndsAt);
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
@@ -275,7 +276,7 @@ export const AccountView: React.FC = () => {
         </p>
       </div>
 
-      {!isManufacturer && user?.role === 'business_owner' && tenant?.plan === 'pro' && <BusinessTeamInvitations />}
+      {!isManufacturer && user?.role === 'business_owner' && isProPlan && <BusinessTeamInvitations />}
 
       {canCreateSpace && (
         <Card className="p-6 border-violet-300/20 bg-violet-500/10 backdrop-blur-md space-y-4">
@@ -736,7 +737,7 @@ export const AccountView: React.FC = () => {
         </form>
       </Card>
 
-      {!isManufacturer && user?.role === 'business_owner' && tenant?.plan === 'pro' && <GoogleBusinessConnectionCard />}
+      {!isManufacturer && user?.role === 'business_owner' && isProPlan && <GoogleBusinessConnectionCard />}
 
       {/* 3. COLOR DE ACENTO DE MARCA CON PICKER Y HEX (Puntos 14) */}
       <Card className="p-6 space-y-6 border-white/20 bg-white/10 backdrop-blur-md">
