@@ -287,7 +287,7 @@ export const BusinessDashboard: React.FC = () => {
             ¿Dónde está ubicado?
             <input value={activationLocation} onChange={(event) => setActivationLocation(event.target.value)} maxLength={160} required placeholder="Ej. En la entrada, junto a la caja" className="w-full rounded-xl bg-black border border-white/20 px-3.5 py-3 text-white placeholder-white/35" />
           </label>
-          <Button block onClick={() => void saveActivationDetails()} disabled={!activationName.trim() || !activationLocation.trim() || isSavingActivation} isLoading={isSavingActivation}>Guardar y activar</Button>
+          <Button className="w-full" onClick={() => void saveActivationDetails()} disabled={!activationName.trim() || !activationLocation.trim() || isSavingActivation} isLoading={isSavingActivation}>Guardar y activar</Button>
         </div>
       </Dialog>
     </div>
