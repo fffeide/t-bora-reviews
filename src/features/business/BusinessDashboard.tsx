@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { api, StatsSummary, Cartel, Alert, GoogleReviewsProfile, WeeklyReportPreview, Scan } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { Card } from '../../components/ui/Card';
+import { Dialog } from '../../components/ui/Dialog';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -16,15 +17,19 @@ import {
 
 export const BusinessDashboard: React.FC = () => {
   const { tenant, user } = useAuth();
-  const { error: toastError } = useToast();
+  const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
   const isPaidPlan = tenant?.plan === 'pro';
   const [range, setRange] = useState<7 | 30>(7);
+  const [activationCartel, setActivationCartel] = useState<Cartel | null>(null);
+  const [activationName, setActivationName] = useState('');
+  const [activationLocation, setActivationLocation] = useState('');
+  const [isSavingActivation, setIsSavingActivation] = useState(false);
 
   const { data: stats, isLoading: loadingStats, isError: statsError, error: statsErrorInfo, refetch: refetchStats } =
     useDataQuery<StatsSummary>({ queryFn: () => api.getStats(businessId, range) });
 
-  const { data: carteles, isLoading: loadingCarteles } =
+  const { data: carteles, isLoading: loadingCarteles, refetch: refetchCarteles } =
     useDataQuery<Cartel[]>({ queryFn: () => api.listCarteles(businessId) });
 
   const { data: recentScans, isLoading: loadingActivity } = useDataQuery<Scan[]>({
@@ -66,6 +71,37 @@ export const BusinessDashboard: React.FC = () => {
   }, [recentScans, carteles]);
 
   const prominentAlert = isPaidPlan ? alerts?.find((alert) => !alert.read && alert.type !== 'first_scan') : undefined;
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('activation') !== '1' || !carteles) return;
+    const pending = carteles.find((cartel) => cartel.name === 'Nuevo cartel' || !cartel.locationDescription?.trim());
+    if (!pending) {
+      window.history.replaceState(null, '', window.location.pathname);
+      return;
+    }
+    setActivationCartel(pending);
+    setActivationName(pending.name === 'Nuevo cartel' ? '' : pending.name);
+    setActivationLocation(pending.locationDescription || '');
+  }, [carteles]);
+
+  const saveActivationDetails = async () => {
+    if (!activationCartel || !activationName.trim() || !activationLocation.trim()) return;
+    setIsSavingActivation(true);
+    try {
+      await api.updateCartel(activationCartel.id, {
+        name: activationName.trim(),
+        locationDescription: activationLocation.trim(),
+      });
+      success('Cartel activado', 'El cartel ya quedó identificado y vinculado a tu negocio.');
+      setActivationCartel(null);
+      window.history.replaceState(null, '', window.location.pathname);
+      await refetchCarteles();
+    } catch (err) {
+      toastError('No pudimos guardar los datos', err instanceof Error ? err.message : 'Intentá nuevamente.');
+    } finally {
+      setIsSavingActivation(false);
+    }
+  };
 
   const connectGoogle = async () => {
     try {
@@ -235,6 +271,25 @@ export const BusinessDashboard: React.FC = () => {
           <Store className="w-8 h-8" />
         </Card>
       )}
+      <Dialog
+        isOpen={!!activationCartel}
+        onClose={() => setActivationCartel(null)}
+        title="Terminá de activar tu cartel"
+        description="El fabricante ya lo vinculó a tu cuenta. Solo falta identificarlo."
+        size="sm"
+      >
+        <div className="space-y-4 pt-2">
+          <label className="block space-y-1.5 text-xs font-semibold text-white">
+            Nombre del cartel
+            <input value={activationName} onChange={(event) => setActivationName(event.target.value)} maxLength={100} required placeholder="Ej. Mostrador, Mesa 4, Caja" className="w-full rounded-xl bg-black border border-white/20 px-3.5 py-3 text-white placeholder-white/35" />
+          </label>
+          <label className="block space-y-1.5 text-xs font-semibold text-white">
+            ¿Dónde está ubicado?
+            <input value={activationLocation} onChange={(event) => setActivationLocation(event.target.value)} maxLength={160} required placeholder="Ej. En la entrada, junto a la caja" className="w-full rounded-xl bg-black border border-white/20 px-3.5 py-3 text-white placeholder-white/35" />
+          </label>
+          <Button block onClick={() => void saveActivationDetails()} disabled={!activationName.trim() || !activationLocation.trim() || isSavingActivation} isLoading={isSavingActivation}>Guardar y activar</Button>
+        </div>
+      </Dialog>
     </div>
   );
 };
