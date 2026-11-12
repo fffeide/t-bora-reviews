@@ -57,7 +57,7 @@ export interface ToqueApi {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }): Promise<{ user: User; tenant: Tenant } | { pendingVerification: true }>;
+  }): Promise<{ user: User; tenant: Tenant } | { pendingVerification: true } | { accountExists: true }>;
   markUserOnboarded(userId: string): Promise<User>;
   getCurrentUser(): Promise<{ user: User; tenant: Tenant } | null>;
   listMyTenants?(): Promise<{ activeTenantId: string | null; tenants: TenantMembershipOption[] }>;

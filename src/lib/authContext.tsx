@@ -28,7 +28,7 @@ interface AuthContextType {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }) => Promise<{ user: User; tenant: Tenant } | { pendingVerification: true }>;
+  }) => Promise<{ user: User; tenant: Tenant } | { pendingVerification: true } | { accountExists: true }>;
   updateTenantState: (patch: Partial<Tenant>) => void;
   markUserOnboarded: (userId?: string) => Promise<void>;
   logout: () => Promise<void>;

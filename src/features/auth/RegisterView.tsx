@@ -84,9 +84,14 @@ export const RegisterView: React.FC = () => {
         plan: planFromQuery,
       });
 
+      if ('accountExists' in res) {
+        navigate(`/ingresar?existing=1&email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true });
+        return;
+      }
+
       if ('pendingVerification' in res) {
         success('Revisá tu correo', 'Te enviamos un código de seis dígitos para verificar tu correo y activar la cuenta.');
-        navigate('/ingresar?registered=1', { replace: true });
+        navigate(`/ingresar?registered=1&email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true });
       } else {
         success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
         navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
