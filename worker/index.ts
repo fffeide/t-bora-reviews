@@ -803,25 +803,6 @@ app.post('/api/business/stands', async (c) => {
 });
 
 
-app.post('/api/business/stands/:id/test-scan', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este cartel.' } }, 403);
-  const body = await c.req.json().catch(() => null) as any;
-  const channel = body?.channel === 'nfc' ? 'nfc' : body?.channel === 'qr' ? 'qr' : null;
-  if (!channel) return c.json({ error: { code: 'INVALID_CHANNEL', message: 'Canal de prueba no válido.' } }, 400);
-  const cartel = await c.env.DB.prepare(
-    "SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? AND status = 'active' LIMIT 1"
-  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!cartel || (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
-    return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel o canal no disponible.' } }, 404);
-  }
-  await c.env.DB.prepare(
-    "INSERT INTO scans (id, cartel_id, channel, created_at, is_test) VALUES (?, ?, ?, datetime('now'), 1)"
-  ).bind(crypto.randomUUID(), cartel.id, channel).run();
-  return c.json({ targetUrl: cartel.target_url, cartel: mapCartel(cartel), test: true });
-});
-
-
 app.post('/api/business/stands/:id/replace', async (c) => {
   const user = await businessIdentity(c);
   if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede reemplazar carteles.' } }, 403);
@@ -861,22 +842,6 @@ app.post('/api/business/stands/:id/replace', async (c) => {
     c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(newId).first<any>(),
   ]);
   return c.json({ old: mapCartel(oldUpdated), new: mapCartel(newCartel) }, 201);
-});
-
-app.post('/api/business/stands/:id/test-link', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este enlace.' } }, 403);
-  const row = await c.env.DB.prepare(
-    'SELECT short_code, target_url, status, nfc_enabled, qr_enabled FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
-  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
-  const valid = row.status === 'active' && isAllowedReviewDestination(row.target_url) &&
-    (Boolean(row.nfc_enabled) || Boolean(row.qr_enabled));
-  return c.json({
-    valid,
-    httpStatus: valid ? 302 : 404,
-    finalUrl: valid ? row.target_url : '',
-  });
 });
 
 app.get('/api/business/stands/:id/qr', async (c) => {
