@@ -10,6 +10,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
+import { hasProAccess } from '../../lib/planAccess';
 import {
   Activity, ArrowUpRight, CheckCircle2, Circle, Clock, ExternalLink,
   QrCode, Radio, Sparkles, Star, Store, Zap,
@@ -19,7 +20,7 @@ export const BusinessDashboard: React.FC = () => {
   const { tenant, user } = useAuth();
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
-  const isPaidPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
+  const isPaidPlan = hasProAccess(tenant);
   const [range, setRange] = useState<7 | 30>(7);
   const [activationCartel, setActivationCartel] = useState<Cartel | null>(null);
   const [activationName, setActivationName] = useState('');
