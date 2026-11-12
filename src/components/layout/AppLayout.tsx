@@ -48,6 +48,7 @@ export const AppLayout: React.FC = () => {
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
+  const hasProPlan = hasProPlan && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
@@ -118,7 +119,7 @@ export const AppLayout: React.FC = () => {
             <span className="block text-[10px] uppercase tracking-wider text-white/50 mb-1">Espacio activo</span>
             <strong className="block text-sm text-white truncate">{tenant?.name || 'Mi comercio'}</strong>
             <span className="block text-[11px] text-white/55 truncate">{user?.email || ''}</span>
-            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{tenant?.plan === 'free' ? 'Plan gratuito' : tenant?.plan === 'pro' ? 'Plan Pro' : 'Tábora Reviews'}</span>
+            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{tenant?.plan === 'free' ? 'Plan gratuito' : hasProPlan ? 'Plan Pro' : 'Tábora Reviews'}</span>
           </div>
 
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
