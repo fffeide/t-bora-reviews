@@ -5,7 +5,6 @@
  * - UNA sola acción sugerida accionable
  * - Historial consolidado mensual
  * - Descarga y vista imprimible en PDF
- * - Configuración de entrega (día, hora, Email / WhatsApp)
  */
 
 import React, { useState } from 'react';
@@ -28,10 +27,7 @@ import {
   Smartphone,
   QrCode,
   Calendar,
-  Settings,
-  Mail,
-  MessageSquare,
-  Lightbulb,
+    Lightbulb,
   Check,
   CheckCircle2,
   Clock,
