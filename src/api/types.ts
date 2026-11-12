@@ -255,13 +255,6 @@ export interface WeeklyReportPreview {
   suggestedAction: string; // "El cartel 'Barra' tiene menos actividad que el promedio: probalo o reubicalo cerca de la caja."
 }
 
-export interface ReportConfig {
-  deliveryDay: 'monday' | 'friday' | 'sunday';
-  deliveryHour: string; // '09:00'
-  channel: 'email' | 'whatsapp' | 'both';
-  emailRecipient: string;
-  whatsappPhone: string;
-}
 
 export interface Subscription {
   id: string;
