@@ -3,7 +3,7 @@
  * Muestra:
  * - Estadísticas de actividad y aviso claro sobre los datos mínimos que se recopilan
  * - Línea de tiempo de eventos (primer escaneo, avisos, reemplazos)
- * - Enlace de reseñas editable en línea con botón "Probar" y validación de dominios de Google
+ * - Enlace de reseñas editable en línea con validación de dominios de Google
  * - Código corto visible y copiable
  * - Descarga de QR en varios tamaños con guía de impresión física (mín. 2.5 cm, alto contraste, margen blanco)
  */
