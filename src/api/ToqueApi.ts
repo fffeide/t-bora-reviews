@@ -116,13 +116,11 @@ export interface ToqueApi {
     targetUrl?: string;
     reason?: string;
   }): Promise<{ oldCartel: Cartel; newCartel: Cartel }>;
-  testCartelLink?(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }>;
   getCartelQr?(cartelId: string, size?: number): Promise<{ qrUrl: string }>;
 
   // --- Analíticas y Escaneos ---
   getStats(businessId: string, days?: number): Promise<StatsSummary>;
   listRecentScans(businessId: string, limit?: number): Promise<Scan[]>;
-  recordScan(shortCode: string, channelOrTelemetry?: 'nfc' | 'qr' | ScanTelemetry): Promise<{ targetUrl: string; cartel: Cartel }>;
 
   // --- Alertas del Sistema ---
   listAlerts(tenantId: string): Promise<Alert[]>;
