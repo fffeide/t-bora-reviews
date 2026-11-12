@@ -204,7 +204,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   `).bind(hash).first() as Promise<AuthUserRow | null>;
 }
 
-async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserRow | null> {
+async function findAuthUser(env: AuthBindings, email: string, tenantId?: string | null): Promise<AuthUserRow | null> {
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
@@ -214,12 +214,13 @@ async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserR
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
     WHERE lower(u.email) = lower(?) AND u.status = 'active' AND t.status = 'active'
+      AND (? IS NULL OR m.tenant_id = ?)
     ORDER BY
       CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 WHEN 'distributor_admin' THEN 2 WHEN 'seller_admin' THEN 3 WHEN 'business_owner' THEN 4 WHEN 'business_staff' THEN 5 ELSE 99 END,
       m.created_at ASC,
       m.tenant_id ASC
     LIMIT 1
-  `).bind(email).first() as Promise<AuthUserRow | null>;
+  `).bind(email, tenantId || null, tenantId || null).first() as Promise<AuthUserRow | null>;
 }
 
 function publicIdentity(user: AuthUserRow) {
@@ -481,7 +482,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return c.json(publicIdentity(invitedUser), 200, { 'Cache-Control': 'no-store' });
     }
 
-    const user = await findAuthUser(c.env, consumed.email);
+    const user = await findAuthUser(c.env, consumed.email, consumed.tenant_id);
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
@@ -495,8 +496,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     const tokenHash = await sha256(token);
     const consumed = await (c.env.DB.prepare(
-      "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email",
-    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string } | null>);
+      "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email, tenant_id",
+    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string; tenant_id: string | null } | null>);
     if (!consumed?.user_id) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
       .bind(consumed.user_id).run();
