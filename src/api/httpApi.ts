@@ -297,12 +297,12 @@ class HttpApiImpl implements ToqueApi {
     activity: 'fabricante' | 'negocio';
     volume: string;
     plan?: string;
-  }): Promise<{ pendingVerification: true }> {
-    await this.request<{ success: boolean; pendingVerification: boolean }>('/auth/register', {
+  }): Promise<{ pendingVerification: true } | { accountExists: true }> {
+    const result = await this.request<{ success: boolean; pendingVerification?: boolean; accountExists?: boolean }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    return { pendingVerification: true };
+    return result.accountExists ? { accountExists: true } : { pendingVerification: true };
   }
 
   async updateTenant(id: string, patch: Partial<Tenant>): Promise<Tenant> {
