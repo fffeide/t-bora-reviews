@@ -329,10 +329,10 @@ export const AccountView: React.FC = () => {
                   </span>
                 </div>
                 <h3 className="font-headline text-base font-bold text-white mt-0.5">
-                  {isProPlan ? <>$7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">{trialDaysLeft !== null ? '(luego de la prueba)' : '(plan Pro)'}</span></> : <>$0 /mes <span className="text-xs font-normal text-white/60 font-mono">(sin vencimiento)</span></>}
+                  {isProPlan ? <>$7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">{trialDaysLeft !== null ? '(después vuelve a Free si no activás Pro)' : '(plan Pro)'}</span></> : <>$0 /mes <span className="text-xs font-normal text-white/60 font-mono">(sin vencimiento)</span></>}
                 </h3>
                 <p className="text-xs text-white/70 mt-0.5">
-                  {isProPlan ? 'Tu plan incluye equipo, actividad, resumen semanal en el panel, alertas e integración con Google Business Profile.' : 'Incluye estadísticas básicas y gestión de carteles. El plan Pro suma equipo, actividad, resumen semanal, alertas e integración con Google Business Profile.'}
+                  {isProPlan ? 'Tu plan incluye equipo, actividad, resumen semanal en el panel, alertas e integración con Google Business Profile. La prueba vuelve a Free al vencer si no se activa una suscripción.' : 'Incluye estadísticas básicas y gestión de carteles. El plan Pro suma equipo, actividad, resumen semanal, alertas e integración con Google Business Profile.'}
                 </p>
               </div>
             </div>
