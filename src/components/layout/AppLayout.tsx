@@ -39,6 +39,7 @@ import { useAuth } from '../../lib/authContext';
 import { UserRole } from '../../api/types';
 import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
+import { hasProAccess } from '../../lib/planAccess';
 
 export const AppLayout: React.FC = () => {
   const { user, tenant, tenantOptions, switchTenant, logout } = useAuth();
