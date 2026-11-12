@@ -69,7 +69,7 @@ export const LoginView: React.FC = () => {
         <Link to="/" className="inline-flex items-center justify-center lg:hidden">
           <span className="rounded-2xl border border-[#242426] bg-[#111113] p-3"><BrandLogo showToqueBadge={false} /></span>
         </Link>
-        <h1 className="mt-6 lg:mt-0 text-3xl font-extrabold text-[#f1f1ee]" style={{fontFamily:"Sora, Inter, sans-serif"}}>
+        <h1 className="font-display mt-6 lg:mt-0 text-3xl font-extrabold text-[#f1f1ee]">
           {codeSent ? 'Revisá tu correo' : 'Ingresá a tu panel'}
         </h1>
         <p className="mt-2 text-sm text-[#9c9c98]">
