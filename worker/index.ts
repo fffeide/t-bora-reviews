@@ -378,7 +378,7 @@ function hasProAccess(user: any): boolean {
   if (!user.tenant_trial_ends_at) return true;
   const raw = user.tenant_trial_ends_at;
   const expiry = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
-  return !Number.isFinite(expiry) || expiry > Date.now();
+  return Number.isFinite(expiry) && expiry > Date.now();
 }
 
 async function businessPaidIdentity(c: any) {
