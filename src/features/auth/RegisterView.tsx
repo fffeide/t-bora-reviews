@@ -123,7 +123,7 @@ export const RegisterView: React.FC = () => {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-xl space-y-6 py-6">
+      <div className="prototype-register w-full max-w-xl space-y-6 py-6">
         {/* Cabecera con Logo y Progreso */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-2">
@@ -156,7 +156,7 @@ export const RegisterView: React.FC = () => {
         </div>
 
         {/* Tarjeta de Formulario Multi-Paso con Animación */}
-        <Card className="p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
+        <Card className="prototype-register-card p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
           <AnimatePresence mode="wait">
             {/* PASO 1: DATOS PERSONALES Y ACCESO */}
             {step === 1 && (
@@ -445,7 +445,7 @@ export const RegisterView: React.FC = () => {
                     Confirmá tus datos y recibí tu acceso
                   </h2>
                   <p className="text-xs text-white/70 mt-1">
-                    Al confirmar, enviaremos un enlace a tu correo. Al abrirlo, se verificará tu dirección y podrás ingresar.
+                    Al confirmar, enviaremos un código de seis dígitos a tu correo. Al verificarlo, tu cuenta quedará activada.
                   </p>
                 </div>
 
@@ -502,22 +502,13 @@ export const RegisterView: React.FC = () => {
                   <div className="flex items-center gap-2 w-full sm:w-auto">
                     <Button
                       type="button"
-                      variant="secondary"
-                      onClick={() => navigate('/login?registered=1')}
-                      className="text-xs"
-                      disabled={isSubmitting}
-                    >
-                      Ir a pantalla de Login
-                    </Button>
-                    <Button
-                      type="button"
                       variant="primary"
                       isLoading={isSubmitting}
                       onClick={handleCompleteRegistration}
                       className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 shadow-lg shadow-emerald-500/20"
                       rightIcon={<Sparkles className="w-4 h-4 text-slate-950" />}
                     >
-                      Enviar enlace de verificación
+                      Enviar código y crear cuenta
                     </Button>
                   </div>
                 </div>
