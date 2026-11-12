@@ -19,6 +19,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Dialog } from '../../components/ui/Dialog';
 import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
+import { hasProAccess } from '../../lib/planAccess';
 import {
   FileText,
   Download,
@@ -36,7 +37,7 @@ import {
 
 export const ReportsView: React.FC = () => {
   const { tenant } = useAuth();
-  const isPaidPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
+  const isPaidPlan = hasProAccess(tenant);
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
