@@ -65,7 +65,7 @@ export const LoginView: React.FC = () => {
 
   return (
     <AuthShell>
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+      <div className="prototype-login-heading sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center justify-center lg:hidden">
           <span className="rounded-2xl border border-[#242426] bg-[#111113] p-3"><BrandLogo showToqueBadge={false} /></span>
         </Link>
@@ -76,8 +76,8 @@ export const LoginView: React.FC = () => {
           {codeSent ? `Enviamos un código de 6 números a ${email}. Vence en 10 minutos.` : 'Sin contraseñas. Te enviamos un código único de 6 dígitos por correo electrónico.'}
         </p>
       </div>
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md space-y-5">
-        <div className="rounded-3xl bg-[#111113] border border-[#242426] p-6 sm:p-8 space-y-6">
+      <div className="prototype-login-content mt-8 sm:mx-auto sm:w-full sm:max-w-md space-y-5">
+        <div className="prototype-login-card rounded-3xl bg-[#111113] border border-[#242426] p-6 sm:p-8 space-y-6">
           {params.get('existing') === '1' && <div role="status" className="p-3.5 rounded-xl bg-[#bec8ff]/10 border border-[#bec8ff]/30 text-xs text-[#f1f1ee]">Ya existe una cuenta con este correo. Ingresá desde acá para continuar; no necesitás registrarte otra vez.</div>}
           {params.get('registered') === '1' && <div role="status" className="p-3.5 rounded-xl bg-[#2fb36a]/10 border border-[#2fb36a]/30 text-xs text-[#f1f1ee]">¡Tu cuenta fue creada! Te enviamos un código para verificar el correo y activar el acceso.</div>}
           {!codeSent ? (
