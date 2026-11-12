@@ -25,7 +25,6 @@ import {
   ChannelMetric,
   StaffMember,
   WeeklyReportPreview,
-  ReportConfig,
   ReplacementOrder,
   ManufacturerStaffUser,
   ManufacturerPlan,
