@@ -157,7 +157,10 @@ async function sendEmailCode(
   name?: string,
   invitationId?: string,
 ): Promise<boolean> {
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM_REVIEWS) return false;
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM_REVIEWS) {
+    console.error(JSON.stringify({ event: 'auth_email_delivery_failed', reason: 'MAIL_NOT_CONFIGURED' }));
+    return false;
+  }
   const challengeId = crypto.randomUUID();
   const code = generateEmailCode();
   const codeHash = await emailCodeHash(env, challengeId, code);
@@ -172,6 +175,7 @@ async function sendEmailCode(
     html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
   });
   if (!mail.ok) {
+    console.error(JSON.stringify({ event: 'auth_email_delivery_failed', reason: mail.code }));
     await env.DB.prepare('DELETE FROM email_otp_challenges WHERE id = ?').bind(challengeId).run();
     return false;
   }
@@ -268,9 +272,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const existing = await (c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)')
       .bind(email).first() as Promise<{ id: string; name: string } | null>);
     if (existing) {
-      const sent = await sendEmailCode(c.env, existing.id, email, 'login', existing.name);
-      if (!sent) return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
-      return c.json({ success: true, pendingVerification: true, message: 'Si el correo corresponde a una cuenta, te enviamos un código.' }, 202);
+      return c.json({ success: true, accountExists: true }, 200, { 'Cache-Control': 'no-store' });
     }
 
     const userId = crypto.randomUUID();
