@@ -624,7 +624,7 @@ app.post('/api/manufacturer/businesses', async (c) => {
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at
     FROM tenants t JOIN memberships m ON m.tenant_id = t.id
     WHERE m.user_id = ? AND m.role = 'business_owner'
-      AND t.type = 'business' AND t.manufacturer_id = ? AND t.status = 'active'
+      AND t.type = 'business' AND (t.manufacturer_id = ? OR t.manufacturer_id IS NULL) AND t.status = 'active'
     ORDER BY m.created_at ASC LIMIT 1
   `).bind(existingUser.id, user.tenant_id).first<any>() : null;
 
@@ -647,6 +647,9 @@ app.post('/api/manufacturer/businesses', async (c) => {
   const tokenHashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
   const tokenHash = [...new Uint8Array(tokenHashBytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const statements = [];
+  if (existingBusiness && !existingBusiness.manufacturer_id) {
+    statements.push(c.env.DB.prepare('UPDATE tenants SET manufacturer_id = ? WHERE id = ? AND manufacturer_id IS NULL').bind(user.tenant_id, businessId));
+  }
   if (!existingBusiness) {
     statements.push(c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
       .bind(businessId, businessName, slug, email, phone, user.tenant_id));
