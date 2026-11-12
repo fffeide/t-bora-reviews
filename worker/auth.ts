@@ -175,7 +175,7 @@ async function sendEmailCode(
     html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
   });
   if (!mail.ok) {
-    console.error(JSON.stringify({ event: 'auth_email_delivery_failed', reason: mail.code }));
+    console.error(JSON.stringify({ event: 'auth_email_delivery_failed', reason: 'code' in mail ? mail.code : 'RESEND_REJECTED' }));
     await env.DB.prepare('DELETE FROM email_otp_challenges WHERE id = ?').bind(challengeId).run();
     return false;
   }
