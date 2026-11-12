@@ -130,6 +130,13 @@ export const AppLayout: React.FC = () => {
             </div>
           </div>
 
+          <div className="prototype-business-card mx-2 mb-3 rounded-2xl border border-[#bec8ff]/25 p-3">
+            <span className="block text-[10px] uppercase tracking-wider text-white/50 mb-1">Espacio activo</span>
+            <strong className="block text-sm text-white truncate">{tenant?.name || 'Mi comercio'}</strong>
+            <span className="block text-[11px] text-white/55 truncate">{user?.email || ''}</span>
+            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{tenant?.plan === 'free' ? 'Plan gratuito' : tenant?.plan === 'pro' ? 'Plan Pro' : 'Tábora Reviews'}</span>
+          </div>
+
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
           <nav className="flex flex-col gap-1 w-full overflow-y-auto flex-1 pr-1 custom-scrollbar">
             {isAdmin ? (
