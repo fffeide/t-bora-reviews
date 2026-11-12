@@ -58,8 +58,6 @@ export const BusinessDashboard: React.FC = () => {
   const previousScans = days[days.length - 2]?.total || 0;
   const trend = previousScans > 0 ? Math.round(((todayScans - previousScans) / previousScans) * 100) : null;
   const qrPercent = stats && stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
-  const nfcPercent = stats && stats.totalScans > 0 ? 100 - qrPercent : 0;
-  const activeCarteles = carteles?.filter((cartel) => cartel.status === 'active') || [];
   const lifetimeScans = carteles?.reduce((total, cartel) => total + Number(cartel.scansCount || 0), 0) || 0;
   const firstName = (user?.name || 'bienvenido').trim().split(/\s+/)[0];
 
