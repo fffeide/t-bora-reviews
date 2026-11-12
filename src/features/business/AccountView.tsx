@@ -20,7 +20,6 @@ import { Button } from '../../components/ui/Button';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { BrandLogo } from '../../components/ui/Avatar';
-import { BusinessOnboardingModal } from './BusinessOnboardingModal';
 import { GoogleBusinessConnectionCard } from './GoogleBusinessConnectionCard';
 import { ManufacturerNetworkSection } from '../manufacturer/ManufacturerNetworkSection';
 import { BusinessTeamInvitations } from './BusinessTeamInvitations';
@@ -60,7 +59,6 @@ export const AccountView: React.FC = () => {
   const isProPlan = hasProAccess(tenant);
   const trialDaysLeft = getTrialDaysRemaining(tenant?.trialEndsAt);
 
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
   const [newSpaceType, setNewSpaceType] = useState<'business' | 'manufacturer'>(tenant?.type === 'manufacturer' ? 'business' : 'manufacturer');
   const [newSpaceName, setNewSpaceName] = useState('');
