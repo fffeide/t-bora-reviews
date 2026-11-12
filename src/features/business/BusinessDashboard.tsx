@@ -11,12 +11,12 @@ import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
 import {
   Activity, ArrowUpRight, CheckCircle2, Circle, Clock, ExternalLink,
-  MapPin, QrCode, Radio, Sparkles, Star, Store, Users, Zap,
+  QrCode, Radio, Sparkles, Star, Store, Zap,
 } from 'lucide-react';
 
 export const BusinessDashboard: React.FC = () => {
   const { tenant, user } = useAuth();
-  const { success, error: toastError } = useToast();
+  const { error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
   const isPaidPlan = tenant?.plan === 'pro';
   const [range, setRange] = useState<7 | 30>(7);
@@ -24,7 +24,7 @@ export const BusinessDashboard: React.FC = () => {
   const { data: stats, isLoading: loadingStats, isError: statsError, error: statsErrorInfo, refetch: refetchStats } =
     useDataQuery<StatsSummary>({ queryFn: () => api.getStats(businessId, range) });
 
-  const { data: carteles, isLoading: loadingCarteles, refetch: refetchCarteles } =
+  const { data: carteles, isLoading: loadingCarteles } =
     useDataQuery<Cartel[]>({ queryFn: () => api.listCarteles(businessId) });
 
   const { data: recentScans, isLoading: loadingActivity } = useDataQuery<Scan[]>({
