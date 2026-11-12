@@ -273,7 +273,7 @@ export const AccountView: React.FC = () => {
         </p>
       </div>
 
-      {!isManufacturer && user?.role === 'business_owner' && <BusinessTeamInvitations />}
+      {!isManufacturer && user?.role === 'business_owner' && tenant?.plan === 'pro' && <BusinessTeamInvitations />}
 
       {canCreateSpace && (
         <Card className="p-6 border-violet-300/20 bg-violet-500/10 backdrop-blur-md space-y-4">
