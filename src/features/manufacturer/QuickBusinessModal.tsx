@@ -109,7 +109,7 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
 
   const shortUrl = createdResult ? `https://r.tabora.ar/${createdResult.shortCode}` : '';
   const inviteMessage = createdResult
-    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Podés ver tus escaneos y estadísticas en tu panel de control ingresando acá: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}`
+    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Podés ver tus escaneos y estadísticas en tu panel de control ingresando acá: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}&activation=1`
     : '';
 
   return (
