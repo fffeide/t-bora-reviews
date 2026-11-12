@@ -109,7 +109,7 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
 
   const shortUrl = createdResult ? `https://r.tabora.ar/${createdResult.shortCode}` : '';
   const inviteMessage = createdResult
-    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Abrí este enlace para activar tu cuenta y vincularlo: Podés ver tus escaneos y estadísticas en tu panel de control ingresando acá: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}&activation=1`
+    ? `Hola! Tu cartel físico para reseñas de Google ya está listo. Para activar tu cuenta y vincularlo, abrí este enlace: ${window.location.origin}/login?token=${encodeURIComponent(createdResult.inviteToken)}&activation=1. Es de un solo uso y vence en 15 minutos.`
     : '';
 
   return (
@@ -119,10 +119,10 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
         handleReset();
         onClose();
       }}
-      title={createdResult ? '¡Negocio y Cartel Generados!' : 'Alta Rápida de Negocio Cliente'}
+      title={createdResult ? '¡Cartel y enlace listos!' : 'Alta Rápida de Negocio Cliente'}
       description={
         createdResult
-          ? 'El cliente ya tiene su cartel inicial asignado y su invitación lista.'
+          ? 'Compartí el enlace para que el cliente active su acceso y complete el nombre y la ubicación del cartel.'
           : 'Completá los datos básicos en una sola pantalla para generar el cartel y la invitación.'
       }
       size="md"
