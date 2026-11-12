@@ -158,6 +158,7 @@ class HttpApiImpl implements ToqueApi {
       deletedAt: raw.deletedAt || raw.deleted_at,
       createdAt: raw.createdAt || raw.created_at || raw.ts_utc || new Date().toISOString(),
       lastScannedAt: raw.lastScannedAt || raw.last_scanned_at,
+      scansCount: Number(raw.scansCount ?? raw.scans_count ?? 0),
     };
   }
 
