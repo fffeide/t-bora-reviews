@@ -929,60 +929,6 @@ class MockApiImpl implements ToqueApi {
       .slice(0, limit);
   }
 
-  async recordScan(
-    shortCode: string,
-    channelOrTelemetry?: 'nfc' | 'qr' | ScanTelemetry
-  ): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const cartel = this.db.carteles.find(s => s.shortCode.toLowerCase() === shortCode.toLowerCase());
-    if (!cartel) {
-      throw new Error('Cartel no encontrado o enlace vencido.');
-    }
-
-    const isTelemetryObj = typeof channelOrTelemetry === 'object' && channelOrTelemetry !== null;
-    const channel = isTelemetryObj
-      ? channelOrTelemetry.channel || 'qr'
-      : (channelOrTelemetry || 'qr');
-
-    const userAgentDevice = isTelemetryObj
-      ? channelOrTelemetry.userAgentDevice || 'android'
-      : 'android';
-
-    const newScan: Scan = {
-      id: `scan-${Date.now()}`,
-      cartelId: cartel.id,
-      businessId: cartel.businessId,
-      timestamp: new Date().toISOString(),
-      channel,
-      userAgentDevice,
-      isEstimatedReview: Math.random() < 0.28,
-      browser: isTelemetryObj ? channelOrTelemetry.browser : undefined,
-      platform: isTelemetryObj ? channelOrTelemetry.platform : undefined,
-      screenResolution: isTelemetryObj ? channelOrTelemetry.screenResolution : undefined,
-      language: isTelemetryObj ? channelOrTelemetry.language : undefined,
-      connectionType: isTelemetryObj ? channelOrTelemetry.connectionType : undefined,
-      timezone: isTelemetryObj ? channelOrTelemetry.timezone : undefined,
-      referrer: isTelemetryObj ? channelOrTelemetry.referrer : undefined,
-    };
-
-    cartel.lastScannedAt = newScan.timestamp;
-    this.db.scans.unshift(newScan);
-    this.saveDatabase(this.db);
-
-    // Enviar también a la API backend para persistencia en servidor
-    try {
-      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
-        window.fetch('/api/telemetry/scan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shortCode, telemetry: newScan }),
-        }).catch(() => {});
-      }
-    } catch {
-      // ignore
-    }
-
-    return { targetUrl: cartel.targetUrl, cartel };
-  }
 
   // --- Alertas ---
 
@@ -1402,14 +1348,6 @@ class MockApiImpl implements ToqueApi {
 
   // --- Métodos Anexo A (Backend Real & Simulación) ---
 
-  async testCartelLink(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }> {
-    const cartel = await this.getCartel(cartelId);
-    return {
-      valid: true,
-      httpStatus: 200,
-      finalUrl: cartel?.targetUrl || 'https://maps.app.goo.gl/toque-demo',
-    };
-  }
 
   async getCartelQr(cartelId: string, size = 300): Promise<{ qrUrl: string }> {
     const cartel = await this.getCartel(cartelId);
