@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, ArrowRight, ShieldCheck, KeyRound, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { AuthShell } from '../../components/layout/AuthShell';
+import { BrandLogo } from '../../components/ui/Avatar';
 import { useToast } from '../../components/ui/Toast';
 
 export const LoginView: React.FC = () => {
@@ -66,7 +67,7 @@ export const LoginView: React.FC = () => {
     <AuthShell>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center justify-center lg:hidden">
-          <span className="rounded-2xl border border-[#242426] bg-[#111113] p-3 text-sm font-bold tracking-tight text-[#f1f1ee]">TÁBORA</span>
+          <span className="rounded-2xl border border-[#242426] bg-[#111113] p-3"><BrandLogo showToqueBadge={false} /></span>
         </Link>
         <h1 className="mt-6 lg:mt-0 text-3xl font-extrabold text-[#f1f1ee]" style={{fontFamily:"Sora, Inter, sans-serif"}}>
           {codeSent ? 'Revisá tu correo' : 'Ingresá a tu panel'}
