@@ -56,7 +56,7 @@ export const AccountView: React.FC = () => {
   const isManufacturer =
     tenant?.type === 'manufacturer' ||
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
-  const isProPlan = tenant?.plan === 'pro';
+  const isProPlan = tenant?.plan === 'pro' && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
   const trialDaysLeft = tenant?.trialEndsAt ? Math.max(0, Math.ceil((new Date(tenant.trialEndsAt).getTime() - Date.now()) / 86400000)) : null;
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
