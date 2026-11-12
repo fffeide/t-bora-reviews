@@ -100,12 +100,6 @@ export interface ToqueApi {
     quantity?: number;
     manufacturerId?: string;
   }): Promise<Cartel[]>;
-  claimCartelesByGoogleMapsUrl(
-    businessId: string,
-    googleMapsUrl: string,
-    shortCode?: string,
-    businessName?: string
-  ): Promise<{ claimedCount: number; carteles: Cartel[] }>;
   updateCartel(id: string, patch: Partial<Cartel>): Promise<Cartel>;
   deleteCartel(id: string): Promise<void>; // Papelera / Retirado
   restoreCartel(id: string): Promise<void>; // Deshacer borrado
