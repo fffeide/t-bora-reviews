@@ -179,3 +179,6 @@
 .prototype-plan-option li{font-size:10px;color:var(--proto-muted)}
 .prototype-plan-option li:before{content:"✓";color:var(--proto-green);font-weight:800;margin-right:6px}
 .prototype-plan-foot{display:block;margin-top:10px;padding-top:9px;border-top:1px solid var(--proto-line);font-size:9px;color:var(--proto-muted)}
+
+.prototype-auth .prototype-register-card{border-radius:22px!important}
+.prototype-auth .prototype-register-card .text-xs{line-height:1.5}
