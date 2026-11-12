@@ -28,7 +28,6 @@ import {
   ChannelMetric,
   StaffMember,
   WeeklyReportPreview,
-  ReportConfig,
   ReplacementOrder,
   ManufacturerStaffUser,
   ManufacturerPlan,
@@ -720,7 +719,6 @@ class HttpApiImpl implements ToqueApi {
   // POST /api/business/stands/:id/replace {reason} → crea token nuevo, hereda historial y no consume cupo
   // GET /api/business/stands/:id/qr?size=
   // GET /api/business/alerts
-  // GET|PATCH /api/business/reports/settings
   // GET /api/business/reports
   // GET /api/business/reviews (reales si hay ficha conectada)
   // POST /api/business/reviews/calibration
