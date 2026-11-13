@@ -28,7 +28,6 @@ import {
   Store,
   CheckCircle2,
   Sparkles,
-  Layers,
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react';
