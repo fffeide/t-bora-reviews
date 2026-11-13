@@ -299,7 +299,7 @@ export const BusinessDashboard: React.FC = () => {
 
   const activeDayData = last7Days[selectedDayIdx] || last7Days[last7Days.length - 1];
   const businessName = tenant?.name || 'tu comercio';
-  const firstName = user?.name?.trim().split(/\s+/)[0] || '¡hola!';
+  const firstName = user?.name?.trim().split(/\s+/)[0];
   const chartMax = Math.max(...last7Days.map((day) => day.total), 1);
 
   return (
@@ -307,7 +307,7 @@ export const BusinessDashboard: React.FC = () => {
       <header className="tr-page-heading">
         <div>
           <p className="tr-eyebrow">TÁBORA REVIEWS</p>
-          <h2>¡Buenas, {firstName}!</h2>
+          <h2>{firstName ? `¡Buenas, ${firstName}!` : '¡Bienvenido a tu panel!'}</h2>
           <p>Así viene <strong>{businessName}</strong> hoy.</p>
         </div>
         <div className="tr-heading-meta">
@@ -342,7 +342,7 @@ export const BusinessDashboard: React.FC = () => {
           </div>
         </div>
         <div className="tr-chart-heading"><div><h3>Toques por día</h3><p>Últimos siete días registrados.</p></div></div>
-        <div className="tr-bar-chart" role="img" aria-label="Toques registrados durante los últimos siete días">
+        <div className="tr-bar-chart" role="group" aria-label="Toques registrados durante los últimos siete días">
           {last7Days.map((day, index) => (
             <div className={index === selectedDayIdx ? 'tr-chart-day is-selected' : 'tr-chart-day'} key={day.date || index} onClick={() => setSelectedDayIdx(index)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedDayIdx(index); }}>
               <span className="tr-chart-value">{formatNumber(day.total)}</span>
