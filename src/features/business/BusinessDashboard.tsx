@@ -79,7 +79,7 @@ export const BusinessDashboard: React.FC = () => {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('activation') !== '1' || !carteles) return;
-    const pending = carteles.find((cartel) => cartel.name === 'Nuevo cartel' || !cartel.locationDescription?.trim());
+    const pending = carteles.find((cartel) => cartel.name === 'Nuevo cartel') || carteles.find((cartel) => !cartel.name?.trim() || !cartel.locationDescription?.trim());
     if (!pending) {
       window.history.replaceState(null, '', window.location.pathname);
       return;
