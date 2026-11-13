@@ -58,10 +58,7 @@ export const LoginView: React.FC = () => {
     try {
       await verifyEmailCode(cleanEmail, cleanCode);
       success('¡Bienvenido a Tábora!', 'Tu sesión se inició correctamente.');
-      const role = user?.role;
-      if (role === 'platform_admin') navigate('/admin', { replace: true });
-      else if (role && ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(role)) navigate('/fabricante', { replace: true });
-      else navigate('/resumen', { replace: true });
+      navigate('/panel', { replace: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Código inválido o vencido.';
       setError(message);
