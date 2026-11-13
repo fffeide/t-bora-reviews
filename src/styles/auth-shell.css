@@ -17,7 +17,7 @@
 .tr-auth-footnote{font-size:11px;color:var(--tr-muted)}
 .tr-auth-wave{position:absolute;right:-70px;bottom:-70px;width:200px;height:200px;border:2px solid var(--tr-accent);border-radius:50%;animation:tr-wave 3.2s infinite;opacity:0}
 @keyframes tr-wave{0%{transform:scale(.5);opacity:.6}100%{transform:scale(3.2);opacity:0}}
-.tr-auth-main{display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.tr-auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px}
 .tr-auth-mobile-logo{display:none}
 .tr-auth-content{width:100%;max-width:440px;display:grid;gap:20px;animation:tr-in .45s}
 @keyframes tr-in{from{opacity:0;transform:translateY(12px)}}
