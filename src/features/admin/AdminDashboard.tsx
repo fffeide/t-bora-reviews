@@ -402,7 +402,6 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-4">Carteles</th>
                     <th className="py-3 px-4">Cuota Mensual</th>
                     <th className="py-3 px-4">Estado</th>
-                    <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10 text-white/90">
@@ -425,16 +424,6 @@ export const AdminDashboard: React.FC = () => {
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Activo</span>
                         </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleLaunchQASandbox('manufacturer_admin')}
-                          className="text-[11px]"
-                        >
-                          Ver Panel
-                        </Button>
                       </td>
                     </tr>
                   ))}
