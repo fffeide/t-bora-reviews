@@ -27,7 +27,7 @@ export const LoginView: React.FC = () => {
   const sendCode = async (event?: React.FormEvent) => {
     event?.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!/^\\S+@\\S+\\.\\S+$/.test(value)) {
+    if (!/^\S+@\S+\.\S+$/.test(value)) {
       toastError('Revisá tu correo', 'Ingresá una dirección de correo válida.');
       return;
     }
@@ -44,7 +44,7 @@ export const LoginView: React.FC = () => {
   const verifyCode = async (event: React.FormEvent) => {
     event.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!/^\\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(code)) {
       toastError('Código incompleto', 'Ingresá los seis números que recibiste por correo.');
       return;
     }
@@ -82,7 +82,7 @@ export const LoginView: React.FC = () => {
             <form onSubmit={verifyCode} className="tr-auth-fields">
               <div className="tr-auth-field">
                 <label htmlFor="login-otp-code">Código de 6 dígitos</label>
-                <div className="tr-auth-code-wrap"><KeyRound size={17} aria-hidden="true" /><input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" /></div>
+                <div className="tr-auth-code-wrap"><KeyRound size={17} aria-hidden="true" /><input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" /></div>
                 <p className="tr-auth-help">Vence en 10 minutos · Se usa una sola vez · Máximo 5 intentos.</p>
               </div>
               <button type="submit" disabled={submitting || code.length !== 6} className="tr-auth-primary">
