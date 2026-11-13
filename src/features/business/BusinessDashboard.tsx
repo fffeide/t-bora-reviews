@@ -281,6 +281,18 @@ export const BusinessDashboard: React.FC = () => {
               {weeklyPreview ? <div className="prototype-weekly-summary"><p>{weeklyPreview.line1}</p><p>{weeklyPreview.line2}</p><p>{weeklyPreview.line3}</p><div><strong>Una idea para esta semana</strong><span>{weeklyPreview.suggestedAction}</span></div></div> : <Skeleton className="h-32 rounded-xl" />}
             </Card>
           </div>
+          <Card className="prototype-panel prototype-calibration-card">
+            <div className="prototype-panel-heading">
+              <div><h2><Sparkles className="inline w-4 h-4 mr-2 text-[#bec8ff]" />Calibrar estimación</h2><p>Una referencia orientativa, no un conteo de reseñas confirmadas</p></div>
+              <span className="prototype-live-dot"><span />Ajustable</span>
+            </div>
+            <p className="text-xs text-white/70 leading-relaxed">Ingresá cuántas opiniones reales sumaste esta semana para ajustar la relación entre toques y reseñas.</p>
+            <form onSubmit={handleSaveCalibration} className="mt-4 flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="flex-1"><Input label="Reseñas reales de esta semana" type="number" min="1" max="500" value={calibrationInput} onChange={(event) => setCalibrationInput(event.target.value)} placeholder="Ej. 14" helperText={`Fórmula: ${last7DaysScans} toques ÷ ~${calibrationFactor} = ${potentialReviewsThisWeek} estimadas`} /></div>
+              <Button type="submit" variant="secondary" size="sm" disabled={!calibrationInput}>Calibrar fórmula</Button>
+            </form>
+            <p className="prototype-note"><strong>Transparencia:</strong> Tábora mide aperturas del enlace. No confirma si una persona publicó una reseña.</p>
+          </Card>
           <Card className="prototype-panel prototype-google-panel">
             <div><span className="prototype-eyebrow">INTEGRACIÓN PRO</span><h2>Perfil de Empresa en Google</h2><p>{googleProfile?.isConnected ? `${googleProfile.businessName || tenant?.name} · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) + ' estrellas' : 'Conectado'} · ${googleProfile.reviewCount ?? '—'} reseñas` : 'Conectá tu ficha para consultar la calificación y el total de reseñas desde Tábora.'}</p></div>
             {!googleProfile?.isConnected && <Button onClick={() => void connectGoogle()} variant="primary" icon={<ExternalLink className="w-4 h-4" />}>Conectar Google</Button>}
