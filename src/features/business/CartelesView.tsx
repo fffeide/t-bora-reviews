@@ -24,7 +24,7 @@ import { FilterBar } from '../../components/ui/FilterBar';
 import { OneTimeInfoModal } from '../../components/ui/OneTimeInfoModal';
 import { useToast } from '../../components/ui/Toast';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
-import { formatDateTime, formatRelativeTime, formatNumber } from '../../lib/formatters';
+import { formatRelativeTime } from '../../lib/formatters';
 import { getNfcUrl, getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 import { CartelDetailModal } from './CartelDetailModal';
 import { ReplaceCartelSheet } from './ReplaceCartelSheet';
