@@ -6,24 +6,28 @@ import '../../styles/auth-shell.css';
 const STAR = 'M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z';
 
 export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="tr-auth-shell">
-    <aside className="tr-auth-brand">
-      <Link to="/" aria-label="Ir al inicio" className="tr-auth-logo">
-        <BrandLogo showToqueBadge={false} />
-        <span className="tr-auth-product">reviews</span>
+  <div className="auth-shell">
+    <aside className="auth-brand">
+      <Link to="/" aria-label="Ir al inicio" className="auth-brand-logo">
+        <BrandLogo size="lg" showToqueBadge={false} />
+        <span className="auth-brand-product">reviews</span>
       </Link>
-      <div className="tr-auth-brand-copy">
-        <div className="tr-auth-stars" aria-hidden="true">
+      <div className="auth-brand-copy">
+        <div className="auth-stars" aria-hidden="true">
           {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24"><path d={STAR} /></svg>)}
         </div>
-        <h2>Tus clientes salen contentos. <em>Que lo cuenten en Google.</em></h2>
-        <p>Un cartel en tu mostrador, un toque, y tu cliente llega directo a tu ficha de reseñas. Vos ves los números en vivo.</p>
+        <h2>Tus clientes están contentos. <em>Que lo digan en Google.</em></h2>
+        <p>Un cartel en tu mostrador, un toque y tu cliente cae directo a dejar su reseña. Vos ves los números en vivo.</p>
       </div>
-      <p className="tr-auth-footnote">Hecho en Argentina · Sin contraseñas</p>
-      <span className="tr-auth-wave" aria-hidden="true" />
+      <p className="auth-brand-foot">Hecho en Argentina · Sin contraseñas · Ley 25.326</p>
+      <i className="auth-wave" aria-hidden="true" />
+      <i className="auth-wave auth-wave-delay" aria-hidden="true" />
     </aside>
-    <main className="tr-auth-main">
-      <div className="tr-auth-mobile-logo"><BrandLogo showToqueBadge={false} /><span>reviews</span></div>
+    <main className="auth-main">
+      <div className="auth-mobile-logo">
+        <Link to="/" aria-label="Ir al inicio"><BrandLogo size="md" showToqueBadge={false} /></Link>
+        <span>reviews</span>
+      </div>
       {children}
     </main>
   </div>

@@ -5,13 +5,11 @@
  * - Recaudación real en ARS (MRR y ARR anualizado)
  * - Estado de salud, problemas técnicos y caídas
  * - Listado de fabricantes y sus comercios clientes
- * - Entorno de pruebas integrado para QA y mejora de servicio
  * - Enlaces rápidos a /status y /ui (Galería de componentes)
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../lib/authContext';
+import { Link } from 'react-router-dom';
 import { api, PlatformStats, Tenant, Cartel } from '../../api';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -42,8 +40,6 @@ import {
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
-  const { user, switchRole } = useAuth();
-  const navigate = useNavigate();
   const { success } = useToast();
 
   const [stats, setStats] = useState<PlatformStats | null>(null);
@@ -51,7 +47,7 @@ export const AdminDashboard: React.FC = () => {
   const [manufacturers, setManufacturers] = useState<Tenant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'manufacturers' | 'verificacion' | 'qa_sandbox'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'manufacturers' | 'verificacion'>('overview');
 
   const loadData = async () => {
     setIsLoading(true);
@@ -82,19 +78,7 @@ export const AdminDashboard: React.FC = () => {
     success('Datos actualizados', 'Estadísticas del panel central sincronizadas.');
   };
 
-  const isQaTester = user?.email === 'pruebas@toque.ar' || user?.id === 'user-pruebas' || user?.name?.toLowerCase().includes('pruebas') || user?.role === 'platform_admin';
 
-  // Switch rápido al entorno de pruebas QA para examinar la experiencia completa
-  const handleLaunchQASandbox = async (role: 'business_owner' | 'manufacturer_admin') => {
-    sessionStorage.setItem('toque_qa_simulation', 'true');
-    await switchRole(role);
-    success('Entorno de Pruebas Cargado', `Auditando como ${role === 'manufacturer_admin' ? 'Fabricante' : 'Negocio'}`);
-    if (role === 'manufacturer_admin') {
-      navigate('/fabricante');
-    } else {
-      navigate('/resumen');
-    }
-  };
 
   if (isLoading || !stats) {
     return (
@@ -285,19 +269,7 @@ export const AdminDashboard: React.FC = () => {
           <span>Verificación de Fabricantes</span>
         </button>
 
-        {isQaTester && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('qa_sandbox')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'qa_sandbox'
-                ? 'bg-amber-400 text-slate-950 shadow-xs font-bold'
-                : 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
-            }`}
-          >
-            <span>🧪 Entorno de Pruebas QA (@pruebas)</span>
-          </button>
-        )}
+
       </div>
 
       {/* PESTAÑA 1: VISIÓN GENERAL & INCIDENTES */}
@@ -430,7 +402,6 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-4">Carteles</th>
                     <th className="py-3 px-4">Cuota Mensual</th>
                     <th className="py-3 px-4">Estado</th>
-                    <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10 text-white/90">
@@ -453,16 +424,6 @@ export const AdminDashboard: React.FC = () => {
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Activo</span>
                         </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleLaunchQASandbox('manufacturer_admin')}
-                          className="text-[11px]"
-                        >
-                          Ver Panel
-                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -617,84 +578,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* PESTAÑA 3: ENTORNO DE PRUEBAS INTEGRADO QA */}
-      {activeTab === 'qa_sandbox' && (
-        <div className="space-y-6">
-          <Card className="p-6 sm:p-8 space-y-6 border-amber-400/30 bg-amber-500/10 backdrop-blur-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <span className="text-amber-300 font-mono text-xs uppercase tracking-wider font-bold block mb-1">
-                  Ambiente de Validación y Pruebas
-                </span>
-                <h3 className="text-xl sm:text-2xl font-headline font-bold text-white">
-                  Entorno de Pruebas Toque QA
-                </h3>
-                <p className="text-xs text-white/80 max-w-xl mt-1">
-                  Permite a los fundadores y equipo de Toque evaluar la experiencia completa de un fabricante o comercio, verificar flujos de escaneo, probar el asistente y validar la calidad del producto.
-                </p>
-              </div>
 
-              <div className="p-3 rounded-2xl bg-black/40 border border-white/20 text-xs font-mono space-y-1">
-                <div className="text-white/60">Credenciales oficiales:</div>
-                <div className="text-amber-300 font-bold">user: @pruebas</div>
-                <div className="text-amber-300 font-bold">pass: ¿ToQuE123!</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div className="p-5 rounded-2xl bg-black/30 border border-white/15 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-blue-500/20 text-blue-300">
-                    <Store className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">
-                      Examinar como Negocio (Café La Esquina)
-                    </h4>
-                    <p className="text-xs text-white/60">
-                      Probar dashboard, cambio de enlaces QR y simulación de toques.
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  variant="primary"
-                  className="w-full justify-center bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs"
-                  onClick={() => handleLaunchQASandbox('business_owner')}
-                  rightIcon={<ArrowRight className="w-4 h-4" />}
-                >
-                  Entrar a Vista de Negocio
-                </Button>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-black/30 border border-white/15 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300">
-                    <Factory className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">
-                      Examinar como Fabricante (Cartelería Demo)
-                    </h4>
-                    <p className="text-xs text-white/60">
-                      Probar kit de impresión, grabado de chips NFC y reventa.
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  variant="primary"
-                  className="w-full justify-center bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs"
-                  onClick={() => handleLaunchQASandbox('manufacturer_admin')}
-                  rightIcon={<ArrowRight className="w-4 h-4" />}
-                >
-                  Entrar a Vista de Fabricante
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
     </div>
   );
 };
