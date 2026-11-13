@@ -14,7 +14,7 @@ export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children })
       </Link>
       <div className="tr-auth-brand-copy">
         <div className="tr-auth-stars" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24" style={{ animationDelay: `${i * 0.25}s` }}><path d={STAR} /></svg>)}
+          {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24"><path d={STAR} /></svg>)}
         </div>
         <h2>Tus clientes salen contentos. <em>Que lo cuenten en Google.</em></h2>
         <p>Un cartel en tu mostrador, un toque, y tu cliente llega directo a tu ficha de reseñas. Vos ves los números en vivo.</p>
