@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowUpRight, CheckCircle2, ExternalLink, Layers, MapPin,
-  QrCode, Radio, ScanLine, Smartphone, Sparkles, Star, TrendingUp
+  AlertTriangle, ArrowUpRight, ExternalLink, Layers,
+  QrCode, ScanLine, Smartphone, Sparkles, Star
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, StatsSummary, Cartel, Alert, GoogleReviewsProfile } from '../../api';
@@ -11,7 +11,6 @@ import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
