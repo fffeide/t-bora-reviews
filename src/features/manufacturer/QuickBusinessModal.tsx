@@ -2,7 +2,7 @@
  * Toque — Alta Rápida de Negocio (QuickBusinessModal)
  * Formulario de una pantalla:
  * - Nombre, Mail, WhatsApp, Rubro
- * - Enlace de Google Reviews con validación en línea y botón "Probar"
+ * - Enlace de Google Reviews con validación en línea
  * - Genera inmediatamente: Cartel inicial, token, QR e invitación lista para enviar.
  */
 
