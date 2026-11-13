@@ -10,7 +10,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../lib/authContext';
 import { api, PlatformStats, Tenant, Cartel } from '../../api';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -41,7 +40,6 @@ import {
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
-  const { user } = useAuth();
   const { success } = useToast();
 
   const [stats, setStats] = useState<PlatformStats | null>(null);
