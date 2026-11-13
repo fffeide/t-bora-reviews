@@ -1,10 +1,9 @@
 /**
  * Tábora Reviews — Layout Principal (AppLayout)
- * Estética Aurora Liquid Glass sobre fondo de tormenta atmosférico (#04121b).
- * - Barra lateral Liquid Glass con pip activo blanco luminoso.
- * - Barra superior con herramientas circulares translúcidas y avatar.
- * - Dock inferior flotante de vidrio en dispositivos móviles.
- * - Banner de demostración y detector sin conexión.
+ * Estética negro mate + ultramar basada en el rediseño de Claude.
+ * - Barra lateral oscura con navegación de alto contraste.
+ * - Barra superior con herramientas y avatar.
+ * - Dock inferior móvil y detector de conexión.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -82,7 +81,7 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className={`theme-panel tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
-      {/* 1. Aviso de Estado Sin Conexión */}
+      {/* Aviso de estado sin conexión */}
       {isOffline && (
         <div
           role="status"
