@@ -373,6 +373,25 @@ async function businessOwnerIdentity(c: any) {
   return user?.role === 'business_owner' ? user : null;
 }
 
+function hasProAccess(user: any): boolean {
+  if (user?.tenant_plan !== 'pro') return false;
+  if (!user.tenant_trial_ends_at) return true;
+  const raw = user.tenant_trial_ends_at;
+  const expiry = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  return Number.isFinite(expiry) && expiry > Date.now();
+}
+
+async function businessPaidIdentity(c: any) {
+  const user = await businessIdentity(c);
+  if (!user || !hasProAccess(user)) return null;
+  return user;
+}
+
+async function businessPaidOwnerIdentity(c: any) {
+  const user = await businessPaidIdentity(c);
+  return user?.role === 'business_owner' ? user : null;
+}
+
 async function manufacturerIdentity(c: any) {
   const user = await authenticateRequest(c.req.raw, c.env);
   if (!user || !['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role) || user.tenant_type !== 'manufacturer') return null;
@@ -391,8 +410,8 @@ async function manufacturerAdminIdentity(c: any) {
 
 // Invitaciones de equipo para comercios. El titular define el rol; nunca se acepta tenant/role arbitrario.
 app.post('/api/business/users/invitations', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede invitar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const expiresInHours = Number(body?.expiresInHours);
   if (body?.role !== 'business_staff' || ![0.25, 1, 24, 72, 168].includes(expiresInHours)) {
@@ -417,8 +436,8 @@ app.post('/api/business/users/invitations', async (c) => {
 });
 
 app.get('/api/business/users/invitations', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede consultar las invitaciones del comercio.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const rows = await c.env.DB.prepare(`
     SELECT id, expires_at, created_at
     FROM tenant_invitations
@@ -431,8 +450,8 @@ app.get('/api/business/users/invitations', async (c) => {
 });
 
 app.delete('/api/business/users/invitations/:id', async (c) => {
-  const user = await businessOwnerIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede revocar invitaciones del comercio.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const result = await c.env.DB.prepare(`
     UPDATE tenant_invitations SET revoked_at = datetime('now')
     WHERE id = ? AND tenant_id = ? AND role = 'business_staff'
@@ -600,14 +619,24 @@ app.post('/api/manufacturer/businesses', async (c) => {
       !isAllowedReviewDestination(reviewUrl)) {
     return c.json({ error: { code: 'INVALID_BUSINESS', message: 'Revisá nombre, email, teléfono, rubro y enlace HTTPS de Google Reseñas.' } }, 400);
   }
-  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(email).first();
-  if (existing) return c.json({ error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Ese correo ya tiene una cuenta. El comercio deberá vincularse desde su acceso existente.' } }, 409);
+  const existingUser = await c.env.DB.prepare('SELECT id, name, status FROM users WHERE lower(email) = lower(?)').bind(email).first<{id:string;name:string;status:string}>();
+  if (existingUser && existingUser.status !== 'active') {
+    return c.json({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Ese correo pertenece a una cuenta que no está activa. Contactá al equipo de Tábora.' } }, 409);
+  }
+  const existingBusiness = existingUser ? await c.env.DB.prepare(`
+    SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at, t.manufacturer_id
+    FROM tenants t JOIN memberships m ON m.tenant_id = t.id
+    WHERE m.user_id = ? AND m.role = 'business_owner'
+      AND t.type = 'business' AND (t.manufacturer_id = ? OR t.manufacturer_id IS NULL) AND lower(t.name) = lower(?) AND t.status = 'active'
+    ORDER BY m.created_at ASC LIMIT 1
+  `).bind(existingUser.id, user.tenant_id, name).first<any>() : null;
 
-  const businessId = crypto.randomUUID();
-  const userId = crypto.randomUUID();
+  const businessId = existingBusiness?.id || crypto.randomUUID();
+  const userId = existingUser?.id || crypto.randomUUID();
   const cartelId = crypto.randomUUID();
-  const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
-  const slug = `${slugBase}-${businessId.slice(0, 8)}`;
+  const businessName = existingBusiness?.name || name;
+  const slugBase = businessName.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
+  const slug = existingBusiness?.slug || `${slugBase}-${businessId.slice(0, 8)}`;
   let shortCode = '';
   for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = makeShortCode();
@@ -617,30 +646,41 @@ app.post('/api/manufacturer/businesses', async (c) => {
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
 
   const inviteToken = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
   const tokenHashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
   const tokenHash = [...new Uint8Array(tokenHashBytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  const statements = [
-    c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
-      .bind(businessId, name, slug, email, phone, user.tenant_id),
-    c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
-      .bind(userId, email, name),
-    c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
-      .bind(userId, businessId),
-    c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
-      .bind(tokenHash, userId, email),
-    c.env.DB.prepare(`
-      INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, 1, ?)
-    `).bind(cartelId, businessId, businessId, user.tenant_id, shortCode, `Cartel inicial · ${name}`, category, reviewUrl, cartelId),
-  ];
+  const statements = [];
+  if (existingBusiness && !existingBusiness.manufacturer_id) {
+    statements.push(c.env.DB.prepare('UPDATE tenants SET manufacturer_id = ? WHERE id = ? AND manufacturer_id IS NULL').bind(user.tenant_id, businessId));
+  }
+  if (!existingBusiness) {
+    statements.push(c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, ?, 'active', ?)")
+      .bind(businessId, businessName, slug, email, phone, user.tenant_id));
+  }
+  if (!existingUser) {
+    statements.push(c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
+      .bind(userId, email, name));
+  }
+  statements.push(c.env.DB.prepare("INSERT OR IGNORE INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
+    .bind(userId, businessId));
+  statements.push(c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, tenant_id, expires_at) VALUES (?, ?, ?, ?, datetime('now', '+15 minutes'))")
+    .bind(tokenHash, userId, email, businessId));
+  statements.push(c.env.DB.prepare(`
+    INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+    VALUES (?, ?, ?, ?, ?, 'Nuevo cartel', '', ?, 'active', 1, 1, ?)
+  `).bind(cartelId, businessId, businessId, user.tenant_id, shortCode, reviewUrl, cartelId));
   await c.env.DB.batch(statements);
-  const cartel = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
+  const [businessRow, cartel] = await Promise.all([
+    c.env.DB.prepare('SELECT id, type, name, slug, contact_email, phone, plan, trial_ends_at, status, created_at, manufacturer_id FROM tenants WHERE id = ?').bind(businessId).first<any>(),
+    c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>(),
+  ]);
   return c.json({
     business: {
-      id: businessId, type: 'business', name, slug, contactEmail: email, phone,
-      status: 'active', isPaused: false, createdAt: new Date().toISOString(),
-      manufacturerId: user.tenant_id,
+      id: businessRow.id, type: businessRow.type, name: businessRow.name, slug: businessRow.slug,
+      contactEmail: businessRow.contact_email, phone: businessRow.phone || '',
+      plan: businessRow.plan || 'free', trialEndsAt: businessRow.trial_ends_at || undefined,
+      status: businessRow.status, isPaused: false, createdAt: businessRow.created_at,
+      manufacturerId: businessRow.manufacturer_id,
     },
     cartel: mapCartel(cartel),
     shortCode,
@@ -665,8 +705,8 @@ app.post('/api/manufacturer/businesses/:id/invite', async (c) => {
   const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, datetime('now', '+15 minutes'))")
-    .bind(tokenHash, business.user_id, business.contact_email).run();
+  await c.env.DB.prepare("INSERT INTO magic_link_tokens (token_hash, user_id, email, tenant_id, expires_at) VALUES (?, ?, ?, ?, datetime('now', '+15 minutes'))")
+    .bind(tokenHash, business.user_id, business.contact_email, business.id).run();
   return c.json({ success: true, inviteToken: token, expiresInSeconds: 900 });
 });
 
@@ -754,8 +794,8 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     cartelesCount: Number(row.carteles_count || 0),
     phone: row.phone || '',
     suggestedMessage: row.phone
-      ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`
-      : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
+      ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o revisarlos, estamos para darles una mano.`
+      : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o revisarlos, estamos para darles una mano.`,
   })));
 });
 
@@ -803,25 +843,6 @@ app.post('/api/business/stands', async (c) => {
 });
 
 
-app.post('/api/business/stands/:id/test-scan', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este cartel.' } }, 403);
-  const body = await c.req.json().catch(() => null) as any;
-  const channel = body?.channel === 'nfc' ? 'nfc' : body?.channel === 'qr' ? 'qr' : null;
-  if (!channel) return c.json({ error: { code: 'INVALID_CHANNEL', message: 'Canal de prueba no válido.' } }, 400);
-  const cartel = await c.env.DB.prepare(
-    "SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? AND status = 'active' LIMIT 1"
-  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!cartel || (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
-    return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel o canal no disponible.' } }, 404);
-  }
-  await c.env.DB.prepare(
-    "INSERT INTO scans (id, cartel_id, channel, created_at, is_test) VALUES (?, ?, ?, datetime('now'), 1)"
-  ).bind(crypto.randomUUID(), cartel.id, channel).run();
-  return c.json({ targetUrl: cartel.target_url, cartel: mapCartel(cartel), test: true });
-});
-
-
 app.post('/api/business/stands/:id/replace', async (c) => {
   const user = await businessIdentity(c);
   if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede reemplazar carteles.' } }, 403);
@@ -861,22 +882,6 @@ app.post('/api/business/stands/:id/replace', async (c) => {
     c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(newId).first<any>(),
   ]);
   return c.json({ old: mapCartel(oldUpdated), new: mapCartel(newCartel) }, 201);
-});
-
-app.post('/api/business/stands/:id/test-link', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para probar este enlace.' } }, 403);
-  const row = await c.env.DB.prepare(
-    'SELECT short_code, target_url, status, nfc_enabled, qr_enabled FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? LIMIT 1'
-  ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!row) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel no encontrado.' } }, 404);
-  const valid = row.status === 'active' && isAllowedReviewDestination(row.target_url) &&
-    (Boolean(row.nfc_enabled) || Boolean(row.qr_enabled));
-  return c.json({
-    valid,
-    httpStatus: valid ? 302 : 404,
-    finalUrl: valid ? row.target_url : '',
-  });
 });
 
 app.get('/api/business/stands/:id/qr', async (c) => {
@@ -965,7 +970,9 @@ app.get('/api/business/stands/:id/detail', async (c) => {
     c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 AND created_at >= datetime('now', 'start of month')").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
-    c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>(),
+    hasProAccess(user)
+      ? c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>()
+      : Promise.resolve({ results: [] }),
   ]);
   const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
   const createdAt = row.created_at;
@@ -1008,7 +1015,9 @@ app.get('/api/business/summary', async (c) => {
     c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
     c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
     c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, SUM(s.channel = 'nfc') AS nfc, SUM(s.channel = 'qr') AS qr FROM cartels c LEFT JOIN cartels related ON related.business_id = c.business_id AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id) LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0 AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
-    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
+    hasProAccess(user)
+      ? c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all()
+      : Promise.resolve({ results: [] }),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE business_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
   ]);
   const total = Number(totals?.total || 0);
@@ -1186,8 +1195,8 @@ app.post('/api/admin/tenants/:id/restore', async (c) => {
 });
 
 app.get('/api/business/staff', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver el equipo.' } }, 403);
+  const user = await businessPaidIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La actividad del equipo está disponible en el plan Pro.' } }, 403);
   const rows = await c.env.DB.prepare(`
     SELECT s.id, s.tenant_id, s.name, s.role, s.short_code, s.active,
       COUNT(CASE WHEN sc.created_at >= datetime('now', 'start of month') AND sc.is_test = 0 THEN 1 END) AS scans_this_month
@@ -1202,8 +1211,8 @@ app.get('/api/business/staff', async (c) => {
 });
 
 app.post('/api/business/staff', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede agregar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = typeof body?.role === 'string' ? body.role.trim() : 'Atención';
@@ -1225,8 +1234,8 @@ app.post('/api/business/staff', async (c) => {
 });
 
 app.patch('/api/business/staff/:id', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const body = await c.req.json().catch(() => null) as any;
   const current = await c.env.DB.prepare('SELECT id, name, role FROM business_staff WHERE id = ? AND tenant_id = ? AND active = 1')
     .bind(c.req.param('id'), user.tenant_id).first<any>();
@@ -1240,8 +1249,8 @@ app.patch('/api/business/staff/:id', async (c) => {
 });
 
 app.delete('/api/business/staff/:id', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede quitar colaboradores.' } }, 403);
+  const user = await businessPaidOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'La administración de equipo está disponible en el plan Pro.' } }, 403);
   const result = await c.env.DB.prepare("UPDATE business_staff SET active = 0, updated_at = datetime('now') WHERE id = ? AND tenant_id = ? AND active = 1")
     .bind(c.req.param('id'), user.tenant_id).run();
   if (result.meta.changes !== 1) return c.json({ error: { code: 'NOT_FOUND', message: 'Colaborador no encontrado o ya inactivo.' } }, 404);
@@ -1286,8 +1295,8 @@ app.get('/api/business/reports', async (c) => {
 });
 
 app.get('/api/business/reports/weekly-preview', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver este resumen.' } }, 403);
+  const user = await businessPaidIdentity(c);
+  if (!user) return c.json({ error: { code: 'PLAN_REQUIRED', message: 'El resumen semanal está disponible en el plan Pro.' } }, 403);
   const [current, previous, top, quiet] = await Promise.all([
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr
@@ -1339,75 +1348,13 @@ app.get('/api/business/reports/weekly-preview', async (c) => {
   });
 });
 
-app.get('/api/business/reports/settings', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver esta configuración.' } }, 403);
-  const row = await c.env.DB.prepare(
-    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
-  ).bind(user.tenant_id).first<any>();
-  return c.json({
-    deliveryDay: row?.delivery_day || 'monday',
-    deliveryHour: row?.delivery_hour || '09:00',
-    channel: row?.channel || 'email',
-    emailRecipient: row?.email_recipient || user.email,
-    whatsappPhone: row?.whatsapp_phone || '',
-  });
-});
-
-app.patch('/api/business/reports/settings', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') {
-    return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede cambiar la configuración de reportes.' } }, 403);
-  }
-  const body = await c.req.json().catch(() => null) as any;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'La configuración enviada no es válida.' } }, 400);
-  }
-  const existing = await c.env.DB.prepare(
-    'SELECT delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone FROM business_report_settings WHERE tenant_id = ?'
-  ).bind(user.tenant_id).first<any>();
-  const day = body.deliveryDay ?? existing?.delivery_day ?? 'monday';
-  const hour = body.deliveryHour ?? existing?.delivery_hour ?? '09:00';
-  const channel = body.channel ?? existing?.channel ?? 'email';
-  const emailValue = body.emailRecipient ?? existing?.email_recipient ?? user.email;
-  const phoneValue = body.whatsappPhone ?? existing?.whatsapp_phone ?? '';
-  const email = typeof emailValue === 'string' ? emailValue.trim() : '';
-  const phone = typeof phoneValue === 'string' ? phoneValue.trim() : '';
-  if (!['monday', 'friday', 'sunday'].includes(day) ||
-      typeof hour !== 'string' || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour) ||
-      !['email', 'whatsapp', 'both'].includes(channel) ||
-      (['email', 'both'].includes(channel) &&
-        (!email.includes('@') || email.lastIndexOf('@') !== email.indexOf('@') ||
-         !email.slice(email.indexOf('@') + 1).includes('.') || email.split('').some((character) => character.charCodeAt(0) <= 32))) ||
-      (['whatsapp', 'both'].includes(channel) &&
-        (!phone.startsWith('+') || !/^[1-9][0-9]{7,14}$/.test(phone.slice(1))))) {
-    return c.json({ error: { code: 'INVALID_REPORT_SETTINGS', message: 'Revisá el día, horario y los datos del canal elegido. WhatsApp debe incluir código de país.' } }, 400);
-  }
-  await c.env.DB.prepare(`
-    INSERT INTO business_report_settings (tenant_id, delivery_day, delivery_hour, channel, email_recipient, whatsapp_phone, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(tenant_id) DO UPDATE SET
-      delivery_day = excluded.delivery_day,
-      delivery_hour = excluded.delivery_hour,
-      channel = excluded.channel,
-      email_recipient = excluded.email_recipient,
-      whatsapp_phone = excluded.whatsapp_phone,
-      updated_at = datetime('now')
-  `).bind(user.tenant_id, day, hour, channel, email, phone).run();
-  return c.json({
-    deliveryDay: day,
-    deliveryHour: hour,
-    channel,
-    emailRecipient: email,
-    whatsappPhone: phone,
-  });
-});
-
 app.get('/api/business/alerts', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas alertas.' } }, 403);
   const rows = await c.env.DB.prepare(
-    'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+    hasProAccess(user)
+      ? 'SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100'
+      : "SELECT id, tenant_id, type, title, message, severity, read_at, created_at FROM business_alerts WHERE tenant_id = ? AND type != 'inactivity' ORDER BY created_at DESC LIMIT 100"
   ).bind(user.tenant_id).all<any>();
   return c.json((rows.results || []).map((row: any) => ({
     id: row.id,
@@ -1522,6 +1469,7 @@ async function purgeExpiredTrash(env: Env): Promise<void> {
     `),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM magic_link_tokens WHERE expires_at <= datetime('now') OR used_at IS NOT NULL"),
+    env.DB.prepare("UPDATE tenants SET plan = 'free', trial_ends_at = NULL WHERE plan = 'pro' AND trial_ends_at IS NOT NULL AND trial_ends_at <= datetime('now')"),
     env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_start < datetime('now', '-1 day')"),
     env.DB.prepare(`DELETE FROM scans WHERE cartel_id IN (
       SELECT id FROM cartels WHERE COALESCE(lineage_id, id) IN (${expiredLineages})

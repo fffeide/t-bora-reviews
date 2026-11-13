@@ -3,7 +3,7 @@
  * Muestra:
  * - Estadísticas de actividad y aviso claro sobre los datos mínimos que se recopilan
  * - Línea de tiempo de eventos (primer escaneo, avisos, reemplazos)
- * - Enlace de reseñas editable en línea con botón "Probar" y validación de dominios de Google
+ * - Enlace de reseñas editable en línea con validación de dominios de Google
  * - Código corto visible y copiable
  * - Descarga de QR en varios tamaños con guía de impresión física (mín. 2.5 cm, alto contraste, margen blanco)
  */
@@ -20,17 +20,14 @@ import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import { formatNumber, formatDateTime } from '../../lib/formatters';
 import { getNfcUrl, getQrUrl, getShortUrlDisplay } from '../../lib/urls';
 import {
-  Smartphone,
   QrCode,
   Clock,
   Calendar,
   MapPin,
-  ExternalLink,
   Download,
   Copy,
   Check,
   RotateCcw,
-  AlertTriangle,
   History,
   FileCheck,
   Sparkles,
@@ -90,38 +87,6 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
     success('Enlace copiado', shortUrl);
-  };
-
-  const handleTestLink = async (urlToTest = cartel.targetUrl) => {
-    if (!validateGoogleReviewUrl(urlToTest).isValid) return;
-    if (urlToTest !== cartel.targetUrl) {
-      window.open(urlToTest, '_blank', 'noopener,noreferrer');
-      success('Enlace abierto', 'Se abrió el nuevo destino para que puedas comprobarlo antes de guardarlo.');
-      return;
-    }
-    const popup = window.open('about:blank', '_blank');
-    if (!popup) {
-      toastError('Ventana bloqueada', 'Permití las ventanas emergentes para probar el enlace.');
-      return;
-    }
-    try {
-      if (!api.testCartelLink) {
-        popup.close();
-        toastError('Prueba no disponible', 'Esta conexión no admite el diagnóstico de carteles.');
-        return;
-      }
-      const result = await api.testCartelLink(cartel.id);
-      if (!result.valid || !result.finalUrl) {
-        popup.close();
-        toastError('El enlace no está disponible', 'El cartel está inactivo o no tiene ningún canal habilitado.');
-        return;
-      }
-      popup.location.href = result.finalUrl;
-      success('Enlace verificado', 'El servidor confirmó que el cartel puede redirigir a Google.');
-    } catch (err) {
-      popup.close();
-      toastError('No se pudo probar el enlace', err instanceof Error ? err.message : 'Error inesperado');
-    }
   };
 
   const handleSaveUrl = async () => {
@@ -228,19 +193,8 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
           </div>
 
           {!canManageCartels || !isEditingUrl ? (
-            <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-black/5 dark:bg-white/5">
-              <span className="text-micro font-mono text-[var(--text-main)] truncate" title={cartel.targetUrl}>
-                {cartel.targetUrl}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => { void handleTestLink(); }}
-                icon={<ExternalLink className="w-3.5 h-3.5" />}
-                className="shrink-0"
-              >
-                Probar
-              </Button>
+            <div className="flex items-center gap-3 p-2.5 rounded-lg bg-black/5 dark:bg-white/5">
+              <span className="text-micro font-mono text-[var(--text-main)] truncate" title={cartel.targetUrl}>{cartel.targetUrl}</span>
             </div>
           ) : (
             <div className="space-y-3 pt-1">
@@ -254,15 +208,6 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
               />
 
               <div className="flex items-center justify-end gap-2 pt-1">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleTestLink(targetUrl)}
-                  disabled={!urlValidation.isValid}
-                  icon={<ExternalLink className="w-3.5 h-3.5" />}
-                >
-                  Probar antes de guardar
-                </Button>
                 <Button
                   variant="primary"
                   size="sm"

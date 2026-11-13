@@ -13,56 +13,34 @@ import {
   LayoutDashboard,
   QrCode,
   FileText,
-  User as UserIcon,
-  Bell,
   LogOut,
   Building2,
   Sparkles,
   WifiOff,
   Share2,
   Users,
-  Search,
-  Plus,
-  Compass,
-  Calendar,
   Settings,
   Shield,
   Activity,
-  Factory,
   Printer,
   RotateCcw,
   CreditCard,
   Store,
-  Globe,
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { UserRole } from '../../api/types';
 import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
+import { hasProAccess } from '../../lib/planAccess';
 
 export const AppLayout: React.FC = () => {
-  const { user, tenant, tenantOptions, switchTenant, logout, switchRole } = useAuth();
+  const { user, tenant, tenantOptions, switchTenant, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: toastError } = useToast();
-  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
-
-  const isQaSimulating = typeof window !== 'undefined' && sessionStorage.getItem('toque_qa_simulation') === 'true';
-
-  const handleReturnToSuperAdmin = async () => {
-    setIsSwitchingRole(true);
-    try {
-      sessionStorage.removeItem('toque_qa_simulation');
-      await switchRole('platform_admin');
-      success('Modo Administrador', 'Has vuelto al panel central Super Admin.');
-      navigate('/admin');
-    } finally {
-      setIsSwitchingRole(false);
-    }
-  };
+  const hasProPlan = hasProAccess(tenant);
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
@@ -80,7 +58,6 @@ export const AppLayout: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      sessionStorage.removeItem('toque_qa_simulation');
       await logout();
       success('Sesión finalizada', 'Has cerrado sesión correctamente.');
       navigate('/login');
@@ -128,6 +105,13 @@ export const AppLayout: React.FC = () => {
                 Tu reputación, en datos
               </span>
             </div>
+          </div>
+
+          <div className="prototype-business-card mx-2 mb-3 rounded-2xl border border-[#bec8ff]/25 p-3">
+            <span className="block text-[10px] uppercase tracking-wider text-white/50 mb-1">Espacio activo</span>
+            <strong className="block text-sm text-white truncate">{tenant?.name || 'Mi comercio'}</strong>
+            <span className="block text-[11px] text-white/55 truncate">{user?.email || ''}</span>
+            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{hasProPlan ? 'Plan Pro' : 'Plan gratuito'}</span>
           </div>
 
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
@@ -267,6 +251,7 @@ export const AppLayout: React.FC = () => {
                   {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
 
+                {hasProPlan && (
                 <NavLink
                   to="/equipo"
                   className={({ isActive }) =>
@@ -281,6 +266,7 @@ export const AppLayout: React.FC = () => {
                   </div>
                   {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
+                )}
               </>
             )}
 

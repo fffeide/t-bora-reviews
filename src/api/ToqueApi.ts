@@ -10,7 +10,6 @@ import {
   UserRole,
   Cartel,
   Scan,
-  ScanTelemetry,
   Alert,
   Report,
   StatsSummary,
@@ -22,7 +21,6 @@ import {
   ChannelMetric,
   StaffMember,
   WeeklyReportPreview,
-  ReportConfig,
   ReplacementOrder,
   ManufacturerStaffUser,
   ManufacturerPlan,
@@ -101,12 +99,6 @@ export interface ToqueApi {
     quantity?: number;
     manufacturerId?: string;
   }): Promise<Cartel[]>;
-  claimCartelesByGoogleMapsUrl(
-    businessId: string,
-    googleMapsUrl: string,
-    shortCode?: string,
-    businessName?: string
-  ): Promise<{ claimedCount: number; carteles: Cartel[] }>;
   updateCartel(id: string, patch: Partial<Cartel>): Promise<Cartel>;
   deleteCartel(id: string): Promise<void>; // Papelera / Retirado
   restoreCartel(id: string): Promise<void>; // Deshacer borrado
@@ -116,13 +108,11 @@ export interface ToqueApi {
     targetUrl?: string;
     reason?: string;
   }): Promise<{ oldCartel: Cartel; newCartel: Cartel }>;
-  testCartelLink?(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }>;
   getCartelQr?(cartelId: string, size?: number): Promise<{ qrUrl: string }>;
 
   // --- Analíticas y Escaneos ---
   getStats(businessId: string, days?: number): Promise<StatsSummary>;
   listRecentScans(businessId: string, limit?: number): Promise<Scan[]>;
-  recordScan(shortCode: string, channelOrTelemetry?: 'nfc' | 'qr' | ScanTelemetry): Promise<{ targetUrl: string; cartel: Cartel }>;
 
   // --- Alertas del Sistema ---
   listAlerts(tenantId: string): Promise<Alert[]>;
@@ -131,8 +121,6 @@ export interface ToqueApi {
   // --- Reportes y Configuración de Envíos ---
   listReports(businessId: string): Promise<Report[]>;
   getWeeklyReportPreview(businessId: string): Promise<WeeklyReportPreview>;
-  getReportConfig(businessId: string): Promise<ReportConfig>;
-  updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig>;
 
   // --- Reseñas de Google y Calibración ---
   getGoogleReviewsProfile(businessId: string): Promise<GoogleReviewsProfile>;

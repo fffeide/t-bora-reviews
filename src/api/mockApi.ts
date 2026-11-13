@@ -15,7 +15,6 @@ import {
   UserRole,
   Cartel,
   Scan,
-  ScanTelemetry,
   Alert,
   Report,
   StatsSummary,
@@ -25,7 +24,6 @@ import {
   ChannelMetric,
   StaffMember,
   WeeklyReportPreview,
-  ReportConfig,
   ReplacementOrder,
   ManufacturerStaffUser,
   ManufacturerPlan,
@@ -694,94 +692,6 @@ class MockApiImpl implements ToqueApi {
     return createdList;
   }
 
-  async claimCartelesByGoogleMapsUrl(
-    businessId: string,
-    googleMapsUrl: string,
-    shortCode?: string,
-    businessName?: string
-  ): Promise<{ claimedCount: number; carteles: Cartel[] }> {
-    const rawQuery = (shortCode || googleMapsUrl || '').trim();
-    const cleanQuery = rawQuery.toLowerCase();
-    const claimed: Cartel[] = [];
-
-    this.db.carteles.forEach((c) => {
-      let isMatch = false;
-      if (cleanQuery) {
-        if (c.shortCode && c.shortCode.toLowerCase() === cleanQuery) isMatch = true;
-        if (c.code && c.code.toLowerCase() === cleanQuery) isMatch = true;
-        if (c.code && c.code.toLowerCase().includes(cleanQuery)) isMatch = true;
-        if (c.targetUrl) {
-          const cUrl = c.targetUrl.toLowerCase();
-          if (cUrl === cleanQuery) isMatch = true;
-          const placeIdMatch = cleanQuery.match(/placeid=([a-zA-Z0-9_-]+)/);
-          if (placeIdMatch && cUrl.includes(placeIdMatch[1])) isMatch = true;
-          if (cleanQuery.includes('google.com') && cUrl.includes(cleanQuery)) isMatch = true;
-        }
-      }
-
-      if (isMatch) {
-        c.businessId = businessId;
-        c.tenantId = businessId;
-        claimed.push(c);
-      }
-    });
-
-    if (businessName && businessName.trim()) {
-      const bizTenant = this.db.tenants.find(t => t.id === businessId);
-      if (bizTenant) {
-        bizTenant.name = businessName.trim();
-        if (this.currentUser && this.currentUser.tenant.id === businessId) {
-          this.currentUser.tenant.name = businessName.trim();
-        }
-      }
-    }
-
-    if (claimed.length > 0 || businessName) {
-      this.saveDatabase(this.db);
-      this.saveSession();
-    }
-    return { claimedCount: claimed.length, carteles: claimed };
-  }
-
-  async updateCartel(id: string, patch: Partial<Cartel>): Promise<Cartel> {
-    const idx = this.db.carteles.findIndex(s => s.id === id);
-    if (idx === -1) throw new Error('Cartel no encontrado.');
-
-    if (patch.targetUrl) {
-      const validation = validateGoogleReviewUrl(patch.targetUrl);
-      if (!validation.isValid) {
-        throw new Error(validation.error || 'URL no válida');
-      }
-      patch.targetUrl = validation.sanitizedUrl || patch.targetUrl;
-    }
-
-    const updated = { ...this.db.carteles[idx], ...patch };
-    this.db.carteles[idx] = updated;
-    this.saveDatabase(this.db);
-    return updated;
-  }
-
-  async deleteCartel(id: string): Promise<void> {
-    const idx = this.db.carteles.findIndex(s => s.id === id);
-    if (idx === -1) return;
-    this.db.carteles[idx] = {
-      ...this.db.carteles[idx],
-      status: 'trash',
-      deletedAt: new Date().toISOString(),
-    };
-    this.saveDatabase(this.db);
-  }
-
-  async restoreCartel(id: string): Promise<void> {
-    const idx = this.db.carteles.findIndex(s => s.id === id);
-    if (idx === -1) return;
-    this.db.carteles[idx] = {
-      ...this.db.carteles[idx],
-      status: 'active',
-      deletedAt: undefined,
-    };
-    this.saveDatabase(this.db);
-  }
 
   async replaceCartel(oldCartelId: string, newCartelData: {
     name: string;
@@ -929,60 +839,6 @@ class MockApiImpl implements ToqueApi {
       .slice(0, limit);
   }
 
-  async recordScan(
-    shortCode: string,
-    channelOrTelemetry?: 'nfc' | 'qr' | ScanTelemetry
-  ): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const cartel = this.db.carteles.find(s => s.shortCode.toLowerCase() === shortCode.toLowerCase());
-    if (!cartel) {
-      throw new Error('Cartel no encontrado o enlace vencido.');
-    }
-
-    const isTelemetryObj = typeof channelOrTelemetry === 'object' && channelOrTelemetry !== null;
-    const channel = isTelemetryObj
-      ? channelOrTelemetry.channel || 'qr'
-      : (channelOrTelemetry || 'qr');
-
-    const userAgentDevice = isTelemetryObj
-      ? channelOrTelemetry.userAgentDevice || 'android'
-      : 'android';
-
-    const newScan: Scan = {
-      id: `scan-${Date.now()}`,
-      cartelId: cartel.id,
-      businessId: cartel.businessId,
-      timestamp: new Date().toISOString(),
-      channel,
-      userAgentDevice,
-      isEstimatedReview: Math.random() < 0.28,
-      browser: isTelemetryObj ? channelOrTelemetry.browser : undefined,
-      platform: isTelemetryObj ? channelOrTelemetry.platform : undefined,
-      screenResolution: isTelemetryObj ? channelOrTelemetry.screenResolution : undefined,
-      language: isTelemetryObj ? channelOrTelemetry.language : undefined,
-      connectionType: isTelemetryObj ? channelOrTelemetry.connectionType : undefined,
-      timezone: isTelemetryObj ? channelOrTelemetry.timezone : undefined,
-      referrer: isTelemetryObj ? channelOrTelemetry.referrer : undefined,
-    };
-
-    cartel.lastScannedAt = newScan.timestamp;
-    this.db.scans.unshift(newScan);
-    this.saveDatabase(this.db);
-
-    // Enviar también a la API backend para persistencia en servidor
-    try {
-      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
-        window.fetch('/api/telemetry/scan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shortCode, telemetry: newScan }),
-        }).catch(() => {});
-      }
-    } catch {
-      // ignore
-    }
-
-    return { targetUrl: cartel.targetUrl, cartel };
-  }
 
   // --- Alertas ---
 
@@ -1016,30 +872,6 @@ class MockApiImpl implements ToqueApi {
     };
   }
 
-  async getReportConfig(businessId: string): Promise<ReportConfig> {
-    const stored = sessionStorage.getItem(`toque_report_cfg_${businessId}`);
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        // fallback
-      }
-    }
-    return {
-      deliveryDay: 'monday',
-      deliveryHour: '09:00',
-      channel: 'both',
-      emailRecipient: 'contacto@cafedelaesquina.ar',
-      whatsappPhone: '+54 9 11 4455-8899',
-    };
-  }
-
-  async updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig> {
-    const current = await this.getReportConfig(businessId);
-    const updated = { ...current, ...config };
-    sessionStorage.setItem(`toque_report_cfg_${businessId}`, JSON.stringify(updated));
-    return updated;
-  }
 
   // --- Reseñas de Google Ficha Oficial ---
 
@@ -1402,14 +1234,6 @@ class MockApiImpl implements ToqueApi {
 
   // --- Métodos Anexo A (Backend Real & Simulación) ---
 
-  async testCartelLink(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }> {
-    const cartel = await this.getCartel(cartelId);
-    return {
-      valid: true,
-      httpStatus: 200,
-      finalUrl: cartel?.targetUrl || 'https://maps.app.goo.gl/toque-demo',
-    };
-  }
 
   async getCartelQr(cartelId: string, size = 300): Promise<{ qrUrl: string }> {
     const cartel = await this.getCartel(cartelId);

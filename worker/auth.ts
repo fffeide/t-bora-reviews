@@ -25,6 +25,8 @@ export interface AuthUserRow {
   tenant_slug: string;
   contact_email: string;
   tenant_status: string;
+  tenant_plan: 'free' | 'pro';
+  tenant_trial_ends_at: string | null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -189,7 +191,8 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
     FROM sessions s JOIN users u ON u.id = s.user_id
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
@@ -201,21 +204,23 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   `).bind(hash).first() as Promise<AuthUserRow | null>;
 }
 
-async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserRow | null> {
+async function findAuthUser(env: AuthBindings, email: string, tenantId?: string | null): Promise<AuthUserRow | null> {
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
     FROM users u
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
     WHERE lower(u.email) = lower(?) AND u.status = 'active' AND t.status = 'active'
+      AND (? IS NULL OR m.tenant_id = ?)
     ORDER BY
       CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 WHEN 'distributor_admin' THEN 2 WHEN 'seller_admin' THEN 3 WHEN 'business_owner' THEN 4 WHEN 'business_staff' THEN 5 ELSE 99 END,
       m.created_at ASC,
       m.tenant_id ASC
     LIMIT 1
-  `).bind(email).first() as Promise<AuthUserRow | null>;
+  `).bind(email, tenantId || null, tenantId || null).first() as Promise<AuthUserRow | null>;
 }
 
 function publicIdentity(user: AuthUserRow) {
@@ -233,6 +238,8 @@ function publicIdentity(user: AuthUserRow) {
       name: user.tenant_name,
       slug: user.tenant_slug,
       contactEmail: user.contact_email,
+      plan: user.tenant_plan || 'free',
+      trialEndsAt: user.tenant_trial_ends_at || undefined,
       isDemo: false,
     },
   };
@@ -260,6 +267,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const email = normalizeEmail(body?.email);
     const phone = typeof body?.whatsapp === 'string' ? body.whatsapp.trim() : '';
     const activity = body?.activity;
+    const requestedPlan = body?.plan === 'pro' && activity === 'negocio' ? 'pro' : 'free';
     if (name.length < 2 || name.length > 100 || !EMAIL_RE.test(email) || email.length > 254 ||
         phone.length < 8 || phone.length > 32 ||
         !['fabricante', 'negocio'].includes(activity)) {
@@ -282,8 +290,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
     try {
       await c.env.DB.batch([
-        c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
-          .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
+        c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status, plan, trial_ends_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, CASE WHEN ? = 'pro' THEN datetime('now', '+30 days') ELSE NULL END)")
+          .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone, requestedPlan, requestedPlan),
         c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
           .bind(userId, email, name),
         c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
@@ -463,7 +471,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       const invitedUser = await c.env.DB.prepare(`
         SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
                m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-               t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+               t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
         FROM users u JOIN memberships m ON m.user_id = u.id
         JOIN tenants t ON t.id = m.tenant_id
         WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active' AND t.status = 'active'
@@ -473,7 +482,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       return c.json(publicIdentity(invitedUser), 200, { 'Cache-Control': 'no-store' });
     }
 
-    const user = await findAuthUser(c.env, consumed.email);
+    const user = await findAuthUser(c.env, consumed.email, consumed.tenant_id);
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
@@ -487,12 +496,12 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     const tokenHash = await sha256(token);
     const consumed = await (c.env.DB.prepare(
-      "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email",
-    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string } | null>);
+      "UPDATE magic_link_tokens SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now') RETURNING user_id, email, tenant_id",
+    ).bind(tokenHash).first() as Promise<{ user_id: string | null; email: string; tenant_id: string | null } | null>);
     if (!consumed?.user_id) return jsonError(c, 400, 'INVALID_TOKEN', 'El enlace no es válido o venció.');
     await c.env.DB.prepare("UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ? AND status = 'active'")
       .bind(consumed.user_id).run();
-    const user = await findAuthUser(c.env, consumed.email);
+    const user = await findAuthUser(c.env, consumed.email, consumed.tenant_id);
     if (!user || user.id !== consumed.user_id || user.tenant_status !== 'active') {
       return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
     }
@@ -512,7 +521,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const row = await (c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
@@ -575,7 +585,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const created = await c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
       FROM users u JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
       WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
@@ -604,7 +615,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const user = await c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status,
+           t.plan AS tenant_plan, t.trial_ends_at AS tenant_trial_ends_at
       FROM users u JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
       WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active'

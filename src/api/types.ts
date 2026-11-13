@@ -20,6 +20,7 @@ export interface Tenant {
   slug: string;
   accountCode?: string; // ej. 'VH-01' para Vanish Helados o 'RT-01' para Rexi Tecnologies
   plan?: BusinessPlan | ManufacturerPlanType | string;
+  trialEndsAt?: string;
   brandColor?: string; // Formato hex, ej. #3A3FE0
   brandLogo?: string;  // URL o SVG base64
   contactEmail: string;
@@ -254,13 +255,6 @@ export interface WeeklyReportPreview {
   suggestedAction: string; // "El cartel 'Barra' tiene menos actividad que el promedio: probalo o reubicalo cerca de la caja."
 }
 
-export interface ReportConfig {
-  deliveryDay: 'monday' | 'friday' | 'sunday';
-  deliveryHour: string; // '09:00'
-  channel: 'email' | 'whatsapp' | 'both';
-  emailRecipient: string;
-  whatsappPhone: string;
-}
 
 export interface Subscription {
   id: string;

@@ -6,7 +6,7 @@ import '../../styles/auth-shell.css';
 const STAR = 'M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z';
 
 export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-black text-[#f1f1ee] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+  <div className="prototype-auth min-h-screen bg-black text-[#f1f1ee] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
     <aside className="auth-brand hidden lg:flex flex-col justify-between p-12 border-r border-[#242426] bg-[#111113] relative overflow-hidden">
       <Link to="/" aria-label="Ir al inicio" className="relative z-10 inline-flex w-fit"><BrandLogo showToqueBadge={false} /></Link>
       <div className="relative z-10">

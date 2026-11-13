@@ -14,17 +14,17 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
-import { api, Tenant } from '../../api';
+import { api } from '../../api';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { BrandLogo } from '../../components/ui/Avatar';
-import { BusinessOnboardingModal } from './BusinessOnboardingModal';
 import { GoogleBusinessConnectionCard } from './GoogleBusinessConnectionCard';
 import { ManufacturerNetworkSection } from '../manufacturer/ManufacturerNetworkSection';
 import { BusinessTeamInvitations } from './BusinessTeamInvitations';
 import { useToast } from '../../components/ui/Toast';
+import { getTrialDaysRemaining, hasProAccess } from '../../lib/planAccess';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 import {
   Sun,
@@ -33,13 +33,8 @@ import {
   Check,
   MessageSquare,
   Download,
-  Bell,
-  Sparkles,
-  Phone,
   Edit2,
-  MapPin,
   Globe,
-  Tag,
   Save,
   ShieldCheck,
   Factory,
@@ -56,8 +51,9 @@ export const AccountView: React.FC = () => {
   const isManufacturer =
     tenant?.type === 'manufacturer' ||
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
+  const isProPlan = hasProAccess(tenant);
+  const trialDaysLeft = getTrialDaysRemaining(tenant?.trialEndsAt);
 
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
   const [newSpaceType, setNewSpaceType] = useState<'business' | 'manufacturer'>(tenant?.type === 'manufacturer' ? 'business' : 'manufacturer');
   const [newSpaceName, setNewSpaceName] = useState('');
@@ -273,7 +269,7 @@ export const AccountView: React.FC = () => {
         </p>
       </div>
 
-      {!isManufacturer && user?.role === 'business_owner' && <BusinessTeamInvitations />}
+      {!isManufacturer && user?.role === 'business_owner' && isProPlan && <BusinessTeamInvitations />}
 
       {canCreateSpace && (
         <Card className="p-6 border-violet-300/20 bg-violet-500/10 backdrop-blur-md space-y-4">
@@ -311,7 +307,7 @@ export const AccountView: React.FC = () => {
 
       {/* 1. PLAN Y FACTURACIÓN (30 DÍAS DE PRUEBA BETA - PUNTOS 1 Y 2) */}
       {!isManufacturer && (
-        <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-4">
+        <Card className="prototype-plan-card p-6 border-white/20 bg-gradient-to-br from-[#bec8ff]/15 via-[#5ed3e6]/10 to-[#a78bfa]/10 backdrop-blur-md space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-blue-500/30 text-cyan-300 flex items-center justify-center border border-cyan-400/30 shrink-0">
@@ -320,17 +316,17 @@ export const AccountView: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 block">
-                    Plan Comercio Pro
+                    {isProPlan ? 'Plan Comercio Pro' : 'Plan Comercio Free'}
                   </span>
                   <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                    Prueba Beta Activa (30 días)
+                    {isProPlan ? (trialDaysLeft !== null ? `Prueba beta · ${trialDaysLeft} días restantes` : 'Plan Pro activo') : 'Plan gratuito activo'}
                   </span>
                 </div>
                 <h3 className="font-headline text-base font-bold text-white mt-0.5">
-                  $7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">(luego del período de prueba)</span>
+                  {isProPlan ? <>$7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">{trialDaysLeft !== null ? '(después vuelve a Free si no activás Pro)' : '(precio mensual)'}</span></> : <>$0 /mes <span className="text-xs font-normal text-white/60 font-mono">(sin vencimiento)</span></>}
                 </h3>
                 <p className="text-xs text-white/70 mt-0.5">
-                  Tiempo de prueba beta: 30 días garantizados sin tarjeta. Luego de los 30 días, el comercio abonará la cuota mensual para mantener el servicio activo.
+                  {isProPlan ? 'Tu plan incluye equipo, actividad, resumen semanal en el panel, alertas e integración con Google Business Profile. La prueba vuelve a Free al vencer si no se activa una suscripción.' : 'Incluye estadísticas básicas y gestión de carteles. El plan Pro suma equipo, actividad, resumen semanal, alertas e integración con Google Business Profile.'}
                 </p>
               </div>
             </div>
@@ -734,7 +730,7 @@ export const AccountView: React.FC = () => {
         </form>
       </Card>
 
-      {!isManufacturer && user?.role === 'business_owner' && <GoogleBusinessConnectionCard />}
+      {!isManufacturer && user?.role === 'business_owner' && isProPlan && <GoogleBusinessConnectionCard />}
 
       {/* 3. COLOR DE ACENTO DE MARCA CON PICKER Y HEX (Puntos 14) */}
       <Card className="p-6 space-y-6 border-white/20 bg-white/10 backdrop-blur-md">
@@ -860,12 +856,6 @@ export const AccountView: React.FC = () => {
         </Button>
       </div>
 
-      {/* MODAL DE ONBOARDING */}
-      <BusinessOnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        tenant={tenant}
-      />
     </div>
   );
 };

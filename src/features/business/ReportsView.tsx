@@ -5,12 +5,11 @@
  * - UNA sola acción sugerida accionable
  * - Historial consolidado mensual
  * - Descarga y vista imprimible en PDF
- * - Configuración de entrega (día, hora, Email / WhatsApp)
  */
 
 import React, { useState } from 'react';
 import { useAuth } from '../../lib/authContext';
-import { api, Report, WeeklyReportPreview, ReportConfig } from '../../api';
+import { api, Report, WeeklyReportPreview } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -18,50 +17,32 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Dialog } from '../../components/ui/Dialog';
-import { Input } from '../../components/ui/Input';
 import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
+import { hasProAccess } from '../../lib/planAccess';
 import {
   FileText,
   Download,
   Printer,
-  Sparkles,
-  Smartphone,
-  QrCode,
   Calendar,
-  Settings,
-  Mail,
-  MessageSquare,
-  Lightbulb,
-  Check,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
+    Lightbulb,
 } from 'lucide-react';
 
 export const ReportsView: React.FC = () => {
   const { tenant } = useAuth();
+  const isPaidPlan = hasProAccess(tenant);
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [selectedReportForPdf, setSelectedReportForPdf] = useState<Report | null>(null);
-
-  // Configuración de reportes
-  const [deliveryDay, setDeliveryDay] = useState<'monday' | 'friday' | 'sunday'>('monday');
-  const [deliveryHour, setDeliveryHour] = useState('09:00');
-  const [channel, setChannel] = useState<'email' | 'whatsapp' | 'both'>('both');
-  const [emailRecipient, setEmailRecipient] = useState(tenant?.contactEmail || 'hola@cafedelaesquina.ar');
-  const [whatsappPhone, setWhatsappPhone] = useState('+54 9 11 4455-8899');
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
 
   // 1. Resumen semanal en 3 líneas + acción sugerida
   const {
     data: weeklyPreview,
     isLoading: isLoadingWeekly,
-    refetch: refetchWeekly,
   } = useDataQuery<WeeklyReportPreview>({
     queryFn: () => api.getWeeklyReportPreview(businessId),
+    enabled: isPaidPlan,
   });
 
   // 2. Historial de reportes mensuales
@@ -75,47 +56,10 @@ export const ReportsView: React.FC = () => {
     queryFn: () => api.listReports(businessId),
   });
 
-  // 3. Configuración actual
-  const {
-    data: configData,
-    refetch: refetchConfig,
-  } = useDataQuery<ReportConfig>({
-    queryFn: async () => {
-      const cfg = await api.getReportConfig(businessId);
-      setDeliveryDay(cfg.deliveryDay);
-      setDeliveryHour(cfg.deliveryHour);
-      setChannel(cfg.channel);
-      setEmailRecipient(cfg.emailRecipient);
-      setWhatsappPhone(cfg.whatsappPhone);
-      return cfg;
-    },
-  });
-
   const monthNames: Record<string, string> = {
     '2026-09': 'Septiembre 2026',
     '2026-08': 'Agosto 2026',
     '2026-07': 'Julio 2026',
-  };
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSavingConfig(true);
-    try {
-      await api.updateReportConfig(businessId, {
-        deliveryDay,
-        deliveryHour,
-        channel,
-        emailRecipient,
-        whatsappPhone,
-      });
-      success('Configuración de reportes guardada', 'Recibirás el resumen en el día y horario elegido.');
-      setIsConfigOpen(false);
-      refetchConfig();
-    } catch (err) {
-      toastError('No se pudo guardar la configuración', err instanceof Error ? err.message : 'Error');
-    } finally {
-      setIsSavingConfig(false);
-    }
   };
 
   if (isErrorReports) {
@@ -132,18 +76,19 @@ export const ReportsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Cabecera y botón de configuración */}
+      {/* Cabecera de reportes */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-headline font-bold text-white tracking-tight">
             Reportes
           </h1>
           <p className="text-xs text-white/70 mt-0.5">
-            Resumen semanal condensado y rendimiento histórico mensual.
+            {isPaidPlan ? 'Resumen semanal y rendimiento histórico mensual.' : 'Rendimiento histórico mensual.'}
           </p>
         </div>
       </div>
 
+      {isPaidPlan && (
       {/* 1. VISTA PREVIA DEL RESUMEN SEMANAL EN 3 LÍNEAS + ACCIÓN SUGERIDA */}
       <Card className="p-6 relative overflow-hidden border-white/20">
         <div className="flex items-center justify-between mb-4">
@@ -154,7 +99,7 @@ export const ReportsView: React.FC = () => {
           </div>
 
           <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">
-            Se envía cada lunes a las 09:00 h
+            Disponible en tu panel · Sin envíos por correo
           </span>
         </div>
 
@@ -197,6 +142,8 @@ export const ReportsView: React.FC = () => {
           </div>
         )}
       </Card>
+
+      )}
 
       {/* 2. HISTORIAL DE REPORTES MENSUALES */}
       <div className="space-y-4">

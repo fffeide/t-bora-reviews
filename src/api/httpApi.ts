@@ -28,7 +28,6 @@ import {
   ChannelMetric,
   StaffMember,
   WeeklyReportPreview,
-  ReportConfig,
   ReplacementOrder,
   ManufacturerStaffUser,
   ManufacturerPlan,
@@ -159,6 +158,7 @@ class HttpApiImpl implements ToqueApi {
       deletedAt: raw.deletedAt || raw.deleted_at,
       createdAt: raw.createdAt || raw.created_at || raw.ts_utc || new Date().toISOString(),
       lastScannedAt: raw.lastScannedAt || raw.last_scanned_at,
+      scansCount: Number(raw.scansCount ?? raw.scans_count ?? 0),
     };
   }
 
@@ -176,6 +176,8 @@ class HttpApiImpl implements ToqueApi {
       type,
       name,
       slug: String(raw.slug || id),
+      plan: raw.plan || undefined,
+      trialEndsAt: raw.trialEndsAt || raw.trial_ends_at || undefined,
       brandColor: brand.brandColor || brand.color || raw.brandColor || '#3A3FE0',
       brandLogo: brand.brandLogo || brand.logo || raw.brandLogo,
       contactEmail: String(raw.contactEmail || raw.email || ''),
@@ -715,11 +717,9 @@ class HttpApiImpl implements ToqueApi {
   // GET /api/business/summary?range=7d|30d
   // GET /api/business/stands
   // GET|PATCH /api/business/stands/:id (cambia destino con validación)
-  // POST /api/business/stands/:id/test-link
   // POST /api/business/stands/:id/replace {reason} → crea token nuevo, hereda historial y no consume cupo
   // GET /api/business/stands/:id/qr?size=
   // GET /api/business/alerts
-  // GET|PATCH /api/business/reports/settings
   // GET /api/business/reports
   // GET /api/business/reviews (reales si hay ficha conectada)
   // POST /api/business/reviews/calibration
@@ -823,24 +823,6 @@ class HttpApiImpl implements ToqueApi {
     });
   }
 
-  async claimCartelesByGoogleMapsUrl(
-    businessId: string,
-    googleMapsUrl: string,
-    shortCode?: string,
-    businessName?: string
-  ): Promise<{ claimedCount: number; carteles: Cartel[] }> {
-    const res = await this.request<{ claimedCount: number; carteles: any[] }>(
-      `/business/${BACKEND_RESOURCE_SEGMENT}/claim`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ businessId, googleMapsUrl, shortCode, businessName }),
-      }
-    );
-    return {
-      claimedCount: res.claimedCount || 0,
-      carteles: (res.carteles || []).map((c) => this.normalizeCartel(c)),
-    };
-  }
 
   async replaceCartel(
     oldCartelId: string,
@@ -875,11 +857,6 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async testCartelLink(cartelId: string): Promise<{ valid: boolean; httpStatus: number; finalUrl: string }> {
-    return this.request(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/test-link`, {
-      method: 'POST',
-    });
-  }
 
   async getCartelQr(cartelId: string, size = 300): Promise<{ qrUrl: string }> {
     return this.request(`/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(cartelId)}/qr?size=${size}`);
@@ -890,13 +867,6 @@ class HttpApiImpl implements ToqueApi {
     return (summary.recentScans || []).slice(0, Math.max(0, limit));
   }
 
-  async recordScan(shortCode: string, channel: 'nfc' | 'qr'): Promise<{ targetUrl: string; cartel: Cartel }> {
-    const res = await this.request<{ targetUrl: string; cartel: any; test: boolean }>(
-      `/business/${BACKEND_RESOURCE_SEGMENT}/${encodeURIComponent(shortCode)}/test-scan`,
-      { method: 'POST', body: JSON.stringify({ channel }) }
-    );
-    return { targetUrl: res.targetUrl, cartel: this.normalizeCartel(res.cartel) };
-  }
 
   async listAlerts(tenantId: string): Promise<Alert[]> {
     return this.request('/business/alerts');
@@ -917,16 +887,6 @@ class HttpApiImpl implements ToqueApi {
     return this.request('/business/reports/weekly-preview');
   }
 
-  async getReportConfig(businessId: string): Promise<ReportConfig> {
-    return this.request('/business/reports/settings');
-  }
-
-  async updateReportConfig(businessId: string, config: Partial<ReportConfig>): Promise<ReportConfig> {
-    return this.request('/business/reports/settings', {
-      method: 'PATCH',
-      body: JSON.stringify(config),
-    });
-  }
 
   async startGoogleBusinessOAuth(): Promise<{ authorizationUrl: string }> { return this.request('/business/google/oauth/start', { method:'POST', body:JSON.stringify({}) }); }
   async getGoogleBusinessConnection(): Promise<GoogleBusinessConnection> { return this.request('/business/google/connection'); }

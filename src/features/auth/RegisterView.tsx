@@ -28,7 +28,6 @@ import {
   Store,
   CheckCircle2,
   Sparkles,
-  Layers,
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react';
@@ -38,7 +37,7 @@ type ActivityType = 'fabricante' | 'negocio';
 export const RegisterView: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { registerUser } = useAuth();
+  const { registerUser, requestEmailCode, verifyEmailCode } = useAuth();
   const { success, error: toastError } = useToast();
 
   const planFromQuery = searchParams.get('plan') || undefined;
@@ -50,7 +49,12 @@ export const RegisterView: React.FC = () => {
   const [whatsapp, setWhatsapp] = useState('');
   const [activity, setActivity] = useState<ActivityType>(initialType);
   const [volume, setVolume] = useState('11-50');
+  const [selectedPlan, setSelectedPlan] = useState<'free' | 'pro'>(planFromQuery === 'comercio_pro' || planFromQuery === 'pro' ? 'pro' : 'free');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerificationStep, setIsVerificationStep] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [isResendingCode, setIsResendingCode] = useState(false);
 
   // Errores paso 1
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -72,6 +76,36 @@ export const RegisterView: React.FC = () => {
     }
   };
 
+  const handleVerifyRegistrationCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!/^\\d{6}$/.test(verificationCode)) {
+      toastError('Código incompleto', 'Ingresá los seis números que recibiste por correo.');
+      return;
+    }
+    setIsVerifyingCode(true);
+    try {
+      await verifyEmailCode(email.trim().toLowerCase(), verificationCode);
+      success('¡Cuenta activada!', 'Tu correo quedó verificado. Ya podés empezar a usar Tábora.');
+      navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
+    } catch (err) {
+      toastError('No pudimos verificar el código', err instanceof Error ? err.message : 'Revisá el código o pedí uno nuevo.');
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
+
+  const handleResendRegistrationCode = async () => {
+    setIsResendingCode(true);
+    try {
+      const result = await requestEmailCode(email.trim().toLowerCase());
+      success('Código reenviado', result.message || 'Revisá tu correo.');
+    } catch (err) {
+      toastError('No pudimos reenviar el código', err instanceof Error ? err.message : 'Intentá nuevamente.');
+    } finally {
+      setIsResendingCode(false);
+    }
+  };
+
   const handleCompleteRegistration = async () => {
     setIsSubmitting(true);
     try {
@@ -81,7 +115,7 @@ export const RegisterView: React.FC = () => {
         whatsapp,
         activity,
         volume,
-        plan: planFromQuery,
+        plan: activity === 'negocio' ? selectedPlan : undefined,
       });
 
       if ('accountExists' in res) {
@@ -91,7 +125,7 @@ export const RegisterView: React.FC = () => {
 
       if ('pendingVerification' in res) {
         success('Revisá tu correo', 'Te enviamos un código de seis dígitos para verificar tu correo y activar la cuenta.');
-        navigate(`/ingresar?registered=1&email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true });
+        setIsVerificationStep(true);
       } else {
         success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
         navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
@@ -123,7 +157,25 @@ export const RegisterView: React.FC = () => {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-xl space-y-6 py-6">
+      {isVerificationStep ? (
+        <div className="prototype-register prototype-register-verification w-full max-w-xl space-y-6 py-6">
+          <div className="text-center space-y-2">
+            <div className="flex justify-center mb-2"><Link to="/" className="p-3 rounded-2xl bg-white/10 border border-white/20"><BrandLogo showToqueBadge={false} /></Link></div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Revisá tu correo</h1>
+            <p className="text-xs text-white/70">Enviamos un código de seis dígitos a <strong className="text-white">{email}</strong>. Ingresalo para activar tu cuenta.</p>
+          </div>
+          <Card className="prototype-register-card p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
+            <form onSubmit={handleVerifyRegistrationCode} className="space-y-5">
+              <label htmlFor="register-verification-code" className="block text-xs font-semibold text-white">Código de 6 dígitos</label>
+              <input id="register-verification-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" className="w-full rounded-xl bg-black border border-white/20 px-4 py-4 text-center text-2xl font-mono tracking-[.35em] text-white placeholder-white/25" />
+              <p className="text-[10px] text-white/50">El código vence en 10 minutos y se puede usar una sola vez.</p>
+              <Button type="submit" className="w-full" disabled={isVerifyingCode || verificationCode.length !== 6} isLoading={isVerifyingCode}>Verificar e ingresar <ShieldCheck className="w-4 h-4 ml-2" /></Button>
+              <div className="flex justify-center pt-2"><button type="button" onClick={() => void handleResendRegistrationCode()} disabled={isResendingCode} className="text-xs font-semibold text-[#bec8ff] hover:underline disabled:opacity-50">{isResendingCode ? 'Reenviando...' : 'Reenviar código'}</button></div>
+            </form>
+          </Card>
+        </div>
+      ) : (
+      <div className="prototype-register w-full max-w-xl space-y-6 py-6">
         {/* Cabecera con Logo y Progreso */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-2">
@@ -156,7 +208,7 @@ export const RegisterView: React.FC = () => {
         </div>
 
         {/* Tarjeta de Formulario Multi-Paso con Animación */}
-        <Card className="p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
+        <Card className="prototype-register-card p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
           <AnimatePresence mode="wait">
             {/* PASO 1: DATOS PERSONALES Y ACCESO */}
             {step === 1 && (
@@ -445,9 +497,29 @@ export const RegisterView: React.FC = () => {
                     Confirmá tus datos y recibí tu acceso
                   </h2>
                   <p className="text-xs text-white/70 mt-1">
-                    Al confirmar, enviaremos un enlace a tu correo. Al abrirlo, se verificará tu dirección y podrás ingresar.
+                    Al confirmar, enviaremos un código de seis dígitos a tu correo. Al verificarlo, tu cuenta quedará activada.
                   </p>
                 </div>
+
+                {activity === 'negocio' && (
+                  <section className="prototype-plan-picker space-y-3" aria-label="Elegí tu plan">
+                    <div><h3 className="text-sm font-bold text-white">Elegí tu plan</h3><p className="text-xs text-white/60 mt-1">Podés empezar gratis y cambiarlo más adelante.</p></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button type="button" aria-pressed={selectedPlan === 'free'} onClick={() => setSelectedPlan('free')} className={`prototype-plan-option ${selectedPlan === 'free' ? 'is-selected' : ''}`}>
+                        <span className="prototype-plan-option-top"><strong>Free</strong><span>GRATIS</span></span>
+                        <b>$0 <small>/ mes</small></b>
+                        <ul><li>Estadísticas básicas</li><li>Carteles QR y NFC</li><li>Panel de negocio</li></ul>
+                        <small className="prototype-plan-foot">Sin equipo, actividad, resumen semanal, alertas por carteles sin uso ni Google</small>
+                      </button>
+                      <button type="button" aria-pressed={selectedPlan === 'pro'} onClick={() => setSelectedPlan('pro')} className={`prototype-plan-option ${selectedPlan === 'pro' ? 'is-selected' : ''}`}>
+                        <span className="prototype-plan-option-top"><strong>Pro</strong><span>30 DÍAS DE PRUEBA</span></span>
+                        <b>$7.899 <small>/ mes</small></b>
+                        <ul><li>Todo lo de Free</li><li>Equipo y actividad</li><li>Resumen semanal en el panel</li><li>Alertas e integración con Google</li></ul>
+                        <small className="prototype-plan-foot">Prueba beta de 30 días · sin tarjeta</small>
+                      </button>
+                    </div>
+                  </section>
+                )}
 
                 {/* Resumen Real (Sin datos ficticios #48) */}
                 <div className="p-4 rounded-xl bg-black/40 border border-white/15 space-y-3 text-xs">
@@ -471,6 +543,7 @@ export const RegisterView: React.FC = () => {
                       {activity === 'fabricante' ? 'Soy fabricante' : 'Soy dueño'}
                     </span>
                   </div>
+                  {activity === 'negocio' && <div className="flex justify-between items-center py-1 border-b border-white/10"><span className="text-white/60">Plan:</span><span className="font-semibold text-white">{selectedPlan === 'pro' ? 'Pro · 30 días de prueba' : 'Free · $0/mes'}</span></div>}
                   <div className="flex justify-between items-center py-1 border-b border-white/10">
                     <span className="text-white/60">Panel de destino:</span>
                     <span className="font-mono text-white font-bold">
@@ -502,22 +575,13 @@ export const RegisterView: React.FC = () => {
                   <div className="flex items-center gap-2 w-full sm:w-auto">
                     <Button
                       type="button"
-                      variant="secondary"
-                      onClick={() => navigate('/login?registered=1')}
-                      className="text-xs"
-                      disabled={isSubmitting}
-                    >
-                      Ir a pantalla de Login
-                    </Button>
-                    <Button
-                      type="button"
                       variant="primary"
                       isLoading={isSubmitting}
                       onClick={handleCompleteRegistration}
                       className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 shadow-lg shadow-emerald-500/20"
                       rightIcon={<Sparkles className="w-4 h-4 text-slate-950" />}
                     >
-                      Enviar enlace de verificación
+                      Enviar código y crear cuenta
                     </Button>
                   </div>
                 </div>
@@ -533,6 +597,7 @@ export const RegisterView: React.FC = () => {
           </div>
         </Card>
       </div>
+      )}
     </AuthShell>
   );
 };
