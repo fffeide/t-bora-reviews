@@ -1,16 +1,13 @@
 /**
  * Toque — Reportes Semanales y Mensuales (ReportsView)
  * Características:
- * - Vista previa del resumen semanal en 3 líneas
- * - UNA sola acción sugerida accionable
  * - Historial consolidado mensual
  * - Descarga y vista imprimible en PDF
- * - Configuración de entrega (día, hora, Email / WhatsApp)
  */
 
 import React, { useState } from 'react';
 import { useAuth } from '../../lib/authContext';
-import { api, Report, WeeklyReportPreview, ReportConfig } from '../../api';
+import { api, Report } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -30,13 +27,6 @@ import {
   QrCode,
   Calendar,
   Settings,
-  Mail,
-  MessageSquare,
-  Lightbulb,
-  Check,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
 
 export const ReportsView: React.FC = () => {
@@ -44,25 +34,9 @@ export const ReportsView: React.FC = () => {
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [selectedReportForPdf, setSelectedReportForPdf] = useState<Report | null>(null);
 
   // Configuración de reportes
-  const [deliveryDay, setDeliveryDay] = useState<'monday' | 'friday' | 'sunday'>('monday');
-  const [deliveryHour, setDeliveryHour] = useState('09:00');
-  const [channel, setChannel] = useState<'email' | 'whatsapp' | 'both'>('both');
-  const [emailRecipient, setEmailRecipient] = useState(tenant?.contactEmail || 'hola@cafedelaesquina.ar');
-  const [whatsappPhone, setWhatsappPhone] = useState('+54 9 11 4455-8899');
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
-
-  // 1. Resumen semanal en 3 líneas + acción sugerida
-  const {
-    data: weeklyPreview,
-    isLoading: isLoadingWeekly,
-    refetch: refetchWeekly,
-  } = useDataQuery<WeeklyReportPreview>({
-    queryFn: () => api.getWeeklyReportPreview(businessId),
-  });
 
   // 2. Historial de reportes mensuales
   const {
@@ -75,47 +49,10 @@ export const ReportsView: React.FC = () => {
     queryFn: () => api.listReports(businessId),
   });
 
-  // 3. Configuración actual
-  const {
-    data: configData,
-    refetch: refetchConfig,
-  } = useDataQuery<ReportConfig>({
-    queryFn: async () => {
-      const cfg = await api.getReportConfig(businessId);
-      setDeliveryDay(cfg.deliveryDay);
-      setDeliveryHour(cfg.deliveryHour);
-      setChannel(cfg.channel);
-      setEmailRecipient(cfg.emailRecipient);
-      setWhatsappPhone(cfg.whatsappPhone);
-      return cfg;
-    },
-  });
-
   const monthNames: Record<string, string> = {
     '2026-09': 'Septiembre 2026',
     '2026-08': 'Agosto 2026',
     '2026-07': 'Julio 2026',
-  };
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSavingConfig(true);
-    try {
-      await api.updateReportConfig(businessId, {
-        deliveryDay,
-        deliveryHour,
-        channel,
-        emailRecipient,
-        whatsappPhone,
-      });
-      success('Configuración de reportes guardada', 'Recibirás el resumen en el día y horario elegido.');
-      setIsConfigOpen(false);
-      refetchConfig();
-    } catch (err) {
-      toastError('No se pudo guardar la configuración', err instanceof Error ? err.message : 'Error');
-    } finally {
-      setIsSavingConfig(false);
-    }
   };
 
   if (isErrorReports) {
@@ -139,66 +76,12 @@ export const ReportsView: React.FC = () => {
             Reportes
           </h1>
           <p className="text-xs text-white/70 mt-0.5">
-            Resumen semanal condensado y rendimiento histórico mensual.
+            Historial de rendimiento mensual de tus carteles.
           </p>
         </div>
       </div>
 
-      {/* 1. VISTA PREVIA DEL RESUMEN SEMANAL EN 3 LÍNEAS + ACCIÓN SUGERIDA */}
-      <Card className="p-6 relative overflow-hidden border-white/20">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-300">
-            <Calendar className="w-4 h-4" />
-            <span className="uppercase tracking-wider font-semibold">Resumen Semanal Condensado</span>
-            <span className="text-white/60">• {weeklyPreview?.period || 'Últimos 7 días'}</span>
-          </div>
-
-          <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">
-            Se envía cada lunes a las 09:00 h
-          </span>
-        </div>
-
-        {isLoadingWeekly || !weeklyPreview ? (
-          <div className="space-y-3">
-            <Skeleton className="h-5 w-3/4" />
-            <Skeleton className="h-5 w-2/3" />
-            <Skeleton className="h-5 w-1/2" />
-          </div>
-        ) : (
-          <div className="space-y-5">
-            {/* Las 3 líneas claras */}
-            <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
-              <p className="text-small font-medium text-white flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-white/20 text-white font-bold text-micro flex items-center justify-center shrink-0 mt-0.5">1</span>
-                <span>{weeklyPreview.line1}</span>
-              </p>
-              <p className="text-small font-medium text-white flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-white/20 text-white font-bold text-micro flex items-center justify-center shrink-0 mt-0.5">2</span>
-                <span>{weeklyPreview.line2}</span>
-              </p>
-              <p className="text-small font-medium text-white flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-white/20 text-white font-bold text-micro flex items-center justify-center shrink-0 mt-0.5">3</span>
-                <span>{weeklyPreview.line3}</span>
-              </p>
-            </div>
-
-            {/* UNA ACCIÓN SUGERIDA */}
-            <div className="p-4 rounded-xl bg-amber-400/10 border border-amber-300/30 flex items-start gap-3 backdrop-blur-md">
-              <Lightbulb className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-micro uppercase font-semibold text-amber-300 tracking-wider">
-                  Acción sugerida para esta semana
-                </p>
-                <p className="text-small font-medium text-white/90 mt-0.5">
-                  {weeklyPreview.suggestedAction}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </Card>
-
-      {/* 2. HISTORIAL DE REPORTES MENSUALES */}
+      {/* Historial de reportes mensuales */}
       <div className="space-y-4">
         <h3 className="font-headline text-lg font-semibold text-white">
           Historial Mensual Consolidado
@@ -254,7 +137,7 @@ export const ReportsView: React.FC = () => {
         )}
       </div>
 
-      {/* MODAL 1: VISTA PREVIA IMPRIMIBLE DE PDF */}
+      {/* Vista previa imprimible del reporte mensual */}
       {selectedReportForPdf && (
         <Dialog
           isOpen={!!selectedReportForPdf}
@@ -335,7 +218,6 @@ export const ReportsView: React.FC = () => {
         </Dialog>
       )}
 
-      {/* MODAL DE VISTA PREVIA IMPRIMIBLE (PDF) CERRADO */}
     </div>
   );
 };
