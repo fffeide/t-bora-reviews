@@ -296,102 +296,538 @@ export const BusinessDashboard: React.FC = () => {
   const smoothLinePath = generateSmoothPath(wavePoints);
   const smoothAreaPath = `${smoothLinePath} L ${wavePoints[wavePoints.length - 1]?.x || 750} 220 L 50 220 Z`;
 
-
   const activeDayData = last7Days[selectedDayIdx] || last7Days[last7Days.length - 1];
-  const businessName = tenant?.name || 'tu comercio';
-  const firstName = user?.name?.trim().split(/\s+/)[0];
-  const chartMax = Math.max(...last7Days.map((day) => day.total), 1);
 
   return (
-    <div className="tr-dashboard">
-      <header className="tr-page-heading">
+    <div className="space-y-6">
+      {/* 1. Barra de Herramientas y Título */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="tr-eyebrow">TÁBORA REVIEWS</p>
-          <h2>{firstName ? `¡Buenas, ${firstName}!` : '¡Bienvenido a tu panel!'}</h2>
-          <p>Así viene <strong>{businessName}</strong> hoy.</p>
+          <h2 className="text-2xl sm:text-3xl font-display font-bold text-white tracking-tight">
+            Resumen
+          </h2>
+          <p className="text-xs text-white/70 mt-0.5">
+            Actividad en tiempo real de tus carteles físicos.
+          </p>
         </div>
-        <div className="tr-heading-meta">
-          <span className="tr-live-dot">Datos reales</span>
-          <span>{activeCartelesCount} de {totalCartelesCount} carteles activos</span>
-        </div>
-      </header>
 
+      {/* 2. Alerta destacada (si hay cartel inactivo o algo que revisar) */}
       {prominentAlert && (
-        <section className="tr-alert" role="alert">
-          <div><strong>{prominentAlert.title}</strong><p>{prominentAlert.message}</p></div>
-          <div className="tr-inline-actions">
-            {carteles?.[0] && <button type="button" className="tr-button" onClick={() => setCartelToInspect(carteles[0])}>Revisar cartel</button>}
-            <button type="button" className="tr-button tr-button-quiet" onClick={() => { setIsAlertDismissed(true); void api.markAlertRead(prominentAlert.id); }}>Descartar</button>
+        <div
+          role="alert"
+          className="p-4 sm:p-5 rounded-3xl bg-amber-500/15 border border-amber-400/30 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 border border-amber-400/30">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm text-white">
+                {prominentAlert.title}
+              </p>
+              <p className="text-xs text-white/80 mt-0.5">
+                {prominentAlert.message}
+              </p>
+            </div>
           </div>
-        </section>
+
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            {carteles && carteles[0] && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCartelToInspect(carteles[0])}
+              >
+                Revisar cartel
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setIsAlertDismissed(true);
+                api.markAlertRead(prominentAlert.id);
+              }}
+            >
+              Descartar
+            </Button>
+          </div>
+        </div>
       )}
 
-      <section className="tr-hero-card">
-        <div className="tr-hero-top">
+      {/* 3. CENTRO NEURÁLGICO: HERO LIQUID GLASS (Aesthetic Weather Dashboard Reference) */}
+      <section className="aurora-card-glass aurora-sheen p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2 border-b border-white/10">
           <div>
-            <span className="tr-muted-label">Escaneos registrados hoy · {businessName}</span>
-            <div className="tr-hero-number-row">
-              <strong>{formatNumber(todayScans)}</strong>
-              <span className="tr-trend">{todayTrend}</span>
+            <div className="flex items-center gap-2 text-xs text-white/70">
+              <MapPin className="w-3.5 h-3.5 text-white/90" />
+              <span>Escaneos registrados hoy · ${tenant?.name || 'Tu comercio'}</span>
             </div>
-            <p>Toques registrados en tus carteles</p>
+
+            <div className="flex items-baseline gap-4 mt-2">
+              <span className="font-headline text-6xl sm:text-7xl font-light text-white tracking-tight">
+                {todayScans}
+              </span>
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  <TrendingUp className="w-3 h-3" />
+                  {todayTrend}
+                </span>
+                <p className="text-xs text-white/60">
+                  Escaneos registrados en tus carteles
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="tr-hero-pills">
-            <span>{googleProfile?.isConnected ? `Google · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) : 'Conectado'}` : 'Google sin conectar'}</span>
-            <span>{last7DaysScans} toques en 7 días</span>
+
+          {/* Chips Atmosféricos */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
+              <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+              <span>{googleProfile?.isConnected ? `Google · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) : 'Conectado'}` : 'Google sin conectar'}</span>
+            </div>
+
+            <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
+              <Radio className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{activeCartelesCount} de {totalCartelesCount} Carteles activos</span>
+            </div>
+
+            <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
+              <TrendingUp className="w-3.5 h-3.5 text-indigo-300" />
+              <span>{last7DaysScans} escaneos en 7 días</span>
+            </div>
           </div>
         </div>
-        <div className="tr-chart-heading"><div><h3>Toques por día</h3><p>Últimos siete días registrados.</p></div></div>
-        <div className="tr-bar-chart" role="group" aria-label="Toques registrados durante los últimos siete días">
-          {last7Days.map((day, index) => (
-            <div className={index === selectedDayIdx ? 'tr-chart-day is-selected' : 'tr-chart-day'} key={day.date || index} onClick={() => setSelectedDayIdx(index)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedDayIdx(index); }}>
-              <span className="tr-chart-value">{formatNumber(day.total)}</span>
-              <i className={`tr-chart-bar tr-chart-bar-${Math.min(100, Math.max(5, Math.round((day.total / chartMax) * 20) * 5))}`} />
-              <small>{day.date}</small>
+
+        {/* Curva de Onda SVG Interactiva (Spline Wave) */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">
+                Escaneos por día
+              </h3>
+              <p className="text-xs text-white/60">
+                Seleccioná un día para ver la actividad registrada.
+              </p>
             </div>
-          ))}
+
+            {/* Selector de Días tipo Weather Chip */}
+            <div className="flex items-center gap-1.5 p-1 bg-white/10 rounded-full border border-white/15 backdrop-blur-md overflow-x-auto">
+              {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Hoy'].map((dayLabel, idx) => {
+                const isSelected = selectedDayIdx === idx;
+                return (
+                  <button
+                    key={dayLabel}
+                    type="button"
+                    onClick={() => setSelectedDayIdx(idx)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-white text-slate-900 shadow-md font-semibold'
+                        : 'text-white/70 hover:text-white'
+                    }`}
+                  >
+                    {dayLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Lienzo SVG de la Onda */}
+          <div className="relative w-full h-48 bg-white/5 rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-2">
+            <svg
+              viewBox="0 0 800 240"
+              preserveAspectRatio="none"
+              className="w-full h-full"
+            >
+              <defs>
+                <linearGradient id="auroraWaveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
+                  <stop offset="50%" stopColor="#6A6FFF" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="#19C37D" stopOpacity="0.0" />
+                </linearGradient>
+
+                <linearGradient id="auroraStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#6A6FFF" />
+                  <stop offset="60%" stopColor="#ffffff" />
+                  <stop offset="100%" stopColor="#19C37D" />
+                </linearGradient>
+              </defs>
+
+              {/* Relleno gradiente */}
+              <path
+                d={smoothAreaPath}
+                fill="url(#auroraWaveGrad)"
+              />
+
+              {/* Línea de onda principal */}
+              <path
+                d={smoothLinePath}
+                fill="none"
+                stroke="url(#auroraStrokeGrad)"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+
+              {/* Nodos de cada día */}
+              {wavePoints.map((pt) => {
+                const isActive = selectedDayIdx === pt.index;
+                return (
+                  <g key={pt.index} className="cursor-pointer" onClick={() => setSelectedDayIdx(pt.index)}>
+                    {isActive && (
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r="11"
+                        fill="rgba(255,255,255,0.25)"
+                      />
+                    )}
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isActive ? "6" : "4.5"}
+                      fill={isActive ? "#ffffff" : "#6A6FFF"}
+                      stroke="#ffffff"
+                      strokeWidth="2"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Tarjeta flotante del día activo */}
+            {activeDayData && (
+              <div className="absolute top-4 right-4 aurora-chip-glass p-3 rounded-2xl flex items-center gap-4 text-xs shadow-lg">
+                <div>
+                  <span className="text-white/60 block text-[10px]">Día</span>
+                  <span className="font-semibold text-white">{activeDayData.date}</span>
+                </div>
+                <div className="border-l border-white/20 pl-3">
+                  <span className="text-white/60 block text-[10px]">Visitas</span>
+                  <span className="font-bold text-emerald-300">{activeDayData.total}</span>
+                </div>
+                <div className="border-l border-white/20 pl-3">
+                  <span className="text-white/60 block text-[10px]">QR</span>
+                  <span className="font-bold text-cyan-300">{activeDayData.qr}</span>
+                </div>
+                <div className="border-l border-white/20 pl-3">
+                  <span className="text-white/60 block text-[10px]">NFC</span>
+                  <span className="font-bold text-emerald-300">{activeDayData.nfc}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        {activeDayData && <p className="tr-chart-footnote">Día seleccionado: <strong>{activeDayData.date}</strong> · {formatNumber(activeDayData.total)} toques · QR {formatNumber(activeDayData.qr)} · NFC {formatNumber(activeDayData.nfc)}</p>}
       </section>
 
-      <section className="tr-metric-grid" aria-label="Resumen de métricas de los últimos 30 días">
-        <article className="tr-metric-card metric-indigo"><span>Escaneos · 30 días</span><strong>{formatNumber(stats.totalScans)}</strong><small>Todos tus carteles</small></article>
-        <article className="tr-metric-card metric-cyan"><span>Escaneos por QR</span><strong>{formatNumber(stats.qrScans)}</strong><small>Últimos 30 días</small></article>
-        <article className="tr-metric-card metric-green"><span>Escaneos por NFC</span><strong>{formatNumber(stats.nfcScans)}</strong><small>Últimos 30 días</small></article>
-        <article className="tr-metric-card metric-amber"><span>Cartel más activo</span><strong className="tr-metric-name">{stats.topCarteles?.[0]?.name || 'Sin actividad'}</strong><small>{stats.topCarteles?.[0] ? `${formatNumber(stats.topCarteles[0].scans)} escaneos` : 'Cuando reciba toques, aparece acá'}</small></article>
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumen de métricas de los últimos 30 días">
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-indigo-950/70 to-slate-900/80 border border-indigo-300/20">
+          <p className="text-[11px] text-white/60">Escaneos · 30 días</p>
+          <p className="text-3xl font-bold text-white mt-2">{formatNumber(stats.totalScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Todos tus carteles</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-cyan-950/70 to-slate-900/80 border border-cyan-300/20">
+          <p className="text-[11px] text-white/60">Escaneos por QR</p>
+          <p className="text-3xl font-bold text-cyan-200 mt-2">{formatNumber(stats.qrScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Últimos 30 días</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-emerald-950/70 to-slate-900/80 border border-emerald-300/20">
+          <p className="text-[11px] text-white/60">Escaneos por NFC</p>
+          <p className="text-3xl font-bold text-emerald-200 mt-2">{formatNumber(stats.nfcScans)}</p>
+          <p className="text-[10px] text-white/45 mt-1">Últimos 30 días</p>
+        </Card>
+        <Card className="p-4 sm:p-5 bg-gradient-to-br from-amber-950/70 to-slate-900/80 border border-amber-300/20">
+          <p className="text-[11px] text-white/60">Cartel más escaneado</p>
+          <p className="text-base font-bold text-white mt-2 truncate">{stats.topCarteles?.[0]?.name || 'Sin actividad todavía'}</p>
+          <p className="text-[10px] text-white/45 mt-1">{stats.topCarteles?.[0] ? formatNumber(stats.topCarteles[0].scans) + ' escaneos · 30 días' : 'Cuando reciba escaneos, aparece acá'}</p>
+        </Card>
       </section>
 
-      <section className="tr-dashboard-grid">
-        <article className="tr-panel-card">
-          <div className="tr-panel-heading"><div><h3>Google Maps oficial</h3><p>Estado de la ficha vinculada.</p></div><span className={googleProfile?.isConnected ? 'tr-status is-ok' : 'tr-status'}>{googleProfile?.isConnected ? 'Conectada' : 'Sin conectar'}</span></div>
-          {googleProfile?.isConnected ? (
-            <div className="tr-google-rating"><strong>{googleProfile.rating != null ? googleProfile.rating.toFixed(1) : '—'}</strong><span>{googleProfile.reviewCount != null ? `${formatNumber(googleProfile.reviewCount)} opiniones` : 'Cantidad no disponible'}</span><p>{googleProfile.businessName}</p></div>
-          ) : (
-            <div className="tr-panel-empty"><p>Conectá tu ficha para consultar la calificación y cantidad de opiniones que informa Google.</p><button type="button" className="tr-button tr-button-primary" onClick={() => { void (async () => { try { if (!api.startGoogleBusinessOAuth) throw new Error('La conexión con Google no está disponible.'); const result = await api.startGoogleBusinessOAuth(); if (!result.authorizationUrl) throw new Error('Google no devolvió una dirección de autorización.'); window.location.assign(result.authorizationUrl); } catch (err) { toastError('No se pudo iniciar la conexión', err instanceof Error ? err.message : 'Error inesperado'); } })(); }}>Conectar ficha de Google <ExternalLink size={14} /></button></div>
-          )}
-        </article>
+      {/* 4. MODULAR LIQUID GLASS CARDS (Google Reviews, Calibrador, Carteles en Salón) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Ficha oficial de Google Maps */}
+        <Card className="flex flex-col justify-between space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
+                <h3 className="text-sm font-semibold text-white">
+                  Google Maps Oficial
+                </h3>
+              </div>
+              {googleProfile?.isConnected ? (
+                <span className="text-xs font-medium text-emerald-300 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>En línea</span>
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-amber-300">
+                  Sin conectar
+                </span>
+              )}
+            </div>
 
-        <article className="tr-panel-card">
-          <div className="tr-panel-heading"><div><h3>Rendimiento por cartel</h3><p>Actividad registrada en cada ubicación.</p></div><Link to="/carteles">Ver todos</Link></div>
-          {carteles?.length ? carteles.slice(0, 4).map((cartel, index) => {
-            const total = stats.topCarteles?.find((item) => item.name === cartel.name)?.scans ?? 0;
-            return <button type="button" className="tr-cartel-row" key={cartel.id} onClick={() => setCartelToInspect(cartel)}><span className="tr-cartel-index">{index + 1}</span><span className="tr-cartel-info"><strong>{cartel.name}</strong><small>{cartel.locationDescription || 'Ubicación sin especificar'}</small></span><b>{formatNumber(total)}</b></button>;
-          }) : <p className="tr-empty-copy">Todavía no hay carteles vinculados.</p>}
-        </article>
+            {googleProfile?.isConnected ? (
+              <div className="space-y-4 pt-1">
+                <div className="flex items-baseline gap-3">
+                  <span className="font-headline text-4xl font-bold text-white">
+                    {googleProfile.rating != null ? googleProfile.rating.toFixed(1) : '—'}
+                  </span>
+                  {googleProfile.rating != null ? <div className="flex items-center gap-1 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star key={s} className="w-4 h-4 fill-amber-400" />
+                    ))}
+                  </div> : <span className="text-xs text-white/50">Sin calificación disponible</span>}
+                  <span className="text-xs text-white/60">
+                    ({googleProfile.reviewCount != null ? formatNumber(googleProfile.reviewCount) : 'cantidad no disponible'} opiniones)
+                  </span>
+                </div>
 
-        <article className="tr-panel-card">
-          <div className="tr-panel-heading"><div><h3>Calibrar estimación</h3><p>Una referencia orientativa, no reseñas confirmadas.</p></div><Sparkles size={17} /></div>
-          <form onSubmit={handleSaveCalibration} className="tr-calibration-form">
-            <label htmlFor="tr-calibration">¿Cuántas reseñas reales sumaste esta semana?</label>
-            <input id="tr-calibration" type="number" min="1" max="500" value={calibrationInput} onChange={(event) => setCalibrationInput(event.target.value)} placeholder="Ej. 14" />
-            <small>Fórmula actual: {last7DaysScans} toques ÷ ~{calibrationFactor} = {potentialReviewsThisWeek} estimadas.</small>
-            <button type="submit" className="tr-button" disabled={!calibrationInput}>Actualizar estimación</button>
-          </form>
-        </article>
-      </section>
+                <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between text-xs">
+                  <span className="text-white/70">Sumadas este mes:</span>
+                  <strong className="text-emerald-300 font-semibold flex items-center gap-1">
+                    <ArrowUpRight className="w-4 h-4" />
+                    <span>{googleProfile.newReviewsThisMonth != null ? `+${googleProfile.newReviewsThisMonth} reseñas` : 'Sin dato mensual'}</span>
+                  </strong>
+                </div>
 
-      {cartelToInspect && <CartelDetailModal isOpen={!!cartelToInspect} onClose={() => setCartelToInspect(null)} cartel={cartelToInspect} onCartelUpdated={() => { refetchCarteles(); refetchStats(); }} />}
-      <BusinessOnboardingModal isOpen={isOnboardingOpen} onClose={() => setIsOnboardingOpen(false)} tenant={tenant} />
+                <p className="text-xs text-white/60 leading-relaxed">
+                  Ficha: <strong className="text-white">{googleProfile.businessName}</strong>. Si Google cambia tu URL, Tábora la redirige sin cambiar el cartel.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3 pt-2">
+                <p className="text-xs text-white/70 leading-relaxed">
+                  Conectá tu ficha de Google Maps para sincronizar opiniones de clientes reales y contrastarlas con los toques físicos.
+                </p>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        if (!api.startGoogleBusinessOAuth) {
+                          throw new Error('La conexión con Google no está disponible en este entorno.');
+                        }
+                        const result = await api.startGoogleBusinessOAuth();
+                        if (!result.authorizationUrl) {
+                          throw new Error('Google no devolvió una dirección de autorización.');
+                        }
+                        window.location.assign(result.authorizationUrl);
+                      } catch (err) {
+                        toastError('No se pudo iniciar la conexión', err instanceof Error ? err.message : 'Error inesperado');
+                      }
+                    })();
+                  }}
+                  icon={<ExternalLink className="w-4 h-4 text-slate-900" />}
+                >
+                  Conectar ficha de Google
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/60">
+            <span>Blindaje contra caídas</span>
+            <span className="text-emerald-400 font-semibold">Activo 100%</span>
+          </div>
+        </Card>
+
+        {/* Calibración de Reseñas Potenciales */}
+        <Card className="flex flex-col justify-between space-y-4">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <h3 className="text-sm font-semibold text-white">
+                Calibrar Estimación
+              </h3>
+            </div>
+
+            <p className="text-xs text-white/70 leading-relaxed">
+              Es una <strong className="text-white">estimación orientativa</strong>, no un conteo de reseñas confirmadas. Podés ingresar cuántas opiniones reales sumaste esta semana para ajustar la referencia.
+            </p>
+
+            <form onSubmit={handleSaveCalibration} className="mt-4 space-y-3">
+              <Input
+                label="¿Cuántas reseñas sumaste esta semana?"
+                type="number"
+                min="1"
+                max="500"
+                value={calibrationInput}
+                onChange={(e) => setCalibrationInput(e.target.value)}
+                placeholder="Ej. 14"
+                helperText={`Fórmula: ${last7DaysScans} toques ÷ ~${calibrationFactor} = ${potentialReviewsThisWeek} estimadas`}
+              />
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!calibrationInput}
+                >
+                  Calibrar fórmula
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-[11px] text-white/70 leading-relaxed">
+            <span className="font-semibold text-white">Transparencia:</span> Sin rastreadores invasivos ni cookies. Estimación estadística transparente.
+          </div>
+        </Card>
+
+        {/* Carteles Activos en Mostrador & Pruebas Rápidas */}
+        <Card className="flex flex-col justify-between space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-300" />
+                <h3 className="text-sm font-semibold text-white">
+                  Carteles en Salón
+                </h3>
+              </div>
+              <Link
+                to="/carteles"
+                className="text-xs text-white/70 hover:text-white flex items-center gap-1"
+              >
+                <span>Ver todos</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="space-y-2.5">
+              {(carteles || []).slice(0, 3).map((c) => (
+                <div
+                  key={c.id}
+                  className="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white truncate">{c.name}</p>
+                    <p className="text-white/60 text-[11px] truncate">{c.locationDescription || 'Salón principal'}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      Activo
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCartelToInspect(c)}
+                      className="p-1 rounded-lg hover:bg-white/15 text-white/70 hover:text-white transition cursor-pointer"
+                      title="Detalle"
+                    >
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <Link
+            to="/carteles"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white font-medium transition cursor-pointer"
+          >
+            <span>Ver todos los carteles</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </Card>
+      </div>
+
+      {/* MODAL 2: PERSONALIZAR TARJETAS */}
+      <Dialog
+        isOpen={isCustomizingCards}
+        onClose={() => setIsCustomizingCards(false)}
+        title="Personalizar tarjetas de inicio"
+        description="Elegí qué métricas querés ver primero y ordenalas a tu gusto."
+        size="sm"
+      >
+        <div className="space-y-4 pt-2 text-white">
+          <div className="space-y-2">
+            {cardsConfig.map((card, index) => (
+              <div
+                key={card.id}
+                className="p-3 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCardVisibility(card.id)}
+                    className="text-white/70 hover:text-white transition cursor-pointer"
+                    title={card.visible ? 'Ocultar' : 'Mostrar'}
+                  >
+                    {card.visible ? (
+                      <Eye className="w-4 h-4 text-emerald-300" />
+                    ) : (
+                      <EyeOff className="w-4 h-4 text-white/30" />
+                    )}
+                  </button>
+                  <span className={`text-sm font-medium ${card.visible ? 'text-white' : 'text-white/40 line-through'}`}>
+                    {card.label}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => handleMoveCard(index, 'up')}
+                    className="p-1 rounded-lg hover:bg-white/15 text-white/70 disabled:opacity-30 cursor-pointer"
+                    title="Subir"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={index === cardsConfig.length - 1}
+                    onClick={() => handleMoveCard(index, 'down')}
+                    className="p-1 rounded-lg hover:bg-white/15 text-white/70 disabled:opacity-30 cursor-pointer"
+                    title="Bajar"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setIsCustomizingCards(false);
+                success('Personalización guardada', 'El orden de las tarjetas se actualizó.');
+              }}
+            >
+              Listo
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* MODAL 3: DETALLE DE CARTEL */}
+      {cartelToInspect && (
+        <CartelDetailModal
+          isOpen={!!cartelToInspect}
+          onClose={() => setCartelToInspect(null)}
+          cartel={cartelToInspect}
+          onCartelUpdated={() => {
+            refetchCarteles();
+            refetchStats();
+          }}
+        />
+      )}
+
+      {/* MODAL 4: ONBOARDING */}
+      <BusinessOnboardingModal
+        isOpen={isOnboardingOpen}
+        onClose={() => setIsOnboardingOpen(false)}
+        tenant={tenant}
+      />
     </div>
   );
 };
+
+export default BusinessDashboard;
