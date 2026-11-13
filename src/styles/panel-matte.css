@@ -1,0 +1,15 @@
+/* Panel — look negro mate + ultramar, portado del ZIP de Claude */
+.theme-panel{background:#000;background-image:radial-gradient(ellipse 70% 40% at 60% -8%,rgba(190,200,255,.10),transparent 70%);font-family:Inter,system-ui,sans-serif}
+.theme-panel h1,.theme-panel h2,.theme-panel h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em}
+.theme-panel aside{background:#0b0b0c}
+.theme-panel nav a{transition:background .2s,color .2s,transform .2s}
+.theme-panel nav a:hover{transform:translateX(2px)}
+.theme-panel nav a[aria-current="page"]{box-shadow:0 8px 24px -10px rgba(190,200,255,.55)}
+.theme-panel input:focus,.theme-panel select:focus,.theme-panel textarea:focus{outline:none;border-color:#bec8ff!important;box-shadow:0 0 0 3px rgba(190,200,255,.16)}
+.theme-panel main>*{animation:pm-in .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pm-in{from{opacity:0;transform:translateY(10px)}}
+.theme-panel ::selection{background:rgba(190,200,255,.3)}
+.theme-panel .aurora-card-glass,.theme-panel .aurora-sidebar-glass{background:#111113!important;border:1px solid #242426!important;box-shadow:none!important;backdrop-filter:blur(18px)}
+.theme-panel .aurora-chip-glass{background:#18181b!important;border:1px solid #343438!important;color:#c9c9c5!important}
+.theme-panel .dock-mobile{background:#0b0b0cf2!important;border:1px solid #242426!important;backdrop-filter:blur(18px)}
+@media(prefers-reduced-motion:reduce){.theme-panel main>*{animation:none}.theme-panel nav a:hover{transform:none}}
