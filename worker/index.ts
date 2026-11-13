@@ -967,7 +967,9 @@ app.get('/api/business/stands/:id/detail', async (c) => {
     c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 AND created_at >= datetime('now', 'start of month')").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
-    c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>(),
+    hasProAccess(user)
+      ? c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>()
+      : Promise.resolve({ results: [] }),
   ]);
   const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
   const createdAt = row.created_at;
