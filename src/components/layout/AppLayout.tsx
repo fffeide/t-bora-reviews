@@ -4,6 +4,7 @@
  * contenido centrado. Conserva las rutas y permisos reales de Reviews.
  */
 import React, { useEffect, useState } from 'react';
+import '../../styles/panel-matte.css';
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, QrCode, FileText, User as UserIcon, LogOut, Building2,
@@ -156,13 +157,13 @@ export const AppLayout: React.FC = () => {
               const Icon = item.icon;
               const active = location.pathname.startsWith('/fabricante') && activeManufacturerTab === item.id;
               return (
-                <NavLink
+                <Link
                   key={item.id}
                   to={'/fabricante?tab=' + item.id}
                   className={'pm-nav-link' + (active ? ' is-active' : '')}
                 >
                   <Icon /><span>{item.label}</span>
-                </NavLink>
+                </Link>
               );
             })
           ) : (
