@@ -63,9 +63,6 @@ export const CartelesView: React.FC = () => {
   const [detailCartelTarget, setDetailCartelTarget] = useState<Cartel | null>(null);
   const [replaceCartelTarget, setReplaceCartelTarget] = useState<Cartel | null>(null);
   const [quickQrCartel, setQuickQrCartel] = useState<Cartel | null>(null);
-  const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
-  const [claimInput, setClaimInput] = useState('');
-  const [isClaiming, setIsClaiming] = useState(false);
 
   // Regla obligatoria: "los negocios solo pueden crear más carteles SOLO si no dependen de un fabricante, si estan asociados a un fabricante, deben de solicitarlo."
   const isAssociatedWithManufacturer = !!(
@@ -163,33 +160,6 @@ export const CartelesView: React.FC = () => {
       refetch();
     } catch (err) {
       toastError('No se pudo restaurar', err instanceof Error ? err.message : 'Error');
-    }
-  };
-
-  const handleClaimCartel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!claimInput.trim()) return;
-    setIsClaiming(true);
-    try {
-      const res = await api.claimCartelesByGoogleMapsUrl(businessId, claimInput.trim());
-      if (res.claimedCount > 0) {
-        success(
-          '¡Cartel vinculado!',
-          `Se asociaron ${res.claimedCount} cartel(es) a tu cuenta con éxito.`
-        );
-        refetch();
-        setClaimInput('');
-        setIsClaimModalOpen(false);
-      } else {
-        toastError(
-          'No encontramos carteles pendientes',
-          'Verificá que el código o el link de Google Maps coincida con el generado por el fabricante.'
-        );
-      }
-    } catch (err) {
-      toastError('Error al vincular', err instanceof Error ? err.message : 'Error');
-    } finally {
-      setIsClaiming(false);
     }
   };
 
