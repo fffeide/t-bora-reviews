@@ -28,7 +28,7 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
-assert.ok(businessDashboardSource.includes('Escaneos · 30 días') && !businessDashboardSource.includes('24 días restantes'), 'Business dashboard must use measured scan metrics, not a hardcoded beta countdown.');
+assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('stats.qrScans') && businessDashboardSource.includes('stats.nfcScans'), 'Business dashboard must display measured scan metrics from StatsSummary, not hardcoded demo values.');
 assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
 assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
 assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
