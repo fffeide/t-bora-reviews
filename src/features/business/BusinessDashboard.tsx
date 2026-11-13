@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/authContext';
 import { api, StatsSummary, Cartel, Alert, GoogleReviewsProfile, WeeklyReportPreview, Scan } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { Card } from '../../components/ui/Card';
+import { Input } from '../../components/ui/Input';
 import { Dialog } from '../../components/ui/Dialog';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -22,6 +23,13 @@ export const BusinessDashboard: React.FC = () => {
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
   const isPaidPlan = hasProAccess(tenant);
   const [range, setRange] = useState<7 | 30>(7);
+  const [calibrationInput, setCalibrationInput] = useState('');
+  const [calibrationFactor, setCalibrationFactor] = useState<number>(() => {
+    if (typeof window === 'undefined') return 10;
+    const saved = localStorage.getItem(`toque_calibration_${businessId}`);
+    const parsed = Number(saved);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+  });
   const [activationCartel, setActivationCartel] = useState<Cartel | null>(null);
   const [activationName, setActivationName] = useState('');
   const [activationLocation, setActivationLocation] = useState('');
@@ -61,6 +69,8 @@ export const BusinessDashboard: React.FC = () => {
   });
   const maxScans = Math.max(1, ...chartDays.map((day) => day.total));
   const todayScans = chartDays[chartDays.length - 1]?.total || 0;
+  const last7DaysScans = chartDays.slice(-7).reduce((total, day) => total + day.total, 0);
+  const potentialReviewsThisWeek = Math.round(last7DaysScans / calibrationFactor);
   const previousScans = chartDays[chartDays.length - 2]?.total || 0;
   const trend = previousScans > 0 ? Math.round(((todayScans - previousScans) / previousScans) * 100) : null;
   const qrPercent = stats && stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
@@ -88,6 +98,18 @@ export const BusinessDashboard: React.FC = () => {
     setActivationName(pending.name === 'Nuevo cartel' ? '' : pending.name);
     setActivationLocation(pending.locationDescription || '');
   }, [carteles]);
+
+  const handleSaveCalibration = (event: React.FormEvent) => {
+    event.preventDefault();
+    const realReviews = Number.parseInt(calibrationInput, 10);
+    if (!Number.isFinite(realReviews) || realReviews <= 0) return;
+    const weeklyScans = chartDays.slice(-7).reduce((total, day) => total + day.total, 0);
+    const nextFactor = weeklyScans > 0 ? Math.max(3, Math.round(weeklyScans / realReviews)) : 10;
+    setCalibrationFactor(nextFactor);
+    localStorage.setItem(`toque_calibration_${businessId}`, String(nextFactor));
+    success('Estimación calibrada', `Ajustamos la referencia a 1 reseña cada ~${nextFactor} toques.`);
+    setCalibrationInput('');
+  };
 
   const saveActivationDetails = async () => {
     if (!activationCartel || !activationName.trim() || !activationLocation.trim()) return;
