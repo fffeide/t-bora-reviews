@@ -154,7 +154,7 @@ export const BusinessDashboard: React.FC = () => {
     data: googleProfile,
     refetch: refetchGoogle,
   } = useDataQuery<GoogleReviewsProfile>({
-    queryFn: () => api.getGoogleReviewsProfile(businessId),
+    queryFn: () => isProPlan ? api.getGoogleReviewsProfile(businessId) : Promise.resolve({ isConnected: false }),
   });
 
   // 4. Alertas
@@ -388,7 +388,7 @@ export const BusinessDashboard: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
               <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-              <span>{googleProfile?.isConnected ? `Google · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) : 'Conectado'}` : 'Google sin conectar'}</span>
+              <span>{!isProPlan ? 'Google · Plan Pro' : googleProfile?.isConnected ? `Google · ${googleProfile.rating != null ? googleProfile.rating.toFixed(1) : 'Conectado'}` : 'Google sin conectar'}</span>
             </div>
 
             <div className="aurora-chip-glass px-4 py-2 flex items-center gap-2 text-xs">
