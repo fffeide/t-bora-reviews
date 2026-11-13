@@ -38,7 +38,7 @@ type ActivityType = 'fabricante' | 'negocio';
 export const RegisterView: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { registerUser } = useAuth();
+  const { registerUser, requestEmailCode, verifyEmailCode } = useAuth();
   const { success, error: toastError } = useToast();
 
   const planFromQuery = searchParams.get('plan') || undefined;
@@ -52,6 +52,10 @@ export const RegisterView: React.FC = () => {
   const [volume, setVolume] = useState('11-50');
   const [selectedPlan, setSelectedPlan] = useState<'free' | 'pro'>(planFromQuery === 'comercio_pro' || planFromQuery === 'pro' ? 'pro' : 'free');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerificationStep, setIsVerificationStep] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [isResendingCode, setIsResendingCode] = useState(false);
 
   // Errores paso 1
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -70,6 +74,36 @@ export const RegisterView: React.FC = () => {
     e.preventDefault();
     if (validateStep1()) {
       setStep(2);
+    }
+  };
+
+  const handleVerifyRegistrationCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!/^\\d{6}$/.test(verificationCode)) {
+      toastError('Código incompleto', 'Ingresá los seis números que recibiste por correo.');
+      return;
+    }
+    setIsVerifyingCode(true);
+    try {
+      await verifyEmailCode(email.trim().toLowerCase(), verificationCode);
+      success('¡Cuenta activada!', 'Tu correo quedó verificado. Ya podés empezar a usar Tábora.');
+      navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
+    } catch (err) {
+      toastError('No pudimos verificar el código', err instanceof Error ? err.message : 'Revisá el código o pedí uno nuevo.');
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
+
+  const handleResendRegistrationCode = async () => {
+    setIsResendingCode(true);
+    try {
+      const result = await requestEmailCode(email.trim().toLowerCase());
+      success('Código reenviado', result.message || 'Revisá tu correo.');
+    } catch (err) {
+      toastError('No pudimos reenviar el código', err instanceof Error ? err.message : 'Intentá nuevamente.');
+    } finally {
+      setIsResendingCode(false);
     }
   };
 
@@ -92,7 +126,7 @@ export const RegisterView: React.FC = () => {
 
       if ('pendingVerification' in res) {
         success('Revisá tu correo', 'Te enviamos un código de seis dígitos para verificar tu correo y activar la cuenta.');
-        navigate(`/ingresar?registered=1&email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true });
+        setIsVerificationStep(true);
       } else {
         success('¡Cuenta creada!', `Bienvenido a Tábora, ${res.user.name}.`);
         navigate(activity === 'fabricante' ? '/fabricante?welcome=1' : '/resumen?welcome=1', { replace: true });
@@ -124,6 +158,24 @@ export const RegisterView: React.FC = () => {
 
   return (
     <AuthShell>
+      {isVerificationStep ? (
+        <div className="prototype-register prototype-register-verification w-full max-w-xl space-y-6 py-6">
+          <div className="text-center space-y-2">
+            <div className="flex justify-center mb-2"><Link to="/" className="p-3 rounded-2xl bg-white/10 border border-white/20"><BrandLogo showToqueBadge={false} /></Link></div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Revisá tu correo</h1>
+            <p className="text-xs text-white/70">Enviamos un código de seis dígitos a <strong className="text-white">{email}</strong>. Ingresalo para activar tu cuenta.</p>
+          </div>
+          <Card className="prototype-register-card p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
+            <form onSubmit={handleVerifyRegistrationCode} className="space-y-5">
+              <label htmlFor="register-verification-code" className="block text-xs font-semibold text-white">Código de 6 dígitos</label>
+              <input id="register-verification-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" className="w-full rounded-xl bg-black border border-white/20 px-4 py-4 text-center text-2xl font-mono tracking-[.35em] text-white placeholder-white/25" />
+              <p className="text-[10px] text-white/50">El código vence en 10 minutos y se puede usar una sola vez.</p>
+              <Button type="submit" className="w-full" disabled={isVerifyingCode || verificationCode.length !== 6} isLoading={isVerifyingCode}>Verificar e ingresar <ShieldCheck className="w-4 h-4 ml-2" /></Button>
+              <div className="flex justify-center pt-2"><button type="button" onClick={() => void handleResendRegistrationCode()} disabled={isResendingCode} className="text-xs font-semibold text-[#bec8ff] hover:underline disabled:opacity-50">{isResendingCode ? 'Reenviando...' : 'Reenviar código'}</button></div>
+            </form>
+          </Card>
+        </div>
+      ) : (
       <div className="prototype-register w-full max-w-xl space-y-6 py-6">
         {/* Cabecera con Logo y Progreso */}
         <div className="text-center space-y-2">
@@ -546,6 +598,7 @@ export const RegisterView: React.FC = () => {
           </div>
         </Card>
       </div>
+      )}
     </AuthShell>
   );
 };
