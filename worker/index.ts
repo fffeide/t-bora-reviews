@@ -619,7 +619,10 @@ app.post('/api/manufacturer/businesses', async (c) => {
       !isAllowedReviewDestination(reviewUrl)) {
     return c.json({ error: { code: 'INVALID_BUSINESS', message: 'Revisá nombre, email, teléfono, rubro y enlace HTTPS de Google Reseñas.' } }, 400);
   }
-  const existingUser = await c.env.DB.prepare('SELECT id, name FROM users WHERE lower(email) = lower(?)').bind(email).first<{id:string;name:string}>();
+  const existingUser = await c.env.DB.prepare('SELECT id, name, status FROM users WHERE lower(email) = lower(?)').bind(email).first<{id:string;name:string;status:string}>();
+  if (existingUser && existingUser.status !== 'active') {
+    return c.json({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Ese correo pertenece a una cuenta que no está activa. Contactá al equipo de Tábora.' } }, 409);
+  }
   const existingBusiness = existingUser ? await c.env.DB.prepare(`
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.plan, t.trial_ends_at, t.manufacturer_id
     FROM tenants t JOIN memberships m ON m.tenant_id = t.id
