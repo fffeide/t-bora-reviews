@@ -21,7 +21,6 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
-import { TestCartelModal } from './TestCartelModal';
 import { BusinessOnboardingModal } from './BusinessOnboardingModal';
 import { CartelDetailModal } from './CartelDetailModal';
 import {
@@ -66,7 +65,6 @@ export const BusinessDashboard: React.FC = () => {
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
   // Modales
-  const [isTestModalOpen, setIsTestModalOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isCustomizingCards, setIsCustomizingCards] = useState(false);
   const [cartelToInspect, setCartelToInspect] = useState<Cartel | null>(null);
@@ -798,18 +796,6 @@ export const BusinessDashboard: React.FC = () => {
           </Link>
         </Card>
       </div>
-
-      {/* MODAL 1: PROBAR MI CARTEL */}
-      {carteles && (
-        <TestCartelModal
-          isOpen={isTestModalOpen}
-          onClose={() => setIsTestModalOpen(false)}
-          carteles={carteles}
-          onScanRecorded={() => {
-            refetchStats();
-          }}
-        />
-      )}
 
       {/* MODAL 2: PERSONALIZAR TARJETAS */}
       <Dialog
