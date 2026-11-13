@@ -64,6 +64,7 @@ export const BusinessDashboard: React.FC = () => {
   const { tenant, user } = useAuth();
   const { success, error: toastError } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
+  const isProPlan = tenant?.plan === 'pro';
 
   // Modales
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
@@ -164,9 +165,9 @@ export const BusinessDashboard: React.FC = () => {
   });
 
   const prominentAlert = useMemo(() => {
-    if (isAlertDismissed || !alerts || alerts.length === 0) return null;
+    if (!isProPlan || isAlertDismissed || !alerts || alerts.length === 0) return null;
     return alerts.find(a => !a.read) || null;
-  }, [alerts, isAlertDismissed]);
+  }, [alerts, isAlertDismissed, isProPlan]);
 
   const handleSaveCalibration = (e: React.FormEvent) => {
     e.preventDefault();
@@ -559,7 +560,9 @@ export const BusinessDashboard: React.FC = () => {
                   Google Maps Oficial
                 </h3>
               </div>
-              {googleProfile?.isConnected ? (
+              {!isProPlan ? (
+                <span className="text-xs font-medium text-[#bec8ff]">Plan Pro</span>
+              ) : googleProfile?.isConnected ? (
                 <span className="text-xs font-medium text-emerald-300 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>En línea</span>
@@ -571,7 +574,12 @@ export const BusinessDashboard: React.FC = () => {
               )}
             </div>
 
-            {googleProfile?.isConnected ? (
+            {!isProPlan ? (
+              <div className="space-y-3 pt-2">
+                <p className="text-xs text-white/70 leading-relaxed">La conexión con Google Business Profile y sus métricas están incluidas en el plan Pro.</p>
+                <Link to="/precios" className="inline-flex items-center gap-2 rounded-xl border border-[#bec8ff]/40 bg-[#bec8ff]/10 px-3.5 py-2 text-xs font-bold text-[#bec8ff]">Conocer el plan Pro <ArrowUpRight className="w-3.5 h-3.5" /></Link>
+              </div>
+            ) : googleProfile?.isConnected ? (
               <div className="space-y-4 pt-1">
                 <div className="flex items-baseline gap-3">
                   <span className="font-headline text-4xl font-bold text-white">
@@ -630,10 +638,7 @@ export const BusinessDashboard: React.FC = () => {
             )}
           </div>
 
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/60">
-            <span>Blindaje contra caídas</span>
-            <span className="text-emerald-400 font-semibold">Activo 100%</span>
-          </div>
+          {isProPlan && <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/60"><span>Conexión protegida</span><span className="text-emerald-400 font-semibold">Activa</span></div>}
         </Card>
 
         {/* Calibración de Reseñas Potenciales */}
@@ -680,7 +685,7 @@ export const BusinessDashboard: React.FC = () => {
           </div>
         </Card>
 
-        {/* Carteles Activos en Mostrador & Pruebas Rápidas */}
+        {/* Carteles activos del comercio */}
         <Card className="flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between mb-3">
