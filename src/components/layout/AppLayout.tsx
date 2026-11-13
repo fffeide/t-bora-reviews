@@ -1,13 +1,13 @@
 /**
  * Tábora Reviews — Layout Principal (AppLayout)
- * Estética Aurora Liquid Glass sobre fondo de tormenta atmosférico (#04121b).
- * - Barra lateral Liquid Glass con pip activo blanco luminoso.
- * - Barra superior con herramientas circulares translúcidas y avatar.
- * - Dock inferior flotante de vidrio en dispositivos móviles.
- * - Banner de demostración y detector sin conexión.
+ * Estética negro mate + ultramar basada en el rediseño de Claude.
+ * - Barra lateral oscura con navegación de alto contraste.
+ * - Barra superior con herramientas y avatar.
+ * - Dock inferior móvil y detector de conexión.
  */
 
 import React, { useState, useEffect } from 'react';
+import '../../styles/panel-matte.css';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -34,6 +34,7 @@ import {
   CreditCard,
   Store,
   Globe,
+  ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { UserRole } from '../../api/types';
@@ -76,10 +77,11 @@ export const AppLayout: React.FC = () => {
   const isManufacturer = user?.role === 'manufacturer_admin' || tenant?.type === 'manufacturer';
   const isAdmin = user?.role === 'platform_admin' || tenant?.type === 'platform';
   const isBusiness = !isManufacturer && !isAdmin;
+  const isProPlan = tenant?.plan === 'pro';
 
   return (
-    <div className={`tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
-      {/* 1. Aviso de Estado Sin Conexión */}
+    <div className={`theme-panel tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
+      {/* Aviso de estado sin conexión */}
       {isOffline && (
         <div
           role="status"
@@ -113,6 +115,15 @@ export const AppLayout: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {isBusiness && (
+            <Link to="/precios" className={`panel-plan-card ${isProPlan ? 'panel-plan-card-pro' : 'panel-plan-card-free'}`}>
+              <span>Tu plan</span>
+              <strong>{isProPlan ? 'Pro' : 'Gratis'}</strong>
+              <small>{isProPlan ? 'Todas las herramientas habilitadas' : 'Estadísticas básicas y carteles'}</small>
+              {!isProPlan && <span className="panel-plan-link">Conocer Pro <ArrowRight className="w-3 h-3" /></span>}
+            </Link>
+          )}
 
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
           <nav className="flex flex-col gap-1 w-full overflow-y-auto flex-1 pr-1 custom-scrollbar">
@@ -251,20 +262,22 @@ export const AppLayout: React.FC = () => {
                   {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
 
-                <NavLink
-                  to="/equipo"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Users className="w-4 h-4 text-purple-300 shrink-0" />
-                    <span className="truncate">Equipo</span>
-                  </div>
-                  {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
+                {tenant?.plan === 'pro' && (
+                  <NavLink
+                    to="/equipo"
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                        isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
+                      }`
+                    }
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Users className="w-4 h-4 text-purple-300 shrink-0" />
+                      <span className="truncate">Equipo</span>
+                    </div>
+                    {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                  </NavLink>
+                )}
               </>
             )}
 
