@@ -182,17 +182,16 @@ export const BusinessDashboard: React.FC = () => {
             </div>
             <span className="pm-live-dot">Datos reales</span>
           </div>
-          <div className="pm-chart-bars" role="img" aria-label="Gráfico de escaneos por día">
-            {days.map((day, index) => (
-              <div className="pm-chart-column" key={day.date + '-' + index} title={day.date + ': ' + day.total + ' toques'}>
-                <strong>{formatNumber(day.total)}</strong>
-                <div className="pm-chart-track">
-                  <i style={{ height: Math.max(3, (day.total / maxScans) * 100) + '%' }} />
-                </div>
-                <small>{day.date}</small>
-              </div>
-            ))}
+          <div className="pm-chart-svg-wrap">
+            <svg className="pm-chart-svg" viewBox="0 0 700 150" preserveAspectRatio="none" role="img" aria-label="Escaneos por día">
+              {days.map((day, index) => {
+                const slot = 700 / Math.max(1, days.length);
+                const height = Math.max(3, (day.total / maxScans) * 118);
+                return <rect key={day.date + '-' + index} x={slot * index + slot * 0.2} y={132 - height} width={slot * 0.6} height={height} rx="5" className="pm-chart-bar" />;
+              })}
+            </svg>
           </div>
+          <div className="pm-chart-labels">{days.map((day, index) => <small key={day.date + '-label-' + index}>{day.date}</small>)}</div>
         </section>
 
         <section className="pm-card">
@@ -203,9 +202,11 @@ export const BusinessDashboard: React.FC = () => {
             </div>
           </div>
           <div className="pm-donut-wrap">
-            <div className="pm-donut" style={{ background: 'conic-gradient(#bec8ff ' + qrShare + '%, #5ed3e6 0)' }}>
-              <span>{qrShare}%</span>
-            </div>
+            <svg className="pm-donut-svg" viewBox="0 0 160 160" role="img" aria-label={'QR ' + qrShare + ' por ciento; NFC ' + nfcShare + ' por ciento'}>
+              <circle cx="80" cy="80" r="54" fill="none" stroke="#5ed3e6" strokeWidth="18" />
+              <circle cx="80" cy="80" r="54" fill="none" stroke="#bec8ff" strokeWidth="18" strokeLinecap="butt" strokeDasharray={(qrShare / 100) * 339.292 + ' 339.292'} transform="rotate(-90 80 80)" />
+              <text x="80" y="87" textAnchor="middle" className="pm-donut-label">{qrShare}%</text>
+            </svg>
             <div className="pm-legend">
               <div><i className="pm-legend-qr" /><span>QR</span><strong>{formatNumber(stats.qrScans)} · {qrShare}%</strong></div>
               <div><i className="pm-legend-nfc" /><span>NFC</span><strong>{formatNumber(stats.nfcScans)} · {nfcShare}%</strong></div>
@@ -233,7 +234,10 @@ export const BusinessDashboard: React.FC = () => {
                     <span>{cartel.name}</span>
                     <strong>{formatNumber(cartel.scans)}</strong>
                   </div>
-                  <div className="pm-bar"><i style={{ width: (cartel.scans / topCartelesMax) * 100 + '%', background: ['#bec8ff', '#5ed3e6', '#2fb36a', '#f5b942', '#a78bfa'][index % 5] }} /></div>
+                  <svg className="pm-progress" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+                    <rect x="0" y="0" width="100" height="8" rx="4" className="pm-progress-track" />
+                    <rect x="0" y="0" width={(cartel.scans / topCartelesMax) * 100} height="8" rx="4" className={'pm-progress-fill pm-progress-fill-' + (index % 5)} />
+                  </svg>
                 </div>
               ))}
             </div>
