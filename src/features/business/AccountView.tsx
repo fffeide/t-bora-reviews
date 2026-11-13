@@ -856,12 +856,6 @@ export const AccountView: React.FC = () => {
         </Button>
       </div>
 
-      {/* MODAL DE ONBOARDING */}
-      <BusinessOnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        tenant={tenant}
-      />
     </div>
   );
 };
