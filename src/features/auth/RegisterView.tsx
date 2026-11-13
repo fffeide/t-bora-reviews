@@ -510,7 +510,7 @@ export const RegisterView: React.FC = () => {
                         <span className="prototype-plan-option-top"><strong>Free</strong><span>GRATIS</span></span>
                         <b>$0 <small>/ mes</small></b>
                         <ul><li>Estadísticas básicas</li><li>Carteles QR y NFC</li><li>Panel de negocio</li></ul>
-                        <small className="prototype-plan-foot">Sin equipo, actividad ni resumen semanal</small>
+                        <small className="prototype-plan-foot">Sin equipo, actividad, resumen semanal, alertas por carteles sin uso ni Google</small>
                       </button>
                       <button type="button" aria-pressed={selectedPlan === 'pro'} onClick={() => setSelectedPlan('pro')} className={`prototype-plan-option ${selectedPlan === 'pro' ? 'is-selected' : ''}`}>
                         <span className="prototype-plan-option-top"><strong>Pro</strong><span>30 DÍAS DE PRUEBA</span></span>
