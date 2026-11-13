@@ -1,10 +1,10 @@
 /**
  * Toque — Proveedor de Autenticación y Tenant (AuthContext)
- * Manejo de sesión en memoria, enlace mágico y selector de rol de prueba.
+ * Manejo de sesión autenticada mediante códigos de correo.
  */
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { User, Tenant, UserRole } from '../api/types';
+import { User, Tenant } from '../api/types';
 import { TenantMembershipOption } from '../api/ToqueApi';
 import { api } from '../api';
 
@@ -18,9 +18,6 @@ interface AuthContextType {
   requestEmailCode: (email: string, options?: { invitationToken?: string; name?: string }) => Promise<{ message?: string }>;
   verifyEmailCode: (email: string, code: string, invitationToken?: string) => Promise<void>;
   createTenant: (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => Promise<void>;
-  loginWithMagicLink: (email: string) => Promise<{ message?: string; simulatedLink?: string }>;
-  verifyToken: (token: string) => Promise<void>;
-  loginDirect: (email: string, role?: UserRole) => Promise<{ user: User; tenant: Tenant }>;
   registerUser: (data: {
     name: string;
     email: string;
@@ -32,7 +29,6 @@ interface AuthContextType {
   updateTenantState: (patch: Partial<Tenant>) => void;
   markUserOnboarded: (userId?: string) => Promise<void>;
   logout: () => Promise<void>;
-  switchRole: (role: UserRole) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -105,36 +101,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const loginWithMagicLink = async (email: string) => {
-    const res = await api.requestMagicLink(email);
-    return { message: res.message, simulatedLink: res.simulatedLink };
-  };
-
-  const verifyToken = async (token: string) => {
-    setIsLoading(true);
-    try {
-      const result = await api.verifyMagicLink(token);
-      setUser(result.user);
-      setTenant(result.tenant);
-      await refreshTenantOptions();
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loginDirect = async (email: string, role?: UserRole) => {
-    setIsLoading(true);
-    try {
-      const res = await api.loginDirect(email, role);
-      setUser(res.user);
-      setTenant(res.tenant);
-      await refreshTenantOptions();
-      return res;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const markUserOnboarded = async (userId?: string) => {
     const idToMark = userId || user?.id;
     if (!idToMark) return;
@@ -149,18 +115,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setUser(null);
       setTenant(null);
       setTenantOptions([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const switchRole = async (role: UserRole) => {
-    setIsLoading(true);
-    try {
-      const res = await api.switchDemoRole(role);
-      setUser(res.user);
-      setTenant(res.tenant);
-      await refreshTenantOptions();
     } finally {
       setIsLoading(false);
     }
@@ -220,14 +174,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         requestEmailCode,
         verifyEmailCode,
         createTenant,
-        loginWithMagicLink,
-        verifyToken,
-        loginDirect,
         registerUser,
         updateTenantState,
         markUserOnboarded,
         logout,
-        switchRole,
       }}
     >
       {children}
