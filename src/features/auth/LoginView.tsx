@@ -1,105 +1,127 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, KeyRound, RefreshCw } from 'lucide-react';
+import { Mail, KeyRound, ArrowRight, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { AuthShell } from '../../components/layout/AuthShell';
 import { useToast } from '../../components/ui/Toast';
+import { AuthShell } from '../../components/layout/AuthShell';
 
 export const LoginView: React.FC = () => {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
   const { user, isAuthenticated, requestEmailCode, verifyEmailCode } = useAuth();
   const { success, error: toastError } = useToast();
-  const [email, setEmail] = useState(() => params.get('email')?.trim().toLowerCase() || '');
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [step, setStep] = useState<'email' | 'code'>(params.get('registered') === '1' ? 'code' : 'email');
+  const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(params.get('registered') === '1');
-  const [submitting, setSubmitting] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (isAuthenticated && user && !submitting && !verified) {
-      if (user.role === 'platform_admin') navigate('/admin', { replace: true });
-      else if (['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role)) navigate('/fabricante', { replace: true });
-      else navigate('/resumen', { replace: true });
-    }
-  }, [isAuthenticated, user, submitting, verified, navigate]);
+    if (!isAuthenticated || !user || loading) return;
+    if (user.role === 'platform_admin') navigate('/admin', { replace: true });
+    else if (['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role)) navigate('/fabricante', { replace: true });
+    else navigate('/resumen', { replace: true });
+  }, [isAuthenticated, user, loading, navigate]);
 
-  const sendCode = async (event?: React.FormEvent) => {
-    event?.preventDefault();
-    const value = email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(value)) {
-      toastError('Revisá tu correo', 'Ingresá una dirección de correo válida.');
+  const handleSendCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      setError('Escribí un correo electrónico válido.');
       return;
     }
-    setSubmitting(true);
+    setLoading(true);
     try {
-      const result = await requestEmailCode(value);
-      setCodeSent(true);
+      const result = await requestEmailCode(cleanEmail);
+      setStep('code');
       success('Revisá tu correo', result.message || 'Si el correo corresponde a una cuenta, te enviamos un código.');
     } catch (err) {
-      toastError('No pudimos enviar el código', err instanceof Error ? err.message : 'Intentá más tarde.');
-    } finally { setSubmitting(false); }
+      const message = err instanceof Error ? err.message : 'No pudimos enviar el código.';
+      setError(message);
+      toastError('No pudimos enviar el código', message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const verifyCode = async (event: React.FormEvent) => {
+  const handleVerifyCode = async (event: React.FormEvent) => {
     event.preventDefault();
-    const value = email.trim().toLowerCase();
-    if (!/^\d{6}$/.test(code)) {
-      toastError('Código incompleto', 'Ingresá los seis números que recibiste por correo.');
+    setError('');
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = code.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setError('El código tiene que tener 6 números.');
       return;
     }
-    setSubmitting(true);
+    setLoading(true);
     try {
-      await verifyEmailCode(value, code);
-      setVerified(true);
+      await verifyEmailCode(cleanEmail, cleanCode);
+      success('¡Bienvenido a Tábora!', 'Tu sesión se inició correctamente.');
       navigate('/panel', { replace: true });
     } catch (err) {
-      toastError('No pudimos verificar el código', err instanceof Error ? err.message : 'Revisá el código o pedí uno nuevo.');
-    } finally { setSubmitting(false); }
+      const message = err instanceof Error ? err.message : 'Código inválido o vencido.';
+      setError(message);
+      toastError('No pudimos verificar el código', message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const result = await requestEmailCode(email.trim().toLowerCase());
+      success('Código reenviado', result.message || 'Si el correo corresponde a una cuenta, te enviamos un código nuevo.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Todavía no podés reenviar el código.';
+      setError(message);
+      toastError('No pudimos reenviar el código', message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <AuthShell>
-      <section className="tr-auth-content" aria-labelledby="login-title">
-        <header className="tr-auth-heading">
-          <h1 id="login-title">{codeSent ? 'Revisá tu correo' : 'Ingresá a tu panel'}</h1>
-          <p>{codeSent ? <>Enviamos un código de 6 números a <strong>{email}</strong>. Vence en 10 minutos.</> : 'Sin contraseñas. Te mandamos un código único de 6 dígitos por correo.'}</p>
+      <section className="auth-content" aria-labelledby="login-title">
+        <header className="auth-heading">
+          <h1 id="login-title">{step === 'email' ? 'Ingresá a tu panel' : 'Revisá tu correo'}</h1>
+          <p>{step === 'email' ? 'Sin contraseñas. Te enviamos un código único de 6 dígitos por correo electrónico.' : <>Enviamos un código de 6 números a <strong>{email}</strong>. Vence en 10 minutos.</>}</p>
         </header>
-        <div className="tr-auth-form">
-          {params.get('existing') === '1' && <div role="status" className="tr-auth-notice">Ya existe una cuenta con este correo. Ingresá desde acá para continuar; no necesitás registrarte otra vez.</div>}
-          {params.get('registered') === '1' && <div role="status" className="tr-auth-success">¡Tu cuenta fue creada! Te enviamos un código para verificar el correo y activar el acceso.</div>}
-          {!codeSent ? (
-            <form onSubmit={sendCode} className="tr-auth-fields">
-              <div className="tr-auth-field">
+        <div className="auth-form-card">
+          {params.get('existing') === '1' && <div className="auth-notice" role="status">Ya existe una cuenta con este correo. Ingresá desde acá para continuar; no necesitás registrarte otra vez.</div>}
+          {params.get('registered') === '1' && <div className="auth-success" role="status">¡Tu cuenta fue creada! Te enviamos un código para verificar el correo y activar el acceso.</div>}
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          {step === 'email' ? (
+            <form onSubmit={handleSendCode} className="auth-fields">
+              <div className="auth-field">
                 <label htmlFor="login-email">Tu correo electrónico</label>
-                <input id="login-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nombre@comercio.com" />
+                <div className="auth-input-icon"><Mail aria-hidden="true" /><input id="login-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="nombre@comercio.com" /></div>
               </div>
-              <button type="submit" disabled={submitting} className="tr-auth-primary">
-                {submitting ? 'Enviando código...' : 'Recibir código de 6 dígitos'} <ArrowRight size={17} />
-              </button>
+              <button type="submit" disabled={loading} className="auth-primary">{loading ? 'Enviando código...' : 'Recibir código de 6 dígitos'} <ArrowRight size={17} /></button>
             </form>
           ) : (
-            <form onSubmit={verifyCode} className="tr-auth-fields">
-              <div className="tr-auth-field">
+            <form onSubmit={handleVerifyCode} className="auth-fields">
+              <div className="auth-field">
                 <label htmlFor="login-otp-code">Código de 6 dígitos</label>
-                <div className="tr-auth-code-wrap"><KeyRound size={17} aria-hidden="true" /><input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" /></div>
-                <p className="tr-auth-help">Vence en 10 minutos · Se usa una sola vez · Máximo 5 intentos.</p>
+                <div className="auth-input-icon"><KeyRound aria-hidden="true" /><input id="login-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" /></div>
+                <p className="auth-help">Vence en 10 minutos · Se usa una sola vez · Máximo 5 intentos.</p>
               </div>
-              <button type="submit" disabled={submitting || code.length !== 6} className="tr-auth-primary">
-                {submitting ? 'Verificando...' : 'Confirmar e ingresar'} <ShieldCheck size={17} />
-              </button>
-              <div className="tr-auth-actions">
-                <button type="button" onClick={() => { setCodeSent(false); setCode(''); }}>← Cambiar correo</button>
-                <button type="button" disabled={submitting} onClick={() => sendCode()}><RefreshCw size={14} /> Reenviar código</button>
+              <button type="submit" disabled={loading || code.length !== 6} className="auth-primary">{loading ? 'Verificando...' : 'Confirmar e ingresar'} <ArrowRight size={17} /></button>
+              <div className="auth-actions">
+                <button type="button" onClick={() => { setStep('email'); setCode(''); setError(''); }}>← Cambiar correo</button>
+                <button type="button" disabled={loading} onClick={handleResend}><RefreshCw size={14} /> Reenviar código</button>
               </div>
             </form>
           )}
-          <footer className="tr-auth-alt">
+          <footer className="auth-form-footer">
             <span><ShieldCheck size={15} /> Sesión segura sin contraseñas</span>
             <Link to="/registro">Crear cuenta</Link>
           </footer>
         </div>
-        <p className="tr-auth-caption">Tábora Reviews · Acceso seguro por correo</p>
+        <p className="auth-caption">Tábora Reviews · Acceso seguro por correo</p>
       </section>
     </AuthShell>
   );
