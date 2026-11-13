@@ -137,7 +137,7 @@ export const BusinessDashboard: React.FC = () => {
   const days = (stats.scansByDay || []).slice(-7);
   const maxScans = Math.max(1, ...days.map((day) => day.total));
   const qrShare = stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
-  const nfcShare = Math.max(0, 100 - qrShare);
+  const nfcShare = stats.totalScans > 0 ? Math.max(0, 100 - qrShare) : 0;
   const topCarteles = stats.topCarteles || [];
   const topCartelesMax = Math.max(1, ...topCarteles.map((cartel) => cartel.scans));
   const activeCarteles = (carteles || []).filter((cartel) => cartel.status === 'active');
@@ -203,8 +203,8 @@ export const BusinessDashboard: React.FC = () => {
           </div>
           <div className="pm-donut-wrap">
             <svg className="pm-donut-svg" viewBox="0 0 160 160" role="img" aria-label={'QR ' + qrShare + ' por ciento; NFC ' + nfcShare + ' por ciento'}>
-              <circle cx="80" cy="80" r="54" fill="none" stroke="#5ed3e6" strokeWidth="18" />
-              <circle cx="80" cy="80" r="54" fill="none" stroke="#bec8ff" strokeWidth="18" strokeLinecap="butt" strokeDasharray={(qrShare / 100) * 339.292 + ' 339.292'} transform="rotate(-90 80 80)" />
+              <circle cx="80" cy="80" r="54" fill="none" stroke={stats.totalScans > 0 ? "#5ed3e6" : "#343438"} strokeWidth="18" />
+              {stats.totalScans > 0 && <circle cx="80" cy="80" r="54" fill="none" stroke="#bec8ff" strokeWidth="18" strokeLinecap="butt" strokeDasharray={(qrShare / 100) * 339.292 + ' 339.292'} transform="rotate(-90 80 80)" />}
               <text x="80" y="87" textAnchor="middle" className="pm-donut-label">{qrShare}%</text>
             </svg>
             <div className="pm-legend">
