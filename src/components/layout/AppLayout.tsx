@@ -1,44 +1,17 @@
 /**
- * Tábora Reviews — Layout Principal (AppLayout)
- * Estética negro mate + ultramar basada en el rediseño de Claude.
- * - Barra lateral oscura con navegación de alto contraste.
- * - Barra superior con herramientas y avatar.
- * - Dock inferior móvil y detector de conexión.
+ * Tábora Reviews — Panel principal.
+ * Estructura adaptada del HTML aprobado: sidebar mate, navegación ultramar y
+ * contenido centrado. Conserva las rutas y permisos reales de Reviews.
  */
-
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import '../../styles/panel-matte.css';
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  QrCode,
-  FileText,
-  User as UserIcon,
-  Bell,
-  LogOut,
-  Building2,
-  Sparkles,
-  WifiOff,
-  Share2,
-  Users,
-  Search,
-  Plus,
-  Compass,
-  Calendar,
-  Settings,
-  Shield,
-  Activity,
-  Factory,
-  Printer,
-  RotateCcw,
-  CreditCard,
-  Store,
-  Globe,
-  ArrowRight,
+  LayoutDashboard, QrCode, FileText, User as UserIcon, LogOut, Building2,
+  Sparkles, WifiOff, Share2, Users, Settings, Shield, Activity, Printer,
+  RotateCcw, CreditCard, Store, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { UserRole } from '../../api/types';
-import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
 
 export const AppLayout: React.FC = () => {
@@ -48,7 +21,17 @@ export const AppLayout: React.FC = () => {
   const { success, error: toastError } = useToast();
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
+
+  useEffect(() => {
+    const online = () => setIsOffline(false);
+    const offline = () => setIsOffline(true);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
@@ -78,488 +61,157 @@ export const AppLayout: React.FC = () => {
   const isAdmin = user?.role === 'platform_admin' || tenant?.type === 'platform';
   const isBusiness = !isManufacturer && !isAdmin;
   const isProPlan = tenant?.plan === 'pro';
+  const activeManufacturerTab = new URLSearchParams(location.search).get('tab') || 'tablero';
+
+  const navClass = ({ isActive }: { isActive: boolean }) =>
+    'pm-nav-link' + (isActive ? ' is-active' : '');
+
+  const manufacturerItems = [
+    { id: 'tablero', label: 'Tablero', icon: LayoutDashboard },
+    { id: 'carteles', label: 'Carteles', icon: QrCode },
+    { id: 'negocios', label: 'Comercios', icon: Store },
+    { id: 'kit_impresion', label: 'Kit de impresión', icon: Printer },
+    { id: 'reposiciones', label: 'Reposiciones', icon: RotateCcw },
+    { id: 'equipo', label: 'Equipo del taller', icon: Users },
+    { id: 'plan_facturacion', label: 'Plan y cupo', icon: CreditCard },
+  ];
+
+  const mobileItems = isAdmin
+    ? [
+        { to: '/admin', label: 'Admin', icon: Shield },
+        { to: '/status', label: 'Estado', icon: Activity },
+        { to: '/ui', label: 'Galería', icon: Sparkles },
+        { to: '/cuenta', label: 'Cuenta', icon: UserIcon },
+      ]
+    : isManufacturer
+      ? [
+          { to: '/fabricante', label: 'Taller', icon: Building2 },
+          { to: '/cuenta', label: 'Cuenta', icon: UserIcon },
+        ]
+      : [
+          { to: '/resumen', label: 'Resumen', icon: LayoutDashboard },
+          { to: '/carteles', label: 'Carteles', icon: QrCode },
+          { to: '/canales', label: 'Canales', icon: Share2 },
+          { to: '/reportes', label: 'Reportes', icon: FileText },
+          { to: '/cuenta', label: 'Cuenta', icon: UserIcon },
+        ];
 
   return (
-    <div className={`theme-panel tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
-      {/* Aviso de estado sin conexión */}
+    <div className="theme-panel pm-app-shell min-h-screen text-[#f1f1ee]">
       {isOffline && (
-        <div
-          role="status"
-          className="bg-rose-500/90 backdrop-blur-md text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm z-50 sticky top-0"
-        >
+        <div role="status" className="pm-offline-banner">
           <WifiOff className="w-3.5 h-3.5" />
-          <span>Sin conexión a internet. Mostrando datos disponibles en memoria.</span>
+          <span>Sin conexión. Mostrando los datos disponibles.</span>
         </div>
       )}
 
+      <aside className="pm-sidebar hidden md:flex">
+        <Link to="/" className="pm-brand" aria-label="Tábora Reviews, inicio">
+          <span className="pm-brand-mark"><i /></span>
+          <span><strong>tábora</strong><small>reviews</small></span>
+        </Link>
 
-
-      {/* 3. Estructura Aurora: Sidebar + Header + Área de Contenido */}
-      <div className="relative z-10 flex-1 flex flex-col md:flex-row max-w-[1536px] w-full mx-auto p-3 sm:p-5 md:p-6 gap-6">
-        {/* Barra Lateral Izquierda Desktop (Aurora Sidebar Liquid Glass) */}
-        <aside className="tr-app-sidebar hidden md:flex flex-col w-64 py-5 px-3 shrink-0 aurora-sidebar-glass relative my-2 rounded-3xl">
-          {/* Logo y Encabezado de la Marca */}
-          <div className="px-3 pb-4 mb-2 border-b border-white/10 flex items-center gap-3">
-            <NavLink to="/" className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center border border-white/20 hover:bg-white/25 transition group shrink-0">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-white">
-                <path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7.5 0" />
-                <path d="M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7.5 0" opacity="0.6" />
-              </svg>
-            </NavLink>
-            <div className="min-w-0">
-              <span className="font-display font-bold text-white text-base tracking-tight block truncate">
-                Tábora Reviews
-              </span>
-              <span className="text-[10px] text-white/60 block truncate">
-                Tu reputación, en datos
-              </span>
-            </div>
+        <div className="pm-business-box">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="truncate">{tenant?.name || (isManufacturer ? 'Mi taller' : 'Mi comercio')}</strong>
+            <span className="pm-role-tag">{isAdmin ? 'Admin' : isManufacturer ? 'Fabricante' : 'Comercio'}</span>
           </div>
-
-          {isBusiness && (
-            <Link to="/precios" className={`panel-plan-card ${isProPlan ? 'panel-plan-card-pro' : 'panel-plan-card-free'}`}>
-              <span>Tu plan</span>
-              <strong>{isProPlan ? 'Pro' : 'Gratis'}</strong>
-              <small>{isProPlan ? 'Todas las herramientas habilitadas' : 'Estadísticas básicas y carteles'}</small>
-              {!isProPlan && <span className="panel-plan-link">Conocer Pro <ArrowRight className="w-3 h-3" /></span>}
-            </Link>
+          <small className="block truncate">{user?.name || user?.email || 'Cuenta activa'}</small>
+          {tenantOptions.length > 1 && (
+            <label className="pm-tenant-select">
+              <span className="sr-only">Comercio activo</span>
+              <Building2 className="w-3.5 h-3.5" />
+              <select
+                aria-label="Cambiar comercio activo"
+                value={tenant?.id || ''}
+                disabled={isSwitchingTenant}
+                onChange={(event) => void handleTenantChange(event.target.value)}
+              >
+                {tenantOptions.map((option) => (
+                  <option key={option.id} value={option.id}>{option.name}</option>
+                ))}
+              </select>
+              {isSwitchingTenant && <span className="text-[10px]">…</span>}
+            </label>
           )}
-
-          {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
-          <nav className="flex flex-col gap-1 w-full overflow-y-auto flex-1 pr-1 custom-scrollbar">
-            {isAdmin ? (
-              <>
-                <NavLink
-                  to="/admin"
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <Shield className="w-4 h-4 text-purple-300 shrink-0" />
-                  <span className="truncate">Panel Super Admin</span>
-                </NavLink>
-
-                <NavLink
-                  to="/status"
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <Activity className="w-4 h-4 text-blue-300 shrink-0" />
-                  <span className="truncate">Estado del Sistema</span>
-                </NavLink>
-
-                <NavLink
-                  to="/ui"
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="truncate">Galería UI</span>
-                </NavLink>
-              </>
-            ) : isManufacturer ? (
-              <>
-                {[
-                  { id: 'tablero', label: 'Tablero', icon: LayoutDashboard, path: '/fabricante?tab=tablero' },
-                  { id: 'carteles', label: 'Carteles', icon: QrCode, path: '/fabricante?tab=carteles' },
-                  { id: 'negocios', label: 'Comercios', icon: Store, path: '/fabricante?tab=negocios' },
-                  { id: 'kit_impresion', label: 'Kit de impresión', icon: Printer, path: '/fabricante?tab=kit_impresion' },
-                  { id: 'reposiciones', label: 'Reposiciones', icon: RotateCcw, path: '/fabricante?tab=reposiciones' },
-                  { id: 'equipo', label: 'Equipo del Taller', icon: Users, path: '/fabricante?tab=equipo' },
-                  { id: 'plan_facturacion', label: 'Plan y cupo', icon: CreditCard, path: '/fabricante?tab=plan_facturacion' },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const currentParams = new URLSearchParams(location.search);
-                  const activeTabParam = currentParams.get('tab') || 'tablero';
-                  const isActive = location.pathname.startsWith('/fabricante') && activeTabParam === item.id;
-
-                  return (
-                    <NavLink
-                      key={item.id}
-                      to={item.path}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                        isActive
-                          ? 'bg-white text-slate-950 font-bold shadow-md'
-                          : 'text-white/70 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </div>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                    </NavLink>
-                  );
-                })}
-              </>
-            ) : (
-              <>
-                <NavLink
-                  to="/resumen"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <LayoutDashboard className="w-4 h-4 text-blue-300 shrink-0" />
-                    <span className="truncate">Resumen</span>
-                  </div>
-                  {location.pathname === '/resumen' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
-
-                <NavLink
-                  to="/carteles"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <QrCode className="w-4 h-4 text-indigo-300 shrink-0" />
-                    <span className="truncate">Mis Carteles</span>
-                  </div>
-                  {location.pathname === '/carteles' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
-
-                <NavLink
-                  to="/canales"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Share2 className="w-4 h-4 text-cyan-300 shrink-0" />
-                    <span className="truncate">Canales</span>
-                  </div>
-                  {location.pathname === '/canales' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
-
-                <NavLink
-                  to="/reportes"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <FileText className="w-4 h-4 text-emerald-300 shrink-0" />
-                    <span className="truncate">Reportes</span>
-                  </div>
-                  {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
-
-                {tenant?.plan === 'pro' && (
-                  <NavLink
-                    to="/equipo"
-                    className={({ isActive }) =>
-                      `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                        isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                      }`
-                    }
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Users className="w-4 h-4 text-purple-300 shrink-0" />
-                      <span className="truncate">Equipo</span>
-                    </div>
-                    {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                  </NavLink>
-                )}
-              </>
-            )}
-
-            <div className="my-2 border-t border-white/10 pt-2" />
-
-            <NavLink
-              to="/cuenta"
-              className={({ isActive }) =>
-                `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                  isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                }`
-              }
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Settings className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isManufacturer ? 'Mi Cuenta y Red' : 'Mi Cuenta'}</span>
-              </div>
-              {location.pathname === '/cuenta' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-            </NavLink>
-          </nav>
-
-          {/* Botón de Salir al Fondo */}
-          <div className="pt-3 border-t border-white/10 mt-auto">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs text-white/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition cursor-pointer font-medium"
-            >
-              <LogOut className="w-4 h-4 shrink-0" />
-              <span>Cerrar sesión</span>
-            </button>
-          </div>
-        </aside>
-
-        {/* Contenido Principal con Header Flotante */}
-        <div className="tr-app-content flex-1 flex flex-col gap-6">
-          {/* Header Superior Aurora Liquid Glass */}
-          <header className="flex items-center justify-between py-2 px-1 flex-wrap gap-3">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-display">
-                {(() => {
-                  if (location.pathname === '/resumen') return 'Resumen';
-                  if (location.pathname === '/carteles') return 'Mis Carteles';
-                  if (location.pathname === '/canales') return 'Canales';
-                  if (location.pathname === '/reportes') return 'Reportes';
-                  if (location.pathname === '/equipo') return 'Equipo';
-                  if (location.pathname.startsWith('/fabricante')) {
-                    const tab = new URLSearchParams(location.search).get('tab');
-                    if (tab === 'carteles') return 'Carteles';
-                    if (tab === 'negocios') return 'Comercios';
-                    if (tab === 'kit_impresion') return 'Kit de Impresión';
-                    if (tab === 'reposiciones') return 'Reposiciones';
-                    if (tab === 'equipo') return 'Equipo del Taller';
-                    if (tab === 'plan_facturacion') return 'Plan y Facturación';
-                    return 'Panel de Fabricante';
-                  }
-                  if (location.pathname === '/admin') return 'Super Admin';
-                  if (location.pathname === '/cuenta') return 'Mi Cuenta';
-                  return 'Tábora Reviews';
-                })()}
-              </h1>
-            </div>
-
-            {/* Perfil y Avatar (La selección de acento de marca se encuentra en /cuenta según especificación) */}
-            <div className="flex items-center gap-2.5">
-              {tenantOptions.length > 1 && (
-                <label className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80">
-                  <Building2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sr-only">Comercio activo</span>
-                  <select
-                    aria-label="Cambiar comercio activo"
-                    value={tenant?.id || ''}
-                    disabled={isSwitchingTenant}
-                    onChange={(event) => void handleTenantChange(event.target.value)}
-                    className="max-w-[170px] bg-transparent text-xs text-white outline-none disabled:opacity-50 [&>option]:bg-slate-900"
-                  >
-                    {tenantOptions.map((option) => (
-                      <option key={option.id} value={option.id}>{option.name}</option>
-                    ))}
-                  </select>
-                  {isSwitchingTenant && <span className="text-[10px] text-white/50">Cambiando…</span>}
-                </label>
-              )}
-              <NavLink
-                to="/cuenta"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white/80 transition"
-                title="Configuración de cuenta y colores"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Configuración</span>
-              </NavLink>
-
-              {/* Avatar Photo Requerido */}
-              <Popover
-                trigger={
-                  <button
-                    type="button"
-                    aria-label="Perfil"
-                    className="flex items-center gap-2 p-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 cursor-pointer transition"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-400 flex items-center justify-center font-bold text-xs text-white uppercase">
-                      {user?.name?.charAt(0) || 'U'}
-                    </div>
-                  </button>
-                }
-              >
-                <div className="p-3 w-56 space-y-2 bg-[rgba(10,18,32,0.96)] border border-white/20 rounded-2xl shadow-xl text-white">
-                  <div className="border-b border-white/10 pb-2">
-                    <p className="font-semibold text-xs text-white truncate">{user?.name}</p>
-                    <p className="text-[10px] text-white/60 truncate">{user?.email}</p>
-                    <span className="inline-block mt-1 text-[9px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-white/70">
-                      {isAdmin ? 'Super Admin' : isManufacturer ? 'Fabricante' : 'Negocio'}
-                    </span>
-                  </div>
-                  <NavLink
-                    to="/cuenta"
-                    className="flex items-center gap-2 p-2 rounded-xl text-xs text-white/80 hover:text-white hover:bg-white/10 transition"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    <span>Mi cuenta</span>
-                  </NavLink>
-                  {isAdmin && (
-                    <NavLink
-                      to="/status"
-                      className="flex items-center gap-2 p-2 rounded-xl text-xs text-white/80 hover:text-white hover:bg-white/10 transition"
-                    >
-                      <Activity className="w-3.5 h-3.5" />
-                      <span>Estado del sistema</span>
-                    </NavLink>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-2 p-2 rounded-xl text-xs text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 transition cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Cerrar sesión</span>
-                  </button>
-                </div>
-              </Popover>
-            </div>
-          </header>
-
-          {/* Enrutamiento de Vistas (Outlet) */}
-          <main className="flex-1 pb-24 md:pb-6">
-            <Outlet />
-          </main>
         </div>
+
+        {isBusiness && (
+          <Link to="/precios" className={'pm-plan-card ' + (isProPlan ? 'pm-plan-pro' : 'pm-plan-free')}>
+            <span>Tu plan</span>
+            <strong>{isProPlan ? 'Pro' : 'Gratis'}</strong>
+            <small>{isProPlan ? 'Herramientas habilitadas' : 'Estadísticas básicas y carteles'}</small>
+            {!isProPlan && <span className="pm-plan-link">Conocer Pro <ArrowRight className="w-3 h-3" /></span>}
+          </Link>
+        )}
+
+        <nav className="pm-sidebar-nav" aria-label="Navegación principal">
+          {isAdmin ? (
+            <>
+              <NavLink to="/admin" className={navClass}><Shield /><span>Super Admin</span></NavLink>
+              <NavLink to="/status" className={navClass}><Activity /><span>Estado del sistema</span></NavLink>
+              <NavLink to="/ui" className={navClass}><Sparkles /><span>Galería UI</span></NavLink>
+            </>
+          ) : isManufacturer ? (
+            manufacturerItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname.startsWith('/fabricante') && activeManufacturerTab === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  to={'/fabricante?tab=' + item.id}
+                  className={'pm-nav-link' + (active ? ' is-active' : '')}
+                >
+                  <Icon /><span>{item.label}</span>
+                </Link>
+              );
+            })
+          ) : (
+            <>
+              <NavLink to="/resumen" className={navClass}><LayoutDashboard /><span>Resumen</span></NavLink>
+              <NavLink to="/carteles" className={navClass}><QrCode /><span>Mis carteles</span></NavLink>
+              <NavLink to="/canales" className={navClass}><Share2 /><span>Canales</span></NavLink>
+              <NavLink to="/reportes" className={navClass}><FileText /><span>Reportes</span></NavLink>
+              {isProPlan && <NavLink to="/equipo" className={navClass}><Users /><span>Equipo</span></NavLink>}
+            </>
+          )}
+          <div className="pm-nav-separator" />
+          <NavLink to="/cuenta" className={navClass}><Settings /><span>{isManufacturer ? 'Mi cuenta y red' : 'Mi cuenta'}</span></NavLink>
+        </nav>
+
+        <div className="pm-sidebar-footer">
+          <button type="button" onClick={handleLogout}><LogOut /><span>Cerrar sesión</span></button>
+        </div>
+      </aside>
+
+      <div className="pm-main-column">
+        <header className="pm-mobile-header md:hidden">
+          <Link to="/" className="pm-brand" aria-label="Tábora Reviews, inicio">
+            <span className="pm-brand-mark"><i /></span>
+            <span><strong>tábora</strong><small>reviews</small></span>
+          </Link>
+          <span className="pm-mobile-user">{user?.name?.trim().charAt(0) || 'U'}</span>
+        </header>
+
+        <main className="pm-main-content">
+          <Outlet />
+        </main>
       </div>
 
-      {/* 4. Dock Inferior en Dispositivos Móviles (Mobile Glass Dock en Negro Claro) */}
-      <nav className="md:hidden fixed bottom-3 left-4 right-4 z-40 py-2.5 px-6 flex items-center justify-around shadow-2xl rounded-2xl bg-[#14161f]/95 border border-white/10 backdrop-blur-xl">
-        {isAdmin ? (
-          <>
-
-            <NavLink
-              to="/status"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white' : 'text-white/60'
-                }`
-              }
-            >
-              <Activity className="w-5 h-5 text-blue-300" />
-              <span className="text-[10px]">Status</span>
+      <nav className="pm-mobile-nav md:hidden" aria-label="Navegación móvil">
+        {mobileItems.map((item) => {
+          const Icon = item.icon;
+          const active = item.to === '/fabricante'
+            ? location.pathname.startsWith('/fabricante')
+            : location.pathname === item.to;
+          return (
+            <NavLink key={item.to} to={item.to} className={'pm-mobile-nav-item' + (active ? ' is-active' : '')}>
+              <Icon />
+              <span>{item.label}</span>
             </NavLink>
-
-            <NavLink
-              to="/ui"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white' : 'text-white/60'
-                }`
-              }
-            >
-              <Sparkles className="w-5 h-5 text-amber-300" />
-              <span className="text-[10px]">UI</span>
-            </NavLink>
-
-            <NavLink
-              to="/cuenta"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white' : 'text-white/60'
-                }`
-              }
-            >
-              <UserIcon className="w-5 h-5" />
-              <span className="text-[10px]">Cuenta</span>
-            </NavLink>
-          </>
-        ) : isManufacturer ? (
-          <>
-            <NavLink
-              to="/fabricante"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white' : 'text-white/60'
-                }`
-              }
-            >
-              <Building2 className="w-5 h-5 text-amber-300" />
-              <span className="text-[10px]">Taller</span>
-            </NavLink>
-
-            <NavLink
-              to="/cuenta"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white' : 'text-white/60'
-                }`
-              }
-            >
-              <UserIcon className="w-5 h-5" />
-              <span className="text-[10px]">Cuenta</span>
-            </NavLink>
-          </>
-        ) : (
-          <>
-            <NavLink
-              to="/resumen"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white font-bold' : 'text-white/60'
-                }`
-              }
-            >
-              <LayoutDashboard className="w-5 h-5 text-blue-300" />
-              <span className="text-[10px]">Resumen</span>
-            </NavLink>
-
-            <NavLink
-              to="/carteles"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white font-bold' : 'text-white/60'
-                }`
-              }
-            >
-              <QrCode className="w-5 h-5 text-indigo-300" />
-              <span className="text-[10px]">Mis Carteles</span>
-            </NavLink>
-
-            <NavLink
-              to="/canales"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white font-bold' : 'text-white/60'
-                }`
-              }
-            >
-              <Share2 className="w-5 h-5 text-cyan-300" />
-              <span className="text-[10px]">Canales</span>
-            </NavLink>
-
-            <NavLink
-              to="/reportes"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white font-bold' : 'text-white/60'
-                }`
-              }
-            >
-              <FileText className="w-5 h-5 text-emerald-300" />
-              <span className="text-[10px]">Reportes</span>
-            </NavLink>
-
-            <NavLink
-              to="/cuenta"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 ${
-                  isActive ? 'text-white font-bold' : 'text-white/60'
-                }`
-              }
-            >
-              <UserIcon className="w-5 h-5" />
-              <span className="text-[10px]">Cuenta</span>
-            </NavLink>
-          </>
-        )}
+          );
+        })}
       </nav>
-
     </div>
   );
 };
