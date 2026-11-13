@@ -15,7 +15,6 @@ import {
   UserRole,
   Cartel,
   Scan,
-  ScanTelemetry,
   Alert,
   Report,
   StatsSummary,
