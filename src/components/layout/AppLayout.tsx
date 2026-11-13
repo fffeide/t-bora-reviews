@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   QrCode,
   FileText,
-  User as UserIcon,
   LogOut,
   Building2,
   Sparkles,
@@ -29,7 +28,6 @@ import {
   Store,
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { UserRole } from '../../api/types';
 import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
 import { hasProAccess } from '../../lib/planAccess';
