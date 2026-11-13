@@ -5,6 +5,7 @@ import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AppLayout } from './components/layout/AppLayout';
 import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
+import { ProPlanRoute } from './components/auth/ProPlanRoute';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { CookieBanner } from './features/public/CookieBanner';
 
@@ -69,7 +70,9 @@ export default function App() {
                   <Route path="/carteles" element={<CartelesView />} />
                   <Route path="/canales" element={<ChannelsView />} />
                   <Route path="/reportes" element={<ReportsView />} />
-                  <Route path="/equipo" element={<StaffView />} />
+                  <Route element={<ProPlanRoute />}>
+                    <Route path="/equipo" element={<StaffView />} />
+                  </Route>
                 </Route>
 
                 {/* 2. Panel de Fabricante (Exclusivo imprentas y talleres) */}
