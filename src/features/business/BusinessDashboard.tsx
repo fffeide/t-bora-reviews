@@ -53,10 +53,15 @@ export const BusinessDashboard: React.FC = () => {
     enabled: isPaidPlan,
   });
 
-  const days = stats?.scansByDay || [];
-  const maxScans = Math.max(1, ...days.map((day) => day.total));
-  const todayScans = days[days.length - 1]?.total || 0;
-  const previousScans = days[days.length - 2]?.total || 0;
+  const sourceDays = stats?.scansByDay || [];
+  const chartDays = Array.from({ length: range }, (_, index) => {
+    const date = new Date(Date.now() - (range - 1 - index) * 86400000).toISOString().slice(0, 10);
+    const total = sourceDays.find((day) => day.date === date)?.total || 0;
+    return { date, total, label: new Date(`${date}T00:00:00Z`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }) };
+  });
+  const maxScans = Math.max(1, ...chartDays.map((day) => day.total));
+  const todayScans = chartDays[chartDays.length - 1]?.total || 0;
+  const previousScans = chartDays[chartDays.length - 2]?.total || 0;
   const trend = previousScans > 0 ? Math.round(((todayScans - previousScans) / previousScans) * 100) : null;
   const qrPercent = stats && stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
   const lifetimeScans = carteles?.reduce((total, cartel) => total + Number(cartel.scansCount || 0), 0) || 0;
@@ -189,10 +194,10 @@ export const BusinessDashboard: React.FC = () => {
         <Card className="prototype-panel prototype-chart-panel">
           <div className="prototype-panel-heading"><div><h2>Toques por día</h2><p>Interacciones reales registradas en tus carteles.</p></div><span className="prototype-live-dot"><span /> En vivo</span></div>
           <div className="prototype-bars" role="img" aria-label={`Gráfico de ${days.length} días de actividad`}>
-            {days.map((day, index) => <div className="prototype-bar-column" key={`${day.date}-${index}`} title={`${day.date}: ${day.total} toques`}>
+            {chartDays.map((day, index) => <div className="prototype-bar-column" key={`${day.date}-${index}`} title={`${day.date}: ${day.total} toques`}>
               <strong>{day.total > 0 ? formatNumber(day.total) : ''}</strong>
               <i style={{height:`${Math.max(day.total > 0 ? 5 : 1, day.total / maxScans * 100)}%`}} />
-              <small>{day.date}</small>
+              <small>{range === 7 || index % 5 === 0 ? day.label : ''}</small>
             </div>)}
           </div>
         </Card>
