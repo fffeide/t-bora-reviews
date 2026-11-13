@@ -50,12 +50,9 @@ export const AppLayout: React.FC = () => {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
 
-  const isQaSimulating = typeof window !== 'undefined' && sessionStorage.getItem('toque_qa_simulation') === 'true';
-
   const handleReturnToSuperAdmin = async () => {
     setIsSwitchingRole(true);
     try {
-      sessionStorage.removeItem('toque_qa_simulation');
       await switchRole('platform_admin');
       success('Modo Administrador', 'Has vuelto al panel central Super Admin.');
       navigate('/admin');
@@ -80,7 +77,6 @@ export const AppLayout: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      sessionStorage.removeItem('toque_qa_simulation');
       await logout();
       success('Sesión finalizada', 'Has cerrado sesión correctamente.');
       navigate('/login');
