@@ -26,11 +26,3 @@
 .pm-kpi-hint{font-size:10px;color:#777773;margin-top:3px}
 @media(max-width:900px){.pm-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.pm-kpi-grid{gap:8px}.pm-kpi{padding:13px;border-radius:16px}.pm-kpi-value{font-size:23px}}
-
-.panel-plan-card{display:grid;gap:4px;margin:0 2px 14px;padding:13px 14px;border-radius:16px;border:1px solid #343438;text-decoration:none;overflow:hidden;position:relative}
-.panel-plan-card>span:first-child{font:700 9px 'JetBrains Mono',monospace;letter-spacing:.13em;text-transform:uppercase;color:#bcbcbc}
-.panel-plan-card>strong{font:800 19px Sora,sans-serif;color:#fff;line-height:1.2}
-.panel-plan-card>small{font-size:10px;color:#d0d0d0}
-.panel-plan-card-free{background:linear-gradient(120deg,#26233c 0%,#171d35 38%,#173039 72%,#173a30 100%)}
-.panel-plan-card-pro{background:linear-gradient(120deg,#2b2850 0%,#233b62 35%,#24545d 68%,#24523b 100%)}
-.panel-plan-link{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10px;font-weight:800;color:#dbe0ff}
