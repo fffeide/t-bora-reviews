@@ -42,7 +42,7 @@ export const AppLayout: React.FC = () => {
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
-  const hasProPlan = hasProPlan && (!tenant.trialEndsAt || new Date(tenant.trialEndsAt).getTime() > Date.now());
+  const hasProPlan = hasProAccess(tenant);
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
