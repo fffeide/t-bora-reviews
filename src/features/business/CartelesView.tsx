@@ -3,7 +3,7 @@
  * Glosario: Cartel, Escaneo, Reemplazo.
  * Lista y tarjetas con estado (activo / silencioso / con problema con ícono + texto, zero-pill discipline),
  * último escaneo, escaneos del mes, desglose NFC vs QR.
- * Acciones: Probar, Descargar QR, Ver detalle, Reemplazar (hoja con motivo).
+ * Acciones: Descargar QR, Ver detalle, Reemplazar (hoja con motivo).
  * Papelera de 30 días con acción directa "Deshacer".
  */
 
@@ -28,7 +28,6 @@ import { formatDateTime, formatRelativeTime, formatNumber } from '../../lib/form
 import { getNfcUrl, getQrUrl, getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 import { CartelDetailModal } from './CartelDetailModal';
 import { ReplaceCartelSheet } from './ReplaceCartelSheet';
-import { TestCartelModal } from './TestCartelModal';
 import {
   QrCode,
   Plus,
@@ -64,7 +63,6 @@ export const CartelesView: React.FC = () => {
   const [detailCartelTarget, setDetailCartelTarget] = useState<Cartel | null>(null);
   const [replaceCartelTarget, setReplaceCartelTarget] = useState<Cartel | null>(null);
   const [quickQrCartel, setQuickQrCartel] = useState<Cartel | null>(null);
-  const [testModalCartel, setTestModalCartel] = useState<Cartel | null>(null);
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
   const [claimInput, setClaimInput] = useState('');
   const [isClaiming, setIsClaiming] = useState(false);
@@ -530,16 +528,6 @@ export const CartelesView: React.FC = () => {
           onClose={() => setReplaceCartelTarget(null)}
           cartel={replaceCartelTarget}
           onSuccess={refetch}
-        />
-      )}
-
-      {/* MODAL DE PROBAR CARTEL RÁPIDO */}
-      {testModalCartel && (
-        <TestCartelModal
-          isOpen={!!testModalCartel}
-          onClose={() => setTestModalCartel(null)}
-          carteles={[testModalCartel]}
-          onScanRecorded={refetch}
         />
       )}
 
