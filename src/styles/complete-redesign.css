@@ -238,3 +238,25 @@ button,input,select,textarea{font:inherit}
 @media(max-width:900px){.tr-app-shell>.relative.z-10.flex-1{display:block!important;padding:12px!important}.tr-app-sidebar{display:none!important}.tr-app-content{padding:12px 4px 92px!important}.tr-app-content>header{padding:6px 4px 14px!important}.tr-app-content>main{padding:6px 4px 84px!important}.tr-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.tr-dashboard{gap:10px}.tr-hero-card{padding:15px;border-radius:18px}.tr-hero-number-row>strong{font-size:50px}.tr-hero-pills span{font-size:10px}.tr-metric-card{padding:13px}.tr-metric-card strong{font-size:23px}.tr-panel-card{padding:15px}.tr-bar-chart{gap:5px;height:140px}.tr-chart-day small{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.tr-dashboard *{animation:none!important;transition:none!important}}
+
+/* Alturas discretas del gráfico: CSP estricto, sin estilos inline */
+.tr-chart-bar-5{height:5%}
+.tr-chart-bar-10{height:10%}
+.tr-chart-bar-15{height:15%}
+.tr-chart-bar-20{height:20%}
+.tr-chart-bar-25{height:25%}
+.tr-chart-bar-30{height:30%}
+.tr-chart-bar-35{height:35%}
+.tr-chart-bar-40{height:40%}
+.tr-chart-bar-45{height:45%}
+.tr-chart-bar-50{height:50%}
+.tr-chart-bar-55{height:55%}
+.tr-chart-bar-60{height:60%}
+.tr-chart-bar-65{height:65%}
+.tr-chart-bar-70{height:70%}
+.tr-chart-bar-75{height:75%}
+.tr-chart-bar-80{height:80%}
+.tr-chart-bar-85{height:85%}
+.tr-chart-bar-90{height:90%}
+.tr-chart-bar-95{height:95%}
+.tr-chart-bar-100{height:100%}
