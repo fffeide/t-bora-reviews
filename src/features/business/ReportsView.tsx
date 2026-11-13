@@ -40,7 +40,6 @@ export const ReportsView: React.FC = () => {
   const {
     data: weeklyPreview,
     isLoading: isLoadingWeekly,
-    refetch: refetchWeekly,
   } = useDataQuery<WeeklyReportPreview>({
     queryFn: () => api.getWeeklyReportPreview(businessId),
     enabled: isPaidPlan,
@@ -77,14 +76,14 @@ export const ReportsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Cabecera y botón de configuración */}
+      {/* Cabecera de reportes */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-headline font-bold text-white tracking-tight">
             Reportes
           </h1>
           <p className="text-xs text-white/70 mt-0.5">
-            Resumen semanal condensado y rendimiento histórico mensual.
+            {isPaidPlan ? 'Resumen semanal y rendimiento histórico mensual.' : 'Rendimiento histórico mensual.'}
           </p>
         </div>
       </div>
