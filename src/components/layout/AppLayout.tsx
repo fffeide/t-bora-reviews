@@ -41,25 +41,13 @@ import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
 
 export const AppLayout: React.FC = () => {
-  const { user, tenant, tenantOptions, switchTenant, logout, switchRole } = useAuth();
+  const { user, tenant, tenantOptions, switchTenant, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: toastError } = useToast();
-  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
-
-  const handleReturnToSuperAdmin = async () => {
-    setIsSwitchingRole(true);
-    try {
-      await switchRole('platform_admin');
-      success('Modo Administrador', 'Has vuelto al panel central Super Admin.');
-      navigate('/admin');
-    } finally {
-      setIsSwitchingRole(false);
-    }
-  };
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
