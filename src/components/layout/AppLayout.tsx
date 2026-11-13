@@ -35,6 +35,7 @@ import {
   CreditCard,
   Store,
   Globe,
+  ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { UserRole } from '../../api/types';
