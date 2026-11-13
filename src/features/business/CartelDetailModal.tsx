@@ -24,7 +24,6 @@ import {
   Clock,
   Calendar,
   MapPin,
-  ExternalLink,
   Download,
   Copy,
   Check,
