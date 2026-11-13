@@ -614,52 +614,6 @@ export const CartelesView: React.FC = () => {
         </form>
       </Sheet>
 
-      {/* MODAL VINCULAR CARTEL */}
-      <Dialog
-        isOpen={isClaimModalOpen}
-        onClose={() => setIsClaimModalOpen(false)}
-        title="Vincular Cartel Físico"
-        size="sm"
-      >
-        <form onSubmit={handleClaimCartel} className="space-y-4 pt-1">
-          <p className="text-xs text-white/70 leading-relaxed">
-            Ingresá el código corto del cartel (ejemplo: <span className="font-mono text-cyan-300">TQ-4829</span> o <span className="font-mono text-cyan-300">7x8pq</span>) o pegá el link de Google Maps que tu fabricante utilizó para generar el soporte.
-          </p>
-
-          <div>
-            <label className="block text-xs font-medium text-white/90 mb-1">
-              Código del cartel o link de Google Maps *
-            </label>
-            <input
-              type="text"
-              required
-              value={claimInput}
-              onChange={(e) => setClaimInput(e.target.value)}
-              placeholder="TQ-4829 o https://..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/20 text-white placeholder-white/30 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400 font-mono"
-            />
-          </div>
-
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setIsClaimModalOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isClaiming}
-              className="bg-white text-slate-900 hover:bg-slate-100 font-semibold"
-            >
-              Vincular cartel
-            </Button>
-          </div>
-        </form>
-      </Dialog>
-
       {/* MODAL SOLICITAR CARTEL AL FABRICANTE */}
       <Dialog
         isOpen={isRequestModalOpen}
