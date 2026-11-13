@@ -86,7 +86,7 @@
 .pm-alert p { margin-top: 2px; color: #c7c0b2; font-size: 11px; }
 .pm-text-action { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--pm-accent); text-decoration: none; font-size: 11px; font-weight: 800; cursor: pointer; }
 .pm-text-action svg,.pm-primary-link svg { width: 14px; height: 14px; }
-.pm-chart-bars { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding-top: 8px; }
+.pm-chart-svg-wrap { height: 150px; width: 100%; padding-top: 8px; }\n.pm-chart-svg { display: block; width: 100%; height: 100%; overflow: visible; }\n.pm-chart-bar { fill: #bec8ff; transition: opacity .2s; }\n.pm-chart-bar:nth-child(2n) { fill: #aab6ff; }\n.pm-chart-bar:hover { fill: #5ed3e6; }\n.pm-chart-labels { display: flex; gap: 0; margin-top: 7px; }\n.pm-chart-labels small { flex: 1; text-align: center; color: var(--pm-muted); font-size: 9px; white-space: nowrap; }
 .pm-chart-column { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; }
 .pm-chart-column strong { color: var(--pm-muted); font: 500 10px 'JetBrains Mono',monospace; }
 .pm-chart-track { width: 100%; max-width: 42px; height: 112px; display: flex; align-items: flex-end; border-radius: 8px 8px 3px 3px; overflow: hidden; background: var(--pm-card-2); }
@@ -148,7 +148,7 @@
   .pm-kpi { padding: 14px; border-radius: 17px; }
   .pm-kpi-value { font-size: 24px; }
   .pm-card { padding: 16px; border-radius: 18px; }
-  .pm-chart-bars { gap: 5px; }
+
 }
 @media (max-width: 520px) {
   .pm-main-content { padding: 18px 13px 104px; }
