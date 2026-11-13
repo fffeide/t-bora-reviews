@@ -299,7 +299,7 @@ export const BusinessDashboard: React.FC = () => {
 
   const activeDayData = last7Days[selectedDayIdx] || last7Days[last7Days.length - 1];
   const businessName = tenant?.name || 'tu comercio';
-  const firstName = user?.name?.trim().split(/\\s+/)[0] || '¡hola!';
+  const firstName = user?.name?.trim().split(/\s+/)[0] || '¡hola!';
   const chartMax = Math.max(...last7Days.map((day) => day.total), 1);
 
   return (
