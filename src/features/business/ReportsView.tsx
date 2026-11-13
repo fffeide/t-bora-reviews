@@ -15,30 +15,22 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Dialog } from '../../components/ui/Dialog';
-import { Input } from '../../components/ui/Input';
 import { formatNumber } from '../../lib/formatters';
 import { useToast } from '../../components/ui/Toast';
 import {
   FileText,
   Download,
   Printer,
-  Sparkles,
-  Smartphone,
-  QrCode,
-  Calendar,
-  Settings,
 } from 'lucide-react';
 
 export const ReportsView: React.FC = () => {
   const { tenant } = useAuth();
-  const { success, error: toastError } = useToast();
+  const { success } = useToast();
   const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
 
   const [selectedReportForPdf, setSelectedReportForPdf] = useState<Report | null>(null);
 
-  // Configuración de reportes
-
-  // 2. Historial de reportes mensuales
+  // Historial de reportes mensuales
   const {
     data: reports,
     isLoading: isLoadingReports,
