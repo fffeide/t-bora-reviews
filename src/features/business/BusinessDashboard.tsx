@@ -312,6 +312,7 @@ export const BusinessDashboard: React.FC = () => {
             Actividad en tiempo real de tus carteles físicos.
           </p>
         </div>
+      </div>
 
       <ReviewsKpiRow summary={stats} />
 
