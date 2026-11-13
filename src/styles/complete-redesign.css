@@ -180,8 +180,8 @@ button,input,select,textarea{font:inherit}
 .tr-app-content>header{border-bottom:1px solid #242426;padding:10px 4px 16px!important}
 .tr-app-content>header h1{font-family:Sora,sans-serif!important;font-size:24px!important;letter-spacing:-.03em!important}
 .tr-app-content>main{padding:8px 4px 80px!important}
-.tr-app-shell>nav.md\\:hidden{background:#0b0b0cf5!important;border:1px solid #242426!important;border-radius:17px!important;backdrop-filter:blur(18px)!important}
-.tr-app-shell>nav.md\\:hidden a[aria-current="page"]{background:#bec8ff!important;color:#0c0c0c!important}
+.tr-app-shell>nav.md\:hidden{background:#0b0b0cf5!important;border:1px solid #242426!important;border-radius:17px!important;backdrop-filter:blur(18px)!important}
+.tr-app-shell>nav.md\:hidden a[aria-current="page"]{background:#bec8ff!important;color:#0c0c0c!important}
 .tr-dashboard{display:grid;gap:14px;max-width:1120px;animation:tr-in .35s ease both}
 .tr-page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:2px 0 4px}
 .tr-eyebrow{font:700 10px/1.3 'JetBrains Mono',monospace;letter-spacing:.12em;color:#9c9c98;margin:0 0 7px}
