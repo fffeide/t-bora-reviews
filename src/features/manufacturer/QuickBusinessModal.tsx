@@ -16,7 +16,6 @@ import { api, Tenant, Cartel } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import {
   Store,
-  ExternalLink,
   Check,
   Copy,
   Sparkles,
@@ -62,22 +61,6 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   const validation = validateGoogleReviewUrl(reviewUrl);
-
-  const handleTestReviewUrl = () => {
-    if (validation.isValid) {
-      window.open(reviewUrl, '_blank', 'noopener,noreferrer');
-      success('Enlace de reseñas probado', 'Se abrió la ficha de Google Maps.');
-    }
-  };
-
-  const handleReset = () => {
-    setName('');
-    setEmail('');
-    setPhone('');
-    setCategory('Gastronomía y Cafetería');
-    setReviewUrl('https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4');
-    setCreatedResult(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,7 +158,7 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
             </select>
           </div>
 
-          {/* Enlace de Google Reviews con botón de prueba */}
+          {/* Enlace de Google Reviews */}
           <div className="space-y-1.5 pt-1">
             <Input
               label="Enlace a ficha de Google Reviews"
@@ -183,22 +166,9 @@ export const QuickBusinessModal: React.FC<QuickBusinessModalProps> = ({
               onChange={(e) => setReviewUrl(e.target.value)}
               placeholder="https://search.google.com/local/writereview?placeid=..."
               error={validation.isValid ? undefined : validation.error}
-              helperText="El link que abre directamente la ventana de 5 estrellas en Google Maps"
+              helperText="El enlace que abre directamente la ficha de Google para dejar una reseña"
               required
             />
-
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleTestReviewUrl}
-                disabled={!validation.isValid}
-                icon={<ExternalLink className="w-3.5 h-3.5" />}
-              >
-                Probar enlace antes de guardar
-              </Button>
-            </div>
           </div>
 
           <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-end gap-2.5">
