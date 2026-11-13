@@ -123,10 +123,10 @@ export const RegisterView: React.FC = () => {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-[440px] space-y-5 py-6">
-        {/* Tarjeta de formulario real: el prototipo visual no sustituye el flujo de autenticación. */}
-        <Card className="p-6 sm:p-7 border-white/20 bg-[#111113] shadow-none relative overflow-hidden">
-          <div className="flex gap-1.5 mb-5" aria-label={`Paso ${visualStep} de 3`}>
+      <div className="tr-auth-content tr-register-content">
+        {/* Estructura React basada en el HTML; el registro conserva la API real. */}
+        <Card className="tr-register-card p-6 sm:p-7 border-white/20 bg-[#111113] shadow-none relative overflow-hidden">
+          <div className="tr-auth-steps flex gap-1.5 mb-5" aria-label={`Paso ${visualStep} de 3`}>
             {[1, 2, 3].map((stepNum) => (
               <div key={stepNum} className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${visualStep >= stepNum ? 'bg-gradient-to-r from-[#bec8ff] to-[#5ed3e6]' : 'bg-[#242426]'}`} />
             ))}
