@@ -252,20 +252,22 @@ export const AppLayout: React.FC = () => {
                   {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
 
-                <NavLink
-                  to="/equipo"
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Users className="w-4 h-4 text-purple-300 shrink-0" />
-                    <span className="truncate">Equipo</span>
-                  </div>
-                  {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
-                </NavLink>
+                {tenant?.plan === 'pro' && (
+                  <NavLink
+                    to="/equipo"
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                        isActive ? 'bg-white text-slate-950 font-bold shadow-md' : 'text-white/70 hover:text-white hover:bg-white/10'
+                      }`
+                    }
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Users className="w-4 h-4 text-purple-300 shrink-0" />
+                      <span className="truncate">Equipo</span>
+                    </div>
+                    {location.pathname === '/equipo' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                  </NavLink>
+                )}
               </>
             )}
 
