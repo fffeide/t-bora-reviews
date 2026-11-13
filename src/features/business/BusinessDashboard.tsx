@@ -46,6 +46,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ReviewsKpiRow } from '../../components/ui/KpiTile';
 
 interface CardConfig {
   id: 'scans_today' | 'scans_week' | 'active_carteles';
@@ -310,6 +311,8 @@ export const BusinessDashboard: React.FC = () => {
             Actividad en tiempo real de tus carteles físicos.
           </p>
         </div>
+
+      <ReviewsKpiRow summary={stats} />
 
       {/* 2. Alerta destacada (si hay cartel inactivo o algo que revisar) */}
       {prominentAlert && (
