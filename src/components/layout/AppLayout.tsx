@@ -41,28 +41,13 @@ import { Popover } from '../ui/Popover';
 import { useToast } from '../ui/Toast';
 
 export const AppLayout: React.FC = () => {
-  const { user, tenant, tenantOptions, switchTenant, logout, switchRole } = useAuth();
+  const { user, tenant, tenantOptions, switchTenant, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: toastError } = useToast();
-  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [panelBg, setPanelBg] = useState<'navy' | 'obsidian' | 'teal'>('navy');
-
-  const isQaSimulating = typeof window !== 'undefined' && sessionStorage.getItem('toque_qa_simulation') === 'true';
-
-  const handleReturnToSuperAdmin = async () => {
-    setIsSwitchingRole(true);
-    try {
-      sessionStorage.removeItem('toque_qa_simulation');
-      await switchRole('platform_admin');
-      success('Modo Administrador', 'Has vuelto al panel central Super Admin.');
-      navigate('/admin');
-    } finally {
-      setIsSwitchingRole(false);
-    }
-  };
 
   const handleTenantChange = async (tenantId: string) => {
     if (!tenantId || tenantId === tenant?.id) return;
@@ -80,7 +65,6 @@ export const AppLayout: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      sessionStorage.removeItem('toque_qa_simulation');
       await logout();
       success('Sesión finalizada', 'Has cerrado sesión correctamente.');
       navigate('/login');

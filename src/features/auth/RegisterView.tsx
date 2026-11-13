@@ -14,7 +14,6 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../../lib/authContext';
 import { AuthShell } from '../../components/layout/AuthShell';
-import { BrandLogo } from '../../components/ui/Avatar';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
@@ -51,6 +50,7 @@ export const RegisterView: React.FC = () => {
   const [activity, setActivity] = useState<ActivityType>(initialType);
   const [volume, setVolume] = useState('11-50');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const visualStep = step === 1 ? 1 : step <= 3 ? 2 : 3;
 
   // Errores paso 1
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -123,40 +123,14 @@ export const RegisterView: React.FC = () => {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-xl space-y-6 py-6">
-        {/* Cabecera con Logo y Progreso */}
-        <div className="text-center space-y-2">
-          <div className="flex justify-center mb-2">
-            <Link to="/" className="p-3 rounded-2xl bg-white/10 border border-white/20 hover:bg-white/15 transition group">
-              <BrandLogo showToqueBadge={false} />
-            </Link>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Creá tu cuenta en Tábora Reviews
-          </h1>
-          <p className="text-xs text-white/70 max-w-sm mx-auto">
-            Configurá tu acceso y empezá a medir toques y opiniones en tiempo real.
-          </p>
-
-          {/* Indicador de Pasos */}
-          <div className="flex items-center justify-center gap-2 pt-3">
-            {[1, 2, 3, 4].map((stepNum) => (
-              <div
-                key={stepNum}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  step === stepNum
-                    ? 'w-10 bg-white'
-                    : step > stepNum
-                    ? 'w-6 bg-emerald-400'
-                    : 'w-6 bg-white/20'
-                }`}
-              />
+      <div className="w-full max-w-[440px] space-y-5 py-6">
+        {/* Tarjeta de formulario real: el prototipo visual no sustituye el flujo de autenticación. */}
+        <Card className="p-6 sm:p-7 border-white/20 bg-[#111113] shadow-none relative overflow-hidden">
+          <div className="flex gap-1.5 mb-5" aria-label={`Paso ${visualStep} de 3`}>
+            {[1, 2, 3].map((stepNum) => (
+              <div key={stepNum} className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${visualStep >= stepNum ? 'bg-gradient-to-r from-[#bec8ff] to-[#5ed3e6]' : 'bg-[#242426]'}`} />
             ))}
           </div>
-        </div>
-
-        {/* Tarjeta de Formulario Multi-Paso con Animación */}
-        <Card className="p-6 sm:p-8 border-white/20 bg-[rgba(10,20,36,0.96)] backdrop-blur-2xl shadow-2xl relative overflow-hidden">
           <AnimatePresence mode="wait">
             {/* PASO 1: DATOS PERSONALES Y ACCESO */}
             {step === 1 && (
