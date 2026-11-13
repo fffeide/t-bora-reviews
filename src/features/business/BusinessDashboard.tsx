@@ -346,7 +346,7 @@ export const BusinessDashboard: React.FC = () => {
           {last7Days.map((day, index) => (
             <div className={index === selectedDayIdx ? 'tr-chart-day is-selected' : 'tr-chart-day'} key={day.date || index} onClick={() => setSelectedDayIdx(index)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedDayIdx(index); }}>
               <span className="tr-chart-value">{formatNumber(day.total)}</span>
-              <i style={{ height: `${Math.max(3, (day.total / chartMax) * 100)}%` }} />
+              <i className={`tr-chart-bar tr-chart-bar-${Math.min(100, Math.max(5, Math.round((day.total / chartMax) * 20) * 5))}`} />
               <small>{day.date}</small>
             </div>
           ))}
