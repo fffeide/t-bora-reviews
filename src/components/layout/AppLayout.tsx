@@ -113,7 +113,7 @@ export const AppLayout: React.FC = () => {
             <span className="block text-[10px] uppercase tracking-wider text-white/50 mb-1">Espacio activo</span>
             <strong className="block text-sm text-white truncate">{tenant?.name || 'Mi comercio'}</strong>
             <span className="block text-[11px] text-white/55 truncate">{user?.email || ''}</span>
-            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{tenant?.plan === 'free' ? 'Plan gratuito' : hasProPlan ? 'Plan Pro' : 'Tábora Reviews'}</span>
+            <span className="inline-flex mt-2 rounded-full px-2.5 py-1 text-[10px] font-semibold bg-[#f5b942]/10 text-[#f5b942] border border-[#f5b942]/25">{hasProPlan ? 'Plan Pro' : 'Plan gratuito'}</span>
           </div>
 
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
@@ -253,7 +253,7 @@ export const AppLayout: React.FC = () => {
                   {location.pathname === '/reportes' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                 </NavLink>
 
-                {tenant?.plan === 'pro' && (
+                {hasProPlan && (
                 <NavLink
                   to="/equipo"
                   className={({ isActive }) =>
