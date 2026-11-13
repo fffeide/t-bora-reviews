@@ -795,7 +795,7 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     phone: row.phone || '',
     suggestedMessage: row.phone
       ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o revisarlos, estamos para darles una mano.`
-      : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
+      : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o revisarlos, estamos para darles una mano.`,
   })));
 });
 
