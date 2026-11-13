@@ -77,9 +77,10 @@ export const AppLayout: React.FC = () => {
   const isManufacturer = user?.role === 'manufacturer_admin' || tenant?.type === 'manufacturer';
   const isAdmin = user?.role === 'platform_admin' || tenant?.type === 'platform';
   const isBusiness = !isManufacturer && !isAdmin;
+  const isProPlan = tenant?.plan === 'pro';
 
   return (
-    <div className={`tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
+    <div className={`theme-panel tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
       {/* 1. Aviso de Estado Sin Conexión */}
       {isOffline && (
         <div
@@ -114,6 +115,15 @@ export const AppLayout: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {isBusiness && (
+            <Link to="/precios" className={`panel-plan-card ${isProPlan ? 'panel-plan-card-pro' : 'panel-plan-card-free'}`}>
+              <span>Tu plan</span>
+              <strong>{isProPlan ? 'Pro' : 'Gratis'}</strong>
+              <small>{isProPlan ? 'Todas las herramientas habilitadas' : 'Estadísticas básicas y carteles'}</small>
+              {!isProPlan && <span className="panel-plan-link">Conocer Pro <ArrowRight className="w-3 h-3" /></span>}
+            </Link>
+          )}
 
           {/* Menú de Navegación Vertical con Todas las Secciones en la Barra Lateral */}
           <nav className="flex flex-col gap-1 w-full overflow-y-auto flex-1 pr-1 custom-scrollbar">
