@@ -78,7 +78,7 @@ export const AppLayout: React.FC = () => {
   const isBusiness = !isManufacturer && !isAdmin;
 
   return (
-    <div className={`aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
+    <div className={`tr-app-shell aurora-stage aurora-bg-${panelBg} min-h-screen text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white`}>
       {/* 1. Aviso de Estado Sin Conexión */}
       {isOffline && (
         <div
@@ -95,7 +95,7 @@ export const AppLayout: React.FC = () => {
       {/* 3. Estructura Aurora: Sidebar + Header + Área de Contenido */}
       <div className="relative z-10 flex-1 flex flex-col md:flex-row max-w-[1536px] w-full mx-auto p-3 sm:p-5 md:p-6 gap-6">
         {/* Barra Lateral Izquierda Desktop (Aurora Sidebar Liquid Glass) */}
-        <aside className="hidden md:flex flex-col w-64 py-5 px-3 shrink-0 aurora-sidebar-glass relative my-2 rounded-3xl">
+        <aside className="tr-app-sidebar hidden md:flex flex-col w-64 py-5 px-3 shrink-0 aurora-sidebar-glass relative my-2 rounded-3xl">
           {/* Logo y Encabezado de la Marca */}
           <div className="px-3 pb-4 mb-2 border-b border-white/10 flex items-center gap-3">
             <NavLink to="/" className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center border border-white/20 hover:bg-white/25 transition group shrink-0">
@@ -300,7 +300,7 @@ export const AppLayout: React.FC = () => {
         </aside>
 
         {/* Contenido Principal con Header Flotante */}
-        <div className="flex-1 flex flex-col gap-6">
+        <div className="tr-app-content flex-1 flex flex-col gap-6">
           {/* Header Superior Aurora Liquid Glass */}
           <header className="flex items-center justify-between py-2 px-1 flex-wrap gap-3">
             <div>
