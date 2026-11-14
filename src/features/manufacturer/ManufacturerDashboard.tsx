@@ -106,6 +106,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     try{
       const result=await api.createBusinessQuick({manufacturerId,name:quickName.trim(),email:quickEmail.trim().toLowerCase(),phone:quickPhone.trim(),category:quickCategory.trim(),reviewUrl:validation.sanitizedUrl||quickReviewUrl.trim()});
       setQuickBusinessResult(result);setShowQuickBusiness(false);
+      setQuickName('');setQuickEmail('');setQuickPhone('');setQuickReviewUrl('');
       await Promise.all([businessesQuery.refetch(),cartelesQuery.refetch(),planQuery.refetch()]);
       success('Comercio y cartel creados',`${result.business.name} ya tiene su cartel inicial.`);
     }catch(err){toastError('No se pudo crear el comercio',err instanceof Error?err.message:'Error');}
@@ -181,7 +182,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     cobros:['Cobros','Facturas y movimientos registrados por Tábora.'],
     marca:['Marca','Identidad de tu taller y accesos del equipo.'],
   }[activeTab]||['Resumen',''];
-  const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>{setShowQuickBusiness(true);setQuickBusinessResult(null);}}><Plus size={16}/> Invitar comercio</button>}{canManage&&activeTab==='lotes'&&<button className="btn p" onClick={()=>setShowLotForm(v=>!v)}><Plus size={16}/> Generar lote</button>}</div>;
+  const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>{setShowQuickBusiness(true);setQuickBusinessResult(null);setTab('clientes');}}><Plus size={16}/> Invitar comercio</button>}{canManage&&activeTab==='lotes'&&<button className="btn p" onClick={()=>{setShowLotForm(v=>!v);setLotResult([]);}}><Plus size={16}/> Generar lote</button>}</div>;
 
   if(businessesQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if(businessesQuery.isError||cartelesQuery.isError)return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
