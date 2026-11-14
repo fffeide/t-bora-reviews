@@ -292,10 +292,11 @@ class HttpApiImpl implements ToqueApi {
 
   async registerUser(data: {
     name: string;
+    businessName?: string;
     email: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }): Promise<{ pendingVerification: true } | { accountExists: true }> {
     const result = await this.request<{ success: boolean; pendingVerification?: boolean; accountExists?: boolean }>('/auth/register', {

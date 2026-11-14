@@ -49,10 +49,11 @@ export interface ToqueApi {
   createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   registerUser(data: {
     name: string;
+    businessName?: string;
     email: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }): Promise<{ user: User; tenant: Tenant } | { pendingVerification: true } | { accountExists: true }>;
   markUserOnboarded(userId: string): Promise<User>;

@@ -257,13 +257,16 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
   app.post('/api/auth/register', async (c: any) => {
     const body = await c.req.json().catch(() => null) as any;
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const businessName = typeof body?.businessName === 'string' ? body.businessName.trim() : '';
+    const tenantName = businessName || name;
     const email = normalizeEmail(body?.email);
     const phone = typeof body?.whatsapp === 'string' ? body.whatsapp.trim() : '';
     const activity = body?.activity;
-    if (name.length < 2 || name.length > 100 || !EMAIL_RE.test(email) || email.length > 254 ||
-        phone.length < 8 || phone.length > 32 ||
+    if (name.length < 2 || name.length > 100 || tenantName.length < 2 || tenantName.length > 120 ||
+        !EMAIL_RE.test(email) || email.length > 254 ||
+        (phone.length > 0 && (phone.length < 8 || phone.length > 32)) ||
         !['fabricante', 'negocio'].includes(activity)) {
-      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá el nombre, correo, WhatsApp y actividad seleccionada.');
+      return jsonError(c, 400, 'INVALID_REGISTRATION', 'Revisá tu nombre, el nombre del comercio, el correo y el tipo de cuenta.');
     }
     if (!await rateAllowed(c.env, email, 'register')) {
       return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
@@ -279,11 +282,11 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const tenantId = crypto.randomUUID();
     const tenantType = activity === 'fabricante' ? 'manufacturer' : 'business';
     const role = activity === 'fabricante' ? 'manufacturer_admin' : 'business_owner';
-    const slugBase = name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
+    const slugBase = tenantName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'cuenta';
     try {
       await c.env.DB.batch([
         c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
-          .bind(tenantId, tenantType, name, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone),
+          .bind(tenantId, tenantType, tenantName, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone || ''),
         c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
           .bind(userId, email, name),
         c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')

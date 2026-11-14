@@ -20,10 +20,11 @@ interface AuthContextType {
   createTenant: (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => Promise<void>;
   registerUser: (data: {
     name: string;
+    businessName?: string;
     email: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }) => Promise<{ user: User; tenant: Tenant } | { pendingVerification: true } | { accountExists: true }>;
   updateTenantState: (patch: Partial<Tenant>) => void;
@@ -122,11 +123,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const registerUser = async (data: {
     name: string;
+    businessName?: string;
     email: string;
     password?: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }) => {
     setIsLoading(true);
