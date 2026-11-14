@@ -80,3 +80,8 @@
 .approved-panel .loading-panel{min-height:240px}
 .approved-panel .field-inline{display:flex;gap:8px;flex-wrap:wrap}
 .approved-panel .field-grow{flex:1;min-width:200px}
+
+.approved-panel .brand-preview{display:grid;justify-items:center;gap:8px;padding:24px;border:1px solid var(--l2);border-radius:18px;background:linear-gradient(145deg,#bec8ff12,var(--bg));text-align:center}
+.approved-panel .brand-preview-logo{width:64px;height:64px;object-fit:contain;border-radius:16px;background:var(--c2);border:1px solid var(--l2)}
+.approved-panel .brand-preview-mark{width:64px;height:64px;display:grid;place-items:center;border-radius:16px;background:var(--br);color:var(--ink);font:800 26px Sora}
+.approved-panel .brand-preview h3{font-size:18px}
