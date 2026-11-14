@@ -176,3 +176,79 @@
 @media (prefers-reduced-motion: reduce) {
   .pm-dashboard,.pm-nav-link,.pm-kpi,.pm-chart-track i { animation: none!important; transition: none!important; }
 }
+
+
+/* Manufacturer workspace — misma identidad mate + ultramar del panel comercial. */
+.pm-manufacturer {
+  --pm-bg: #000;
+  --pm-card: #111113;
+  --pm-card-2: #18181b;
+  --pm-line: #242426;
+  --pm-line-2: #343438;
+  --pm-text: #f1f1ee;
+  --pm-muted: #9c9c98;
+  --pm-accent: #bec8ff;
+  --pm-cyan: #5ed3e6;
+  --pm-green: #2fb36a;
+  --pm-amber: #f5b942;
+  color: var(--pm-text);
+  font-family: Inter, system-ui, sans-serif;
+}
+.pm-manufacturer h1,
+.pm-manufacturer h2,
+.pm-manufacturer h3,
+.pm-manufacturer h4 { font-family: Sora, Inter, sans-serif; letter-spacing: -.025em; }
+.pm-manufacturer .aurora-card-glass,
+.pm-manufacturer .aurora-sheen {
+  background: var(--pm-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--pm-line) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.pm-manufacturer .aurora-chip-glass {
+  background: var(--pm-card-2) !important;
+  border: 1px solid var(--pm-line) !important;
+  color: var(--pm-text) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.pm-manufacturer [class*="bg-white/"],
+.pm-manufacturer [class*="bg-slate-"] {
+  --tw-bg-opacity: 1;
+}
+.pm-manufacturer [class*="border-white/"] { border-color: var(--pm-line) !important; }
+.pm-manufacturer [class*="text-white/"] { color: var(--pm-muted) !important; }
+.pm-manufacturer input,
+.pm-manufacturer select,
+.pm-manufacturer textarea {
+  color: var(--pm-text);
+  background-color: var(--pm-card-2);
+  border-color: var(--pm-line-2);
+}
+.pm-manufacturer input::placeholder,
+.pm-manufacturer textarea::placeholder { color: #77777d; }
+.pm-manufacturer button:focus-visible,
+.pm-manufacturer a:focus-visible,
+.pm-manufacturer input:focus-visible,
+.pm-manufacturer select:focus-visible {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: 3px;
+}
+.pm-manufacturer .text-emerald-300,
+.pm-manufacturer .text-emerald-400 { color: var(--pm-green) !important; }
+.pm-manufacturer .text-cyan-300,
+.pm-manufacturer .text-sky-300,
+.pm-manufacturer .text-indigo-300 { color: var(--pm-accent) !important; }
+.pm-manufacturer .text-amber-300 { color: var(--pm-amber) !important; }
+.pm-manufacturer .bg-white.text-slate-900 { background: var(--pm-accent) !important; color: #0c0c0c !important; }
+.pm-manufacturer .rounded-2xl { border-radius: 18px; }
+.pm-manufacturer .rounded-xl { border-radius: 13px; }
+.pm-manufacturer .aurora-card-glass h2,
+.pm-manufacturer .aurora-card-glass h3 { color: var(--pm-text); }
+.pm-manufacturer .aurora-card-glass p { color: var(--pm-muted); }
+@media (max-width: 640px) {
+  .pm-manufacturer { min-width: 0; }
+  .pm-manufacturer .overflow-x-auto { scrollbar-width: none; }
+  .pm-manufacturer .overflow-x-auto::-webkit-scrollbar { display: none; }
+}

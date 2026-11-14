@@ -300,7 +300,7 @@ export const ManufacturerDashboard: React.FC = () => {
   const totalScansRegistered = carteles?.reduce((acc, c) => acc + (c.scansCount || 0), 0) || 0;
 
   return (
-    <div className="space-y-6 text-white">
+    <div className="pm-manufacturer theme-panel pm-dashboard space-y-6 text-white">
       {/* 1. CABECERA CON MARCA Y ACCIONES GLOBALES */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
