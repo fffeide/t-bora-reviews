@@ -41,7 +41,7 @@ export const LoginView: React.FC = () => {
   const handleVerifyCode = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
     const cleanCode = code.trim();
-    if (!/^\\d{6}$/.test(cleanCode)) { setError('El código tiene que tener 6 números.'); return; }
+    if (!/^\d{6}$/.test(cleanCode)) { setError('El código tiene que tener 6 números.'); return; }
     setLoading(true);
     try {
       await verifyEmailCode(email.trim().toLowerCase(), cleanCode);
@@ -83,7 +83,7 @@ export const LoginView: React.FC = () => {
             </form>
           ) : (
             <form className="field" onSubmit={handleVerifyCode}>
-              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\\D/g,'').slice(0,6))} style={{ letterSpacing: '.4em', fontSize: 20, textAlign: 'center' }} /><p className="hp">Vence en 10 minutos · Se usa una sola vez</p></div>
+              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} style={{ letterSpacing: '.4em', fontSize: 20, textAlign: 'center' }} /><p className="hp">Vence en 10 minutos · Se usa una sola vez</p></div>
               <button className="btn p" type="submit" disabled={loading || code.length !== 6}>{loading ? 'Verificando...' : <>Verificar e ingresar <ArrowRight size={17}/></>}</button>
               <div className="acts" style={{ display:'flex', justifyContent:'space-between', gap:8 }}>
                 <button className="btn s" type="button" disabled={loading} onClick={() => {setStep('email');setCode('');setError('')}}>← Cambiar correo</button>
