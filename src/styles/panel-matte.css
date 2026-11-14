@@ -76,3 +76,7 @@
 .approved-panel .auth-field label{font-size:12px;font-weight:600;margin:0}
 @media(max-width:900px){.approved-panel .kp-three{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.approved-panel .kp-three,.approved-panel .kp-two{grid-template-columns:1fr}.approved-panel .chart-col{height:128px}.approved-panel .search-control{min-width:0;width:100%}}
+
+.approved-panel .loading-panel{min-height:240px}
+.approved-panel .field-inline{display:flex;gap:8px;flex-wrap:wrap}
+.approved-panel .field-grow{flex:1;min-width:200px}
