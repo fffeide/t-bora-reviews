@@ -38,8 +38,8 @@ export const RegisterView: React.FC = () => {
   const validatePersonal = () => {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = 'Ingresá tu nombre y apellido.';
-    if (!/^\\S+@\\S+\\.\\S+$/.test(email.trim())) next.email = 'Ingresá un correo electrónico válido.';
-    if (whatsapp.replace(/\\D/g, '').length < 8) next.whatsapp = 'Ingresá un WhatsApp con código de área.';
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) next.email = 'Ingresá un correo electrónico válido.';
+    if (whatsapp.replace(/\D/g, '').length < 8) next.whatsapp = 'Ingresá un WhatsApp con código de área.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
