@@ -85,3 +85,6 @@
 .approved-panel .brand-preview-logo{width:64px;height:64px;object-fit:contain;border-radius:16px;background:var(--c2);border:1px solid var(--l2)}
 .approved-panel .brand-preview-mark{width:64px;height:64px;display:grid;place-items:center;border-radius:16px;background:var(--br);color:var(--ink);font:800 26px Sora}
 .approved-panel .brand-preview h3{font-size:18px}
+
+.approved-panel .field-full{grid-column:1/-1}
+.approved-panel .auth-inline-note{padding:11px 13px;border-radius:12px;border:1px solid #5ed3e644;background:#5ed3e610;color:#b8edf5;font-size:11px;line-height:1.5}
