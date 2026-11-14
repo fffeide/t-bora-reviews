@@ -1,357 +1,179 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  AlertTriangle, ArrowUpRight, ExternalLink, Layers,
-  QrCode, ScanLine, Smartphone, Sparkles, Star
-} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Activity, ArrowDownRight, ArrowUpRight, Check, Copy, ExternalLink, Mail, Plus, QrCode, ScanLine, Smartphone, Star, Trash2, Users, Wifi } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { api, StatsSummary, Cartel, Alert, GoogleReviewsProfile } from '../../api';
+import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
-import { Button } from '../../components/ui/Button';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Input } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
-import { KpiTile } from '../../components/ui/KpiTile';
-import { BusinessOnboardingModal } from './BusinessOnboardingModal';
-import { CartelDetailModal } from './CartelDetailModal';
+import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+
+type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
+const money=(value:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(value);
 
 export const BusinessDashboard: React.FC = () => {
-  const { tenant, user } = useAuth();
-  const { success, error: toastError } = useToast();
-  const businessId = tenant?.type === 'business' ? tenant.id : 'biz-esquina';
-  const isProPlan = tenant?.plan === 'pro';
+  const {tenant,user,updateTenantState}=useAuth();
+  const {success,error:toastError}=useToast();
+  const location=useLocation();
+  const navigate=useNavigate();
+  const businessId=tenant?.type==='business'?tenant.id:'';
+  const isProPlan=tenant?.plan==='pro';
+  const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
+  const [range,setRange]=useState<7|30>(7);
+  const [showCreate,setShowCreate]=useState(false);
+  const [cartelName,setCartelName]=useState('');
+  const [cartelLocation,setCartelLocation]=useState('');
+  const [savingCartel,setSavingCartel]=useState(false);
+  const [reviewUrl,setReviewUrl]=useState(tenant?.reviewUrl||'');
+  const [savingLink,setSavingLink]=useState(false);
+  const [businessName,setBusinessName]=useState(tenant?.name||'');
+  const [savingAccount,setSavingAccount]=useState(false);
+  const [inviteBusy,setInviteBusy]=useState(false);
 
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [cartelToInspect, setCartelToInspect] = useState<Cartel | null>(null);
-  const [calibrationInput, setCalibrationInput] = useState('');
-  const [calibrationFactor, setCalibrationFactor] = useState<number>(() => {
-    const saved = localStorage.getItem('toque_calibration_' + businessId);
-    return saved ? parseFloat(saved) : 10;
-  });
+  useEffect(()=>{setReviewUrl(tenant?.reviewUrl||'');setBusinessName(tenant?.name||'')},[tenant?.id,tenant?.reviewUrl,tenant?.name]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('welcome') === '1' || (user && user.hasSeenOnboarding === false)) {
-      setIsOnboardingOpen(true);
+  const statsQuery=useDataQuery<StatsSummary>({queryFn:()=>api.getStats(businessId,range),enabled:!!businessId});
+  const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listCarteles(businessId),enabled:!!businessId});
+  const scansQuery=useDataQuery<Scan[]>({queryFn:()=>api.listRecentScans(businessId,12),enabled:!!businessId});
+  const googleQuery=useDataQuery<GoogleReviewsProfile>({queryFn:()=>api.getGoogleReviewsProfile(businessId),enabled:!!businessId});
+  const alertsQuery=useDataQuery<Alert[]>({queryFn:()=>isProPlan?api.listAlerts(businessId):Promise.resolve([]),enabled:!!businessId});
+  const staffQuery=useDataQuery<StaffMember[]>({queryFn:()=>isProPlan?api.listStaff(businessId):Promise.resolve([]),enabled:!!businessId});
+  const invitesQuery=useDataQuery<Array<{id:string;role:'staff';expiresAt:string;createdAt:string}>>({queryFn:()=>api.listBusinessInvites?api.listBusinessInvites():Promise.resolve([]),enabled:!!businessId&&isProPlan});
+
+  useEffect(()=>{if(businessId)void statsQuery.refetch()},[range,businessId]);
+  const stats=statsQuery.data;
+  const carteles=cartelesQuery.data||[];
+  const activeCarteles=carteles.filter(c=>c.status==='active');
+  const top=stats?.topCarteles||[];
+  const maxTop=Math.max(1,...top.map(c=>c.scans));
+  const maxDay=Math.max(1,...(stats?.scansByDay||[]).map(d=>d.total));
+  const qrShare=stats&&stats.totalScans?Math.round(stats.qrScans/stats.totalScans*100):0;
+  const nfcShare=stats&&stats.totalScans?100-qrShare:0;
+  const scans=scansQuery.data||[];
+  const alerts=alertsQuery.data||[];
+  const google=googleQuery.data;
+  const staff=staffQuery.data||[];
+  const invites=invitesQuery.data||[];
+  const firstName=user?.name?.trim().split(/\s+/)[0]||'';
+  const prominentAlert=useMemo(()=>alerts.find(a=>!a.read)||null,[alerts]);
+
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search);
+    const claim=params.get('claim')||params.get('codigo')||params.get('link');
+    if(claim&&businessId){
+      api.claimCartelesByGoogleMapsUrl(businessId,claim).then(async result=>{
+        if(result.claimedCount){success('Cartel vinculado','Ya podés ver sus toques desde el panel.');await Promise.all([cartelesQuery.refetch(),statsQuery.refetch()]);}
+        else toastError('No encontramos carteles pendientes','El enlace no coincide con un cartel pendiente.');
+      }).catch(err=>toastError('No se pudo vincular',err instanceof Error?err.message:'Error'));
     }
-  }, [user]);
+  },[businessId]);
 
-  const {
-    data: stats,
-    isLoading: isLoadingStats,
-    isError: isErrorStats,
-    error: errorStats,
-    refetch: refetchStats,
-  } = useDataQuery<StatsSummary>({
-    queryFn: () => api.getStats(businessId, 30),
-  });
-
-  const { data: carteles, refetch: refetchCarteles } = useDataQuery<Cartel[]>({
-    queryFn: () => api.listCarteles(businessId),
-  });
-
-  const { data: googleProfile } = useDataQuery<GoogleReviewsProfile>({
-    queryFn: () => isProPlan ? api.getGoogleReviewsProfile(businessId) : Promise.resolve({ isConnected: false }),
-  });
-
-  const { data: alerts } = useDataQuery<Alert[]>({
-    queryFn: () => isProPlan ? api.listAlerts(tenant?.id || businessId) : Promise.resolve([]),
-  });
-
-  const prominentAlert = useMemo(
-    () => alerts?.find((alert) => !alert.read) || null,
-    [alerts]
-  );
-
-  const handleClaimCartel = async (inputValue: string) => {
-    if (!inputValue.trim()) return;
-    try {
-      const result = await api.claimCartelesByGoogleMapsUrl(tenant?.id || businessId, inputValue.trim());
-      if (result.claimedCount > 0) {
-        success('¡Cartel vinculado con éxito!', 'Ya podés ver sus toques desde este panel.');
-        await Promise.all([refetchCarteles(), refetchStats()]);
-      } else {
-        toastError('No encontramos carteles pendientes', 'El enlace recibido no coincide con un cartel pendiente de vinculación.');
-      }
-    } catch (err) {
-      toastError('Error al vincular', err instanceof Error ? err.message : 'Error inesperado');
-    }
+  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles')}catch{toastError('No se pudo copiar','Revisá los permisos del navegador.')}};
+  const saveReviewLink=async()=>{
+    if(!tenant)return;
+    if(reviewUrl&&!/^https?:\/\//i.test(reviewUrl)){toastError('Enlace inválido','Pegá un enlace completo de Google Maps.');return;}
+    setSavingLink(true);
+    try{const updated=await api.updateTenant(tenant.id,{reviewUrl:reviewUrl.trim()});updateTenantState({reviewUrl:updated.reviewUrl});success('Destino actualizado','Los carteles van a usar el enlace guardado.');}
+    catch(err){toastError('No se pudo guardar el enlace',err instanceof Error?err.message:'Error');}
+    finally{setSavingLink(false);}
   };
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const claimToken = params.get('claim') || params.get('codigo') || params.get('link');
-    if (claimToken && tenant?.id) void handleClaimCartel(claimToken);
-  }, [tenant?.id]);
-
-  const handleSaveCalibration = (event: React.FormEvent) => {
+  const connectGoogle=async()=>{
+    try{if(!api.startGoogleBusinessOAuth)throw new Error('La conexión con Google no está disponible.');const result=await api.startGoogleBusinessOAuth();window.location.assign(result.authorizationUrl);}
+    catch(err){toastError('No se pudo conectar Google',err instanceof Error?err.message:'Error');}
+  };
+  const createCartel=async(event:React.FormEvent)=>{
     event.preventDefault();
-    const reviews = Number.parseInt(calibrationInput, 10);
-    if (!Number.isFinite(reviews) || reviews <= 0 || !stats) return;
-    const weeklyScans = (stats.scansByDay || []).slice(-7).reduce((sum, day) => sum + day.total, 0);
-    const nextFactor = weeklyScans > 0 ? Math.max(3, Math.round(weeklyScans / reviews)) : 10;
-    setCalibrationFactor(nextFactor);
-    localStorage.setItem('toque_calibration_' + businessId, String(nextFactor));
-    success('Estimación calibrada', 'La referencia se ajustó a aproximadamente 1 reseña cada ' + nextFactor + ' toques.');
-    setCalibrationInput('');
+    if(!businessId||!cartelName.trim()){toastError('Falta el nombre','Escribí dónde va a estar el cartel.');return;}
+    const target=reviewUrl.trim()||tenant?.reviewUrl||'';
+    if(!target){toastError('Falta el destino','Primero guardá el enlace de tu ficha de Google Maps.');navigate('/resenas');return;}
+    setSavingCartel(true);
+    try{await api.createCartel({businessId,name:cartelName.trim(),locationDescription:cartelLocation.trim(),targetUrl:target,nfcEnabled:true,qrEnabled:true});setCartelName('');setCartelLocation('');setShowCreate(false);await Promise.all([cartelesQuery.refetch(),statsQuery.refetch()]);success('Cartel creado','Ya está vinculado a tu comercio.');}
+    catch(err){toastError('No se pudo crear el cartel',err instanceof Error?err.message:'Error');}
+    finally{setSavingCartel(false);}
+  };
+  const toggleCartel=async(cartel:Cartel)=>{
+    try{await api.updateCartel(cartel.id,{status:cartel.status==='active'?'inactive':'active'});await cartelesQuery.refetch();success(cartel.status==='active'?'Cartel pausado':'Cartel reactivado');}
+    catch(err){toastError('No se pudo actualizar',err instanceof Error?err.message:'Error');}
+  };
+  const removeCartel=async(cartel:Cartel)=>{
+    if(!window.confirm('¿Retirar este cartel? El enlace dejará de estar activo.'))return;
+    try{await api.deleteCartel(cartel.id);await cartelesQuery.refetch();success('Cartel retirado');}
+    catch(err){toastError('No se pudo retirar',err instanceof Error?err.message:'Error');}
+  };
+  const createInvite=async()=>{
+    setInviteBusy(true);
+    try{if(!api.createBusinessInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const result=await api.createBusinessInvite({expiresInHours:72});await copy(result.inviteUrl);await invitesQuery.refetch();}
+    catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error');}
+    finally{setInviteBusy(false);}
+  };
+  const revokeInvite=async(id:string)=>{
+    try{if(!api.revokeBusinessInvite)throw new Error('No se pueden revocar invitaciones en este entorno.');await api.revokeBusinessInvite(id);await invitesQuery.refetch();success('Invitación revocada');}
+    catch(err){toastError('No se pudo revocar',err instanceof Error?err.message:'Error');}
+  };
+  const saveAccount=async()=>{
+    if(!tenant||!businessName.trim())return;
+    setSavingAccount(true);
+    try{const updated=await api.updateTenant(tenant.id,{name:businessName.trim()});updateTenantState({name:updated.name});success('Datos actualizados');}
+    catch(err){toastError('No se pudieron guardar los cambios',err instanceof Error?err.message:'Error');}
+    finally{setSavingAccount(false);}
   };
 
-  if (isLoadingStats) {
-    return (
-      <div className="space-y-4">
-        <div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse" />
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-36 rounded-[22px] bg-[#111113]" />)}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <Skeleton className="h-64 rounded-[22px] bg-[#111113]" />
-          <Skeleton className="h-64 rounded-[22px] bg-[#111113]" />
-        </div>
+  const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
+  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='carteles'&&<button className="btn p" onClick={()=>setShowCreate(!showCreate)}><Plus size={16}/> Agregar cartel</button>}{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}</div>;
+
+  if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
+  if(statsQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k" style={{height:130}}/>)}</div><div className="cd" style={{height:240}}/></div>;
+  if(statsQuery.isError||!stats)return <section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section>;
+
+  return <div className="approved-panel-content">
+    {heading}
+    {tab==='resumen'&&<>
+      {prominentAlert&&<div className="cd" style={{borderColor:'#f5b94255'}}><div className="hd"><h2>{prominentAlert.title}</h2><span className="bd am">Aviso</span></div><p className="hp">{prominentAlert.message}</p></div>}
+      <div className="tabs" style={{marginBottom:12}}>{([7,30] as const).map(n=><button key={n} className={range===n?'on':''} onClick={()=>setRange(n)}>Últimos {n} días</button>)}</div>
+      <div className="kp">
+        <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b><small>Escaneos QR y NFC</small></div>
+        <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><Star size={18}/></div><span>Fueron a reseñar</span><b>{formatNumber(Math.max(0,Math.round(stats.totalScans*0.0)))}</b><small>Google no informa quién publica una reseña</small></div>
+        <div className="k" style={{'--c':'#2fb36a'} as React.CSSProperties}><div className="ki"><Activity size={18}/></div><span>Conversión medida</span><b>—</b><small>No se mide todavía</small></div>
+        <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b><small>De {carteles.length} registrados</small></div>
       </div>
-    );
-  }
-
-  if (isErrorStats || !stats) {
-    return (
-      <div className="py-10">
-        <ErrorState title="No pudimos cargar tus estadísticas" message={errorStats?.message} onRetry={refetchStats} />
+      <div className="bk">
+        <section className="cd"><div className="hd"><h2>Toques por día</h2><span className="lv">Datos reales</span></div><div className="ch">{stats.scansByDay.slice(-7).map((day,i)=><div key={day.date+'-'+i} data-v={day.total+' toques'}><i style={{height:(day.total/maxDay*100)+'%'}}/><small>{day.date}</small></div>)}</div></section>
+        <section className="cd"><h2>Cómo llegan</h2><div className="dn" style={{'--a':qrShare+'%'} as React.CSSProperties}><span>{qrShare}% QR</span></div><div className="lg"><div><i style={{background:'var(--br)'}}/>QR <b style={{marginLeft:'auto'}}>{qrShare}%</b></div><div><i style={{background:'var(--cy)'}}/>NFC <b style={{marginLeft:'auto'}}>{nfcShare}%</b></div></div></section>
       </div>
-    );
-  }
-
-  if (stats.totalScans === 0 && (!carteles || carteles.length === 0)) {
-    return (
-      <EmptyState
-        icon={<Smartphone className="w-8 h-8 text-[#bec8ff]" />}
-        title="Todavía no tenés carteles activos"
-        description="Cuando vincules tu primer cartel QR o NFC, acá vas a ver los toques y el rendimiento de tu comercio."
-        actionLabel="Ver mis carteles"
-        onAction={() => window.location.assign('/carteles')}
-      />
-    );
-  }
-
-  const days = (stats.scansByDay || []).slice(-7);
-  const maxScans = Math.max(1, ...days.map((day) => day.total));
-  const qrShare = stats.totalScans > 0 ? Math.round((stats.qrScans / stats.totalScans) * 100) : 0;
-  const nfcShare = stats.totalScans > 0 ? Math.max(0, 100 - qrShare) : 0;
-  const topCarteles = stats.topCarteles || [];
-  const topCartelesMax = Math.max(1, ...topCarteles.map((cartel) => cartel.scans));
-  const activeCarteles = (carteles || []).filter((cartel) => cartel.status === 'active');
-  const firstName = user?.name?.trim().split(/\s+/)[0] || 'bienvenido';
-  const estimatedReviews = Math.max(0, Math.round(days.reduce((sum, day) => sum + day.total, 0) / Math.max(1, calibrationFactor)));
-
-  return (
-    <div className="pm-dashboard space-y-4 sm:space-y-5">
-      <div className="pm-page-heading">
-        <div>
-          <p className="pm-eyebrow">TÁBORA REVIEWS</p>
-          <h1>¡Buenas, {firstName}!</h1>
-          <p>Así viene <strong>{tenant?.name || 'tu comercio'}</strong> hoy.</p>
-        </div>
-        <span className="pm-period-label">Últimos 30 días</span>
+      <div className="bk">
+        <section className="cd"><h2>Rendimiento por cartel</h2>{top.map((item,i)=><div key={item.cartelId} style={{marginTop:14}}><div style={{display:'flex',justifyContent:'space-between',gap:10}}><span>{item.name}</span><span className="m">{formatNumber(item.scans)} toques</span></div><div className="bar"><i style={{width:(item.scans/maxTop*100)+'%'}}/></div></div>)}{!top.length&&<div className="empty">Todavía no hay actividad por cartel.</div>}</section>
+        <section className="cd"><div className="hd"><h2>Actividad reciente</h2><span className="lv">Registro</span></div>{scans.slice(0,6).map(scan=>{const cartel=carteles.find(c=>c.id===scan.cartelId);return <div className="fd" key={scan.id}><div><time>{new Date(scan.timestamp).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</time><span>{cartel?.name||'Cartel'} · {scan.channel==='nfc'?'NFC':'QR'}</span></div></div>})}{!scans.length&&<div className="empty">Todavía no hay actividad reciente.</div>}</section>
       </div>
-
-      <section className="pm-kpi-grid" aria-label="Indicadores de los últimos 30 días">
-        <KpiTile label="Toques al cartel" value={formatNumber(stats.totalScans)} hint="Escaneos QR y NFC" icon={ScanLine} tint="violet" />
-        <KpiTile label="Escaneos QR" value={formatNumber(stats.qrScans)} hint="Últimos 30 días" icon={QrCode} tint="cyan" />
-        <KpiTile label="Escaneos NFC" value={formatNumber(stats.nfcScans)} hint="Últimos 30 días" icon={Smartphone} tint="green" />
-        <KpiTile label="Carteles activos" value={formatNumber(stats.activeCartelesCount)} hint="En tu comercio" icon={Layers} tint="amber" />
+    </>}
+    {tab==='resenas'&&<>
+      <section className="cd" style={{marginTop:0}}><div className="hd"><h2>Destino de tus carteles</h2><span className={'bd '+(reviewUrl||tenant?.reviewUrl?'ok':'am')}>{reviewUrl||tenant?.reviewUrl?'Configurado':'Falta configurar'}</span></div><label htmlFor="review-url">Link de tu ficha de Google Maps</label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input id="review-url" value={reviewUrl} onChange={e=>setReviewUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." style={{flex:1,minWidth:200}}/><button className="btn p" onClick={saveReviewLink} disabled={savingLink}>{savingLink?'Guardando...':'Guardar'}</button></div><p className="hp">Si cambia tu enlace, lo actualizás acá y los carteles conservan sus códigos.</p></section>
+      <section className="cd"><div className="hd"><h2>Perfil de Empresa en Google</h2><span className={'bd '+(google?.isConnected?'ok':'mu')}>{google?.isConnected?'Conectado':'Sin conectar'}</span></div>
+        {google?.isConnected?<><div className="row"><div className="t"><b>{google.businessName||tenant?.name}</b><small>{google.rating?google.rating.toFixed(1)+' estrellas · ':''}{google.reviewCount??0} reseñas registradas</small></div><span className="bd ok"><Check size={12}/> Conectado</span></div><p className="hp">Tábora consulta el promedio y la cantidad de reseñas; no almacena el texto de las opiniones.</p></>:<><p className="hp">Conectá el perfil para consultar el promedio de estrellas y la cantidad de reseñas desde Tábora.</p><button className="btn p" onClick={connectGoogle}>Conectar Google <ExternalLink size={14}/></button></>}
       </section>
-
-      {prominentAlert && (
-        <section className="pm-alert" role="alert">
-          <span className="pm-alert-icon"><AlertTriangle /></span>
-          <div className="min-w-0 flex-1">
-            <strong>{prominentAlert.title}</strong>
-            <p>{prominentAlert.message}</p>
-          </div>
-          <button type="button" onClick={() => { void api.markAlertRead(prominentAlert.id); }} className="pm-text-action">Marcar leída</button>
-        </section>
-      )}
-
-      <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-3">
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div>
-              <h2>Toques por día</h2>
-              <p>Actividad registrada en tus carteles durante los últimos siete días.</p>
-            </div>
-            <span className="pm-live-dot">Datos reales</span>
-          </div>
-          <div className="pm-chart-svg-wrap">
-            <svg className="pm-chart-svg" viewBox="0 0 700 150" preserveAspectRatio="none" role="img" aria-label="Escaneos por día">
-              {days.map((day, index) => {
-                const slot = 700 / Math.max(1, days.length);
-                const height = Math.max(3, (day.total / maxScans) * 118);
-                return <rect key={day.date + '-' + index} x={slot * index + slot * 0.2} y={132 - height} width={slot * 0.6} height={height} rx="5" className="pm-chart-bar" />;
-              })}
-            </svg>
-          </div>
-          <div className="pm-chart-labels">{days.map((day, index) => <small key={day.date + '-label-' + index}>{day.date}</small>)}</div>
-        </section>
-
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div>
-              <h2>Cómo llegan</h2>
-              <p>Distribución de los escaneos por tecnología.</p>
-            </div>
-          </div>
-          <div className="pm-donut-wrap">
-            <svg className="pm-donut-svg" viewBox="0 0 160 160" role="img" aria-label={'QR ' + qrShare + ' por ciento; NFC ' + nfcShare + ' por ciento'}>
-              <circle cx="80" cy="80" r="54" fill="none" stroke={stats.totalScans > 0 ? "#5ed3e6" : "#343438"} strokeWidth="18" />
-              {stats.totalScans > 0 && <circle cx="80" cy="80" r="54" fill="none" stroke="#bec8ff" strokeWidth="18" strokeLinecap="butt" strokeDasharray={(qrShare / 100) * 339.292 + ' 339.292'} transform="rotate(-90 80 80)" />}
-              <text x="80" y="87" textAnchor="middle" className="pm-donut-label">{qrShare}%</text>
-            </svg>
-            <div className="pm-legend">
-              <div><i className="pm-legend-qr" /><span>QR</span><strong>{formatNumber(stats.qrScans)} · {qrShare}%</strong></div>
-              <div><i className="pm-legend-nfc" /><span>NFC</span><strong>{formatNumber(stats.nfcScans)} · {nfcShare}%</strong></div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div>
-              <h2>Rendimiento por cartel</h2>
-              <p>Qué carteles recibieron más escaneos en el período.</p>
-            </div>
-            <Link to="/carteles" className="pm-text-action">Ver todos <ArrowUpRight /></Link>
-          </div>
-          {topCarteles.length === 0 ? (
-            <p className="pm-empty-note">Todavía no hay escaneos registrados.</p>
-          ) : (
-            <div className="pm-performance-list">
-              {topCarteles.slice(0, 5).map((cartel, index) => (
-                <div className="pm-performance-item" key={cartel.cartelId}>
-                  <div className="pm-performance-title">
-                    <span>{cartel.name}</span>
-                    <strong>{formatNumber(cartel.scans)}</strong>
-                  </div>
-                  <svg className="pm-progress" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-                    <rect x="0" y="0" width="100" height="8" rx="4" className="pm-progress-track" />
-                    <rect x="0" y="0" width={(cartel.scans / topCartelesMax) * 100} height="8" rx="4" className={'pm-progress-fill pm-progress-fill-' + (index % 5)} />
-                  </svg>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div>
-              <h2>Tus carteles</h2>
-              <p>{activeCarteles.length} activos de {(carteles || []).length} en total.</p>
-            </div>
-            <Link to="/carteles" className="pm-text-action">Administrar <ArrowUpRight /></Link>
-          </div>
-          {(carteles || []).length === 0 ? (
-            <p className="pm-empty-note">Todavía no tenés carteles vinculados.</p>
-          ) : (
-            <div className="pm-list">
-              {(carteles || []).slice(0, 4).map((cartel) => (
-                <button type="button" className="pm-list-row" key={cartel.id} onClick={() => setCartelToInspect(cartel)}>
-                  <span className="pm-list-icon"><QrCode /></span>
-                  <span className="pm-list-copy"><strong>{cartel.name}</strong><small>{cartel.locationDescription || 'Ubicación sin especificar'}</small></span>
-                  <span className={'pm-status ' + (cartel.status === 'active' ? 'is-active' : 'is-inactive')}>{cartel.status === 'active' ? 'Activo' : cartel.status === 'inactive' ? 'Pausado' : cartel.status === 'replaced' ? 'Reemplazado' : 'En papelera'}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div className="flex items-center gap-2">
-              <Star className="w-4 h-4 text-[#f5b942]" />
-              <h2>Google Business Profile</h2>
-            </div>
-            {!isProPlan ? <span className="pm-status is-locked">Plan Pro</span> : googleProfile?.isConnected ? <span className="pm-status is-active">Conectado</span> : <span className="pm-status is-inactive">Sin conectar</span>}
-          </div>
-          {!isProPlan ? (
-            <div className="pm-feature-copy">
-              <p>Conectá tu ficha de Google y consultá la evolución de tu reputación con el plan Pro.</p>
-              <Link to="/precios" className="pm-primary-link">Conocer el plan Pro <ArrowUpRight /></Link>
-            </div>
-          ) : googleProfile?.isConnected ? (
-            <div className="pm-google-summary">
-              <strong>{googleProfile.rating != null ? googleProfile.rating.toFixed(1) : '—'}</strong>
-              <div>
-                <div className="flex items-center gap-1 text-[#f5b942]">{[1, 2, 3, 4, 5].map((star) => <Star key={star} className="w-3.5 h-3.5 fill-current" />)}</div>
-                <small>{googleProfile.reviewCount != null ? formatNumber(googleProfile.reviewCount) + ' opiniones' : 'Cantidad no disponible'}</small>
-              </div>
-              {googleProfile.businessName && <p>Ficha: {googleProfile.businessName}</p>}
-            </div>
-          ) : (
-            <div className="pm-feature-copy">
-              <p>Vinculá tu ficha para consultar la calificación y la cantidad de opiniones de Google.</p>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  void (async () => {
-                    try {
-                      if (!api.startGoogleBusinessOAuth) throw new Error('La conexión con Google no está disponible.');
-                      const result = await api.startGoogleBusinessOAuth();
-                      if (!result.authorizationUrl) throw new Error('Google no devolvió una dirección de autorización.');
-                      window.location.assign(result.authorizationUrl);
-                    } catch (err) {
-                      toastError('No se pudo iniciar la conexión', err instanceof Error ? err.message : 'Error inesperado');
-                    }
-                  })();
-                }}
-                icon={<ExternalLink className="w-4 h-4" />}
-              >
-                Conectar Google
-              </Button>
-            </div>
-          )}
-        </section>
-
-        <section className="pm-card">
-          <div className="pm-card-heading">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#bec8ff]" />
-              <h2>Estimación orientativa</h2>
-            </div>
-            <span className="pm-status is-neutral">No es un dato de Google</span>
-          </div>
-          <p className="pm-card-description">Podés ajustar la referencia con la cantidad de reseñas que realmente sumaste. No representa reseñas verificadas ni publicadas por Google.</p>
-          <form onSubmit={handleSaveCalibration} className="pm-calibration-form">
-            <label htmlFor="pm-calibration">¿Cuántas reseñas sumaste esta semana?</label>
-            <div className="flex gap-2">
-              <Input id="pm-calibration" type="number" min="1" max="500" value={calibrationInput} onChange={(event) => setCalibrationInput(event.target.value)} placeholder="Ej. 8" />
-              <Button type="submit" variant="secondary" size="sm" disabled={!calibrationInput}>Ajustar</Button>
-            </div>
-            <small>Referencia actual: aproximadamente 1 cada {calibrationFactor} toques · {estimatedReviews} estimadas esta semana.</small>
-          </form>
-        </section>
-      </div>
-
-      {cartelToInspect && (
-        <CartelDetailModal
-          isOpen={!!cartelToInspect}
-          onClose={() => setCartelToInspect(null)}
-          cartel={cartelToInspect}
-          onCartelUpdated={() => { void refetchCarteles(); void refetchStats(); }}
-        />
-      )}
-
-      <BusinessOnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        tenant={tenant}
-      />
-    </div>
-  );
+      <section className="cd"><h2>Actividad de tus carteles</h2>{carteles.map(c=><div className="row" key={c.id}><div className="t"><b>{c.name}</b><small>{c.scansCount||0} toques registrados</small></div><span className="bd">{c.status}</span></div>)}</section>
+    </>}
+    {tab==='carteles'&&<>
+      {showCreate&&<section className="cd" style={{marginTop:0}}><div className="hd"><h2>Agregar cartel</h2><button className="btn s" onClick={()=>setShowCreate(false)}>Cerrar</button></div><form onSubmit={createCartel} className="g2"><div><label htmlFor="cartel-name">Nombre del cartel</label><input id="cartel-name" required value={cartelName} onChange={e=>setCartelName(e.target.value)} placeholder="Ej. Mostrador"/></div><div><label htmlFor="cartel-location">Ubicación</label><input id="cartel-location" value={cartelLocation} onChange={e=>setCartelLocation(e.target.value)} placeholder="Ej. Caja principal"/></div><div className="acts"><button className="btn p" type="submit" disabled={savingCartel}>{savingCartel?'Creando...':'Crear cartel'}</button></div></form></section>}
+      <section className="cd" style={{marginTop:0}}>{carteles.map(c=><div className="row" key={c.id} style={{flexWrap:'wrap'}}><div className="av" style={{background:'#bec8ff'}}><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.locationDescription||'Sin ubicación'} · <span className="m">{c.shortCode}</span> · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status==='active'?'Activo':'Pausado'}</span><div className="acts"><button className="btn s" onClick={()=>copy(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button><button className="btn s" onClick={()=>toggleCartel(c)}>{c.status==='active'?'Pausar':'Reactivar'}</button><button className="btn s dg" onClick={()=>removeCartel(c)}><Trash2 size={13}/></button></div></div>)}{!carteles.length&&<div className="empty">Todavía no tenés carteles. Creá el primero para empezar a medir los toques.</div>}</section>
+      <section className="cd" style={{background:'linear-gradient(135deg,#5ed3e614,var(--cd))'}}><h2>¿Te llegó un cartel nuevo?</h2><p className="hp">Ingresá el código de activación desde el enlace que te compartió el fabricante. Si tenés un código, abrí el enlace de invitación para vincularlo.</p></section>
+    </>}
+    {tab==='equipo'&&<section className="cd" style={{marginTop:0}}>
+      {!isProPlan?<><h2>Equipo de tu comercio</h2><p className="hp">La administración del equipo está disponible en el plan Pro.</p><button className="btn p" onClick={()=>navigate('/precios')}>Ver planes</button></>:<>
+        <div className="hd"><h2>Personas del equipo</h2><button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={15}/> Invitar persona</button></div>
+        {staff.map(member=><div className="row" key={member.id}><div className="av" style={{background:'#bec8ff'}}>{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.role} · {member.scansThisMonth} toques este mes</small></div><span className="bd">{member.active===false?'Inactivo':'Activo'}</span></div>)}
+        {!staff.length&&<div className="empty">Todavía no hay integrantes adicionales.</div>}
+        <div className="cd"><h2>Invitaciones pendientes</h2>{invites.map(invite=><div className="row" key={invite.id}><div className="t"><b>Colaborador</b><small>Vence {new Date(invite.expiresAt).toLocaleDateString('es-AR')}</small></div><button className="btn s dg" onClick={()=>revokeInvite(invite.id)}>Revocar</button></div>)}{!invites.length&&<div className="empty">No hay invitaciones pendientes.</div>}</div>
+      </>}
+    </section>}
+    {tab==='cuenta'&&<section className="cd" style={{marginTop:0}}>
+      <div className="hd"><h2>Datos del comercio</h2><span className="bd vi">Cuenta activa</span></div>
+      <div className="auth-field"><label htmlFor="business-name">Nombre del comercio</label><input id="business-name" value={businessName} onChange={e=>setBusinessName(e.target.value)}/></div>
+      <div className="row"><div className="t"><b>Usuario principal</b><small>{user?.name||'—'} · {user?.email||tenant?.contactEmail}</small></div></div>
+      <div className="row"><div className="t"><b>Identificador del espacio</b><small className="m">{tenant?.slug||tenant?.id}</small></div></div>
+      <div className="row"><div className="t"><b>Plan</b><small>{tenant?.plan||'Sin plan informado'}</small></div></div>
+      <div className="acts" style={{marginTop:12}}><button className="btn p" onClick={saveAccount} disabled={savingAccount||!businessName.trim()}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>
+    </section>}
+  </div>;
 };
 
 export default BusinessDashboard;
