@@ -123,11 +123,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const registerUser = async (data: {
     name: string;
+    businessName?: string;
     email: string;
     password?: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }) => {
     setIsLoading(true);
