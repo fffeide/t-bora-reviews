@@ -54,11 +54,15 @@ export const RegisterView:React.FC=()=>{
     setLoading(true);
     try{
       if(tenant){
-        const patch={category:category.trim()||undefined,description:[businessRole,teamSize+' integrantes'].join(' · ')};
-        const updated=activity==='fabricante'&&api.updateManufacturerNetwork
-          ?await api.updateManufacturerNetwork(tenant.id,patch)
-          :await api.updateTenant(tenant.id,patch);
-        updateTenantState({category:updated.category,description:updated.description});
+        const patch={category:category.trim()||undefined};
+        let updated;
+        if(activity==='fabricante'){
+          if(!api.updateManufacturerNetwork)throw new Error('La configuración del perfil de fabricante no está disponible.');
+          updated=await api.updateManufacturerNetwork(tenant.id,patch);
+        }else{
+          updated=await api.updateTenant(tenant.id,patch);
+        }
+        updateTenantState({category:updated.category});
       }
       setPlan(activity==='fabricante'?'taller':'free');
       setStep(3);
@@ -70,9 +74,11 @@ export const RegisterView:React.FC=()=>{
     setLoading(true);
     try{
       if(tenant){
-        if(activity==='negocio'&&plan==='pro'&&api.upgradeBusinessPlan){
+        if(activity==='negocio'&&plan==='pro'){
+          if(!api.upgradeBusinessPlan)throw new Error('La contratación del plan Pro no está disponible desde este entorno.');
           const updated=await api.upgradeBusinessPlan(tenant.id,'pro');updateTenantState({plan:updated.plan});
-        }else if(activity==='fabricante'&&plan==='fabrica'&&api.subscribeManufacturer){
+        }else if(activity==='fabricante'&&plan==='fabrica'){
+          if(!api.subscribeManufacturer)throw new Error('La contratación del plan Fábrica no está disponible desde este entorno.');
           const result=await api.subscribeManufacturer('fabrica');window.location.assign(result.checkoutUrl);return;
         }
       }
