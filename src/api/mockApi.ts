@@ -395,21 +395,22 @@ class MockApiImpl implements ToqueApi {
   }): Promise<{ user: User; tenant: Tenant }> {
     const cleanEmail = data.email.trim().toLowerCase();
     const cleanName = data.name.trim();
+    const cleanBusinessName = data.businessName?.trim() || cleanName;
     const isMfg = data.activity === 'fabricante';
     const role: UserRole = isMfg ? 'manufacturer_admin' : 'business_owner';
     const tenantType: TenantType = isMfg ? 'manufacturer' : 'business';
 
     const existingCount = this.db.tenants.filter(t => t.type === tenantType).length + 1;
-    const accountCode = generateAccountCode(cleanName, existingCount);
+    const accountCode = generateAccountCode(cleanBusinessName, existingCount);
 
     const tenant: Tenant = {
       id: `${isMfg ? 'mfg' : 'biz'}-${Date.now()}`,
       type: tenantType,
-      name: cleanName,
-      slug: cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+      name: cleanBusinessName,
+      slug: cleanBusinessName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
       accountCode,
       contactEmail: cleanEmail,
-      phone: data.whatsapp.trim(),
+      phone: data.whatsapp?.trim() || undefined,
       plan: data.plan || (isMfg ? 'taller' : 'free'),
       manufacturerId: isMfg ? undefined : 'mfg-toque-saas',
       assignedManufacturerName: isMfg ? undefined : 'Toque™ SaaS',
