@@ -5,7 +5,6 @@ import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AppLayout } from './components/layout/AppLayout';
 import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
-import { ProPlanRoute } from './components/auth/ProPlanRoute';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { CookieBanner } from './features/public/CookieBanner';
 
@@ -20,15 +19,18 @@ const LegalPageView = lazy(() => import('./features/public/LegalPageView').then(
 const NotFoundView = lazy(() => import('./features/public/NotFoundView').then(m => ({ default: m.NotFoundView })));
 const RedirectScanView = lazy(() => import('./features/public/RedirectScanView').then(m => ({ default: m.RedirectScanView })));
 const BusinessDashboard = lazy(() => import('./features/business/BusinessDashboard').then(m => ({ default: m.BusinessDashboard })));
-const CartelesView = lazy(() => import('./features/business/CartelesView').then(m => ({ default: m.CartelesView })));
-const ChannelsView = lazy(() => import('./features/business/ChannelsView').then(m => ({ default: m.ChannelsView })));
-const ReportsView = lazy(() => import('./features/business/ReportsView').then(m => ({ default: m.ReportsView })));
-const StaffView = lazy(() => import('./features/business/StaffView').then(m => ({ default: m.StaffView })));
 const AccountView = lazy(() => import('./features/business/AccountView').then(m => ({ default: m.AccountView })));
 const ManufacturerDashboard = lazy(() => import('./features/manufacturer/ManufacturerDashboard').then(m => ({ default: m.ManufacturerDashboard })));
 const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const StatusPageView = lazy(() => import('./features/status/StatusPageView').then(m => ({ default: m.StatusPageView })));
 
+
+
+const AccountRouter: React.FC = () => {
+  const { user } = useAuth();
+  if (user?.role === 'business_owner' || user?.role === 'business_staff') return <BusinessDashboard />;
+  return <AccountView />;
+};
 
 // Redirección dinámica según el rol del usuario
 const DynamicPanelRedirect: React.FC = () => {
@@ -67,12 +69,11 @@ export default function App() {
                 {/* 1. Panel de Negocio (Exclusivo comercios y staff) */}
                 <Route element={<RoleProtectedRoute allowedRoles={['business_owner', 'business_staff']} />}>
                   <Route path="/resumen" element={<BusinessDashboard />} />
-                  <Route path="/carteles" element={<CartelesView />} />
-                  <Route path="/canales" element={<ChannelsView />} />
-                  <Route path="/reportes" element={<ReportsView />} />
-                  <Route element={<ProPlanRoute />}>
-                    <Route path="/equipo" element={<StaffView />} />
-                  </Route>
+                  <Route path="/resenas" element={<BusinessDashboard />} />
+                  <Route path="/carteles" element={<BusinessDashboard />} />
+                  <Route path="/equipo" element={<BusinessDashboard />} />
+                  <Route path="/canales" element={<Navigate to="/resenas" replace />} />
+                  <Route path="/reportes" element={<Navigate to="/resumen" replace />} />
                 </Route>
 
                 {/* 2. Panel de Fabricante (Exclusivo imprentas y talleres) */}
@@ -89,7 +90,7 @@ export default function App() {
 
                 {/* 4. Configuración de Cuenta y Perfil (Para cualquier usuario autenticado) */}
                 <Route element={<RoleProtectedRoute allowedRoles={['business_owner', 'business_staff', 'manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer', 'platform_admin']} />}>
-                  <Route path="/cuenta" element={<AccountView />} />
+                  <Route path="/cuenta" element={<AccountRouter />} />
                 </Route>
               </Route>
 
