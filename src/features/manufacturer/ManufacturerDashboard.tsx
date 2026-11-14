@@ -121,7 +121,7 @@ export const ManufacturerDashboard: React.FC = () => {
   }[activeTab] || ['Resumen',''];
   const pageHeader = <div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&activeTab==='clientes'&&<button className="btn p" onClick={()=>setShowQuickBusiness(true)}><Plus size={16}/> Nuevo comercio</button>}{canManage&&activeTab==='lotes'&&<div className="acts"><button className="btn" onClick={()=>setShowBatchImport(true)}>Importar CSV</button><button className="btn p" onClick={()=>setShowCreateCartel(true)}><Plus size={16}/> Crear cartel</button></div>}</div>;
 
-  if (businessesQuery.isLoading || cartelesQuery.isLoading) return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k" style={{height:130}}/>)}</div><div className="cd" style={{height:250}}/></div>;
+  if (businessesQuery.isLoading || cartelesQuery.isLoading) return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd" style={{height:250}}/></div>;
   if (businessesQuery.isError || cartelesQuery.isError) return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
 
   return (
@@ -129,80 +129,80 @@ export const ManufacturerDashboard: React.FC = () => {
       {pageHeader}
       {activeTab==='resumen'&&<>
         <div className="kp">
-          <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>En tu red de trabajo</small></div>
-          <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b><small>Carteles registrados en tu red</small></div>
-          <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><div className="ki"><Activity size={18}/></div><span>Toques últimos 30 días</span><b>{totalScans===null?'—':formatNumber(totalScans)}</b><small>{totalScans===null?'Métrica no disponible':'Escaneos QR y NFC registrados'}</small></div>
-          <div className="k" style={{'--c':'#ff7a6b'} as React.CSSProperties}><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin actividad reciente</small></div>
+          <div className="k tint-lavender"><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>En tu red de trabajo</small></div>
+          <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b><small>Carteles registrados en tu red</small></div>
+          <div className="k tint-cyan"><div className="ki"><Activity size={18}/></div><span>Escaneos · 30 días</span><b>{totalScans===null?'—':formatNumber(totalScans)}</b><small>{totalScans===null?'Métrica no disponible':'Escaneos QR y NFC registrados'}</small></div>
+          <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin actividad reciente</small></div>
         </div>
         <div className="bk">
           <section className="cd"><div className="hd"><h2>Toques de la red</h2><span className="lv">Últimos 30 días</span></div>
-            {series.length? <div className="ch">{series.slice(-7).map((item,i)=><div key={item.day} data-v={item.scans+' toques'}><i style={{height:(item.scans/maxSeries*100)+'%'}}/><small>{new Date(item.day+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short'})}</small></div>)}</div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
+            {series.length? <div className="ch">{series.slice(-7).map((item,i)=>{const height=Math.max(2,Math.round(item.scans/maxSeries*100));return <div className="chart-col" key={item.day} data-v={item.scans+' toques'}><svg className="chart-svg" viewBox="0 0 24 100" preserveAspectRatio="none"><rect className="chart-bar" x="2" y={100-height} width="20" height={height} rx="4"/></svg><small>{new Date(item.day+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short'})}</small></div>})}</div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
           </section>
           <section className="cd"><div className="hd"><h2>Actividad destacada</h2><span className="bd vi">Datos reales</span></div>
-            {summary?.topCartel?<div className="row"><div className="av" style={{background:'#bec8ff'}}> <QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}
-            <div className="row"><div className="av" style={{background:'#ff7a6b'}}>!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>
+            {summary?.topCartel?<div className="row"><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}
+            <div className="row"><div className="av avatar-coral">!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>
           </section>
         </div>
         <section className="cd"><div className="hd"><h2>Comercios que necesitan atención</h2><button className="btn s" onClick={()=>setTab('clientes')}>Ver todos</button></div>
-          {risks.slice(0,4).map((risk,i)=><div className="row" key={risk.business.id}><div className="av" style={{background:['#bec8ff','#5ed3e6','#f5b942','#a78bfa'][i%4]}}>{risk.business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{risk.business.name}</b><small>{risk.daysWithoutScans===null?'Sin datos de actividad':risk.daysWithoutScans+' días sin toques'}</small></div><button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Ver detalle</button></div>)}
+          {risks.slice(0,4).map((risk,i)=><div className="row" key={risk.business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{risk.business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{risk.business.name}</b><small>{risk.daysWithoutScans===null?'Sin datos de actividad':risk.daysWithoutScans+' días sin toques'}</small></div><button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Ver detalle</button></div>)}
           {!risks.length&&<div className="empty">No hay comercios marcados en riesgo.</div>}
         </section>
       </>}
       {activeTab==='clientes'&&<>
-        <section className="cd" style={{marginTop:0}}>
-          <div className="hd"><div style={{display:'flex',gap:8,alignItems:'center',minWidth:220}}><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)} /></div>
+        <section className="cd section-top">
+          <div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)} /></div>
             <div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s}</button>)}</div>
           </div>
-          {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className="av" style={{background:['#bec8ff','#5ed3e6','#f5b942','#a78bfa'][i%4]}}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Detalle</button>}<button className="btn s" onClick={()=>inviteBusiness(business)}><Copy size={13}/> Invitar</button></div></div>})}
+          {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Detalle</button>}<button className="btn s" onClick={()=>inviteBusiness(business)}><Copy size={13}/> Invitar</button></div></div>})}
           {!filteredBusinesses.length&&<div className="empty">No hay comercios que coincidan con la búsqueda.</div>}
         </section>
         <section className="cd"><h2>Red de fabricantes</h2><p className="hp">Configurá la presencia pública, materiales, formatos y catálogo del taller.</p><ManufacturerNetworkSection tenant={tenant} onUpdated={()=>{void businessesQuery.refetch();void cartelesQuery.refetch();}} /></section>
         <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en la sección Marca.</p><button className="btn s" onClick={()=>setTab('marca')}>Administrar equipo</button></section>
       </>}
       {activeTab==='lotes'&&<>
-        <div className="kp" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>
-          <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><Layers size={18}/></div><span>Carteles registrados</span><b>{carteles.length}</b><small>En tu red de fabricación</small></div>
-          <div className="k" style={{'--c':'#2fb36a'} as React.CSSProperties}><div className="ki"><Check size={18}/></div><span>Activos</span><b>{carteles.filter(c=>c.status==='active').length}</b><small>En funcionamiento</small></div>
-          <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><Tag size={18}/></div><span>Pausados o reemplazados</span><b>{carteles.filter(c=>c.status!=='active').length}</b><small>Revisá su estado</small></div>
+        <div className="kp kp-three">
+          <div className="k tint-lavender"><div className="ki"><Layers size={18}/></div><span>Carteles registrados</span><b>{carteles.length}</b><small>En tu red de fabricación</small></div>
+          <div className="k tint-green"><div className="ki"><Check size={18}/></div><span>Activos</span><b>{carteles.filter(c=>c.status==='active').length}</b><small>En funcionamiento</small></div>
+          <div className="k tint-amber"><div className="ki"><Tag size={18}/></div><span>Pausados o reemplazados</span><b>{carteles.filter(c=>c.status!=='active').length}</b><small>Revisá su estado</small></div>
         </div>
         <section className="cd"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
-          {carteles.map(c=><div className="row" key={c.id}><div className="av" style={{background:'#bec8ff'}}><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/></button><button className="btn s" onClick={()=>setReplaceTarget(c)}>Reemplazo</button></div></div>)}
+          {carteles.map(c=><div className="row" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/></button><button className="btn s" onClick={()=>setReplaceTarget(c)}>Reemplazo</button></div></div>)}
           {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
         </section>
         <section className="cd"><h2>Kit de impresión</h2><PrintKitView carteles={carteles} businesses={businesses}/></section>
         <section className="cd"><h2>Pedidos de reposición</h2><ReplacementOrdersView orders={replacements} onOrderUpdated={()=>void replacementsQuery.refetch()}/></section>
       </>}
-      {activeTab==='planes'&&<section className="cd" style={{marginTop:0}}>
+      {activeTab==='planes'&&<section className="cd section-top">
         <div className="hd"><h2>Plan del taller</h2>{plan&&<span className={'bd '+(plan.status==='active'?'ok':'am')}>{plan.status==='active'?'Activo':plan.status==='past_due'?'Pago pendiente':'Período de gracia'}</span>}</div>
-        {plan?<><div className="kp" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}}>
-          <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><span>Plan</span><b style={{fontSize:22}}>{plan.planName}</b><small>Suscripción actual</small></div>
-          <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><span>Cupo utilizado</span><b>{plan.cartelesUsed}/{plan.cartelesLimit}</b><small>Carteles incluidos</small></div>
-          <div className="k" style={{'--c':'#2fb36a'} as React.CSSProperties}><span>Precio mensual</span><b style={{fontSize:22}}>{money(plan.pricePerMonth,plan.currency||'ARS')}</b><small>Según tu plan vigente</small></div>
-        </div><div style={{marginTop:18}}><div style={{display:'flex',justifyContent:'space-between'}}><span className="hp">Uso del cupo</span><b className="m">{Math.min(100,Math.round(plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100))}%</b></div><div className="bar"><i style={{width:Math.min(100,plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100)+'%'}}/></div></div>
+        {plan?<><div className="kp kp-three">
+          <div className="k tint-lavender"><span>Plan</span><b className="metric-large">{plan.planName}</b><small>Suscripción actual</small></div>
+          <div className="k tint-cyan"><span>Cupo utilizado</span><b>{plan.cartelesUsed}/{plan.cartelesLimit}</b><small>Carteles incluidos</small></div>
+          <div className="k tint-green"><span>Precio mensual</span><b className="metric-large">{money(plan.pricePerMonth,plan.currency||'ARS')}</b><small>Según tu plan vigente</small></div>
+        </div><div className="usage-block"><div className="row-between"><span className="hp">Uso del cupo</span><b className="m">{Math.min(100,Math.round(plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100))}%</b></div><div className="bar"><progress className="bar-progress" max={Math.max(1,plan.cartelesLimit)} value={plan.cartelesUsed}/></div></div>
         <div className="row"><div className="t"><b>Próxima facturación</b><small>{dateLabel(plan.nextBillingDate)}</small></div><span className="bd">{plan.paymentMethod.brand} ···· {plan.paymentMethod.last4}</span></div>
         {plan.status==='grace_period'&&<p className="hp">Te quedan {plan.graceDaysRemaining} días del período de gracia.</p>}
         <div className="cd"><ManufacturerBillingView plan={plan} invoices={invoices} manufacturerId={manufacturerId} onPlanUpdated={()=>void planQuery.refetch()}/></div>
         </>:<div className="empty">No hay información de plan disponible para esta cuenta.</div>}
       </section>}
-      {activeTab==='cobros'&&<section className="cd" style={{marginTop:0}}>
+      {activeTab==='cobros'&&<section className="cd section-top">
         <div className="hd"><h2>Facturación</h2><span className="bd vi">Movimientos reales</span></div>
-        <div className="kp" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
-          <div className="k" style={{'--c':'#2fb36a'} as React.CSSProperties}><span>Facturado y pagado</span><b style={{fontSize:24}}>{money(paid)}</b><small>Facturas pagadas</small></div>
-          <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><span>Pendiente</span><b style={{fontSize:24}}>{money(pending)}</b><small>Facturas pendientes</small></div>
+        <div className="kp kp-two">
+          <div className="k tint-green"><span>Facturado y pagado</span><b className="metric-large-xl">{money(paid)}</b><small>Facturas pagadas</small></div>
+          <div className="k tint-amber"><span>Pendiente</span><b className="metric-large-xl">{money(pending)}</b><small>Facturas pendientes</small></div>
         </div>
         {invoices.map(invoice=><div className="row" key={invoice.id}><div className="t"><b>{invoice.number}</b><small>{dateLabel(invoice.date)}</small></div><strong className="m">{money(invoice.amount,invoice.currency||'ARS')}</strong><span className={'bd '+(invoice.status==='paid'?'ok':'am')}>{invoice.status==='paid'?'Pagado':'Pendiente'}</span></div>)}
         {!invoices.length&&<div className="empty">Todavía no hay facturas para mostrar.</div>}
       </section>}
       {activeTab==='marca'&&<>
-        <section className="cd" style={{marginTop:0}}><div className="hd"><h2>Identidad del taller</h2><span className="bd vi">Marca</span></div>
+        <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2><span className="bd vi">Marca</span></div>
           <div className="g2"><div><label htmlFor="brand-name">Nombre comercial</label><input id="brand-name" value={brandName} onChange={e=>setBrandName(e.target.value)} /></div><div><label htmlFor="brand-color">Color principal</label><input id="brand-color" type="color" value={brandColorInput} onChange={e=>setBrandColorInput(e.target.value)} /></div></div>
-          <div style={{marginTop:12}}><label htmlFor="brand-logo">URL del logo (opcional)</label><input id="brand-logo" value={brandLogo} onChange={e=>setBrandLogo(e.target.value)} placeholder="https://..." /></div>
-          <div className="acts" style={{marginTop:14}}><button className="btn p" disabled={!canManage||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
+          <div className="field-spaced"><label htmlFor="brand-logo">URL del logo (opcional)</label><input id="brand-logo" value={brandLogo} onChange={e=>setBrandLogo(e.target.value)} placeholder="https://..." /></div>
+          <div className="acts actions-spaced"><button className="btn p" disabled={!canManage||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
         </section>
         <section className="cd"><div className="hd"><h2>Equipo del taller</h2><span className="bd">{staff.length} integrantes</span></div>
-          {staff.map(member=><div className="row" key={member.id}><div className="av" style={{background:'#bec8ff'}}>{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.email} · {member.role}</small></div>{member.role!=='owner'&&canManageTeam&&<button className="btn s dg" onClick={async()=>{try{await api.removeManufacturerStaff(manufacturerId,member.id);await staffQuery.refetch();success('Integrante eliminado')}catch(err){toastError('No se pudo quitar',err instanceof Error?err.message:'Error')}}}>Quitar</button>}</div>)}
+          {staff.map(member=><div className="row" key={member.id}><div className="av avatar-lavender">{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.email} · {member.role}</small></div>{member.role!=='owner'&&canManageTeam&&<button className="btn s dg" onClick={async()=>{try{await api.removeManufacturerStaff(manufacturerId,member.id);await staffQuery.refetch();success('Integrante eliminado')}catch(err){toastError('No se pudo quitar',err instanceof Error?err.message:'Error')}}}>Quitar</button>}</div>)}
           {!staff.length&&<div className="empty">No hay integrantes adicionales en el equipo.</div>}
-          {canManageTeam&&<div className="acts" style={{marginTop:12}}><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'admin',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar administrador</button><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'viewer',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar lector</button></div>}
+          {canManageTeam&&<div className="acts actions-spaced"><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'admin',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar administrador</button><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'viewer',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar lector</button></div>}
         </section>
       </>}
       <ManufacturerAtRiskModal isOpen={!!atRiskTarget} onClose={()=>setAtRiskTarget(null)} atRiskItem={atRiskTarget}/>
