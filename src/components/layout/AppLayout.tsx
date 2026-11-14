@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Building2, CreditCard, FileText, LayoutDashboard, LogOut, Printer, QrCode, RotateCcw, Settings, Shield, Sparkles, Store, Users, WifiOff, Star, UserRound } from 'lucide-react';
+import { Activity, CreditCard, LayoutDashboard, LogOut, QrCode, Settings, Shield, Sparkles, Store, Users, WifiOff, Star, UserRound } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useToast } from '../ui/Toast';
 import '../../styles/panel-matte.css';
