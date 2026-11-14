@@ -23,3 +23,5 @@
 .approved-panel .auth-field{display:grid;gap:6px}
 .approved-panel .auth-field label{font-size:12px;font-weight:600;margin:0}
 .approved-panel .approved-panel-content{width:100%}
+
+.approved-panel nav a,.approved-panel .mb a,.approved-panel .asf a{text-decoration:none}
