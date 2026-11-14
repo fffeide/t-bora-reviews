@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users } from 'lucide-react';
+import { Activity, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users, Wifi } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
@@ -131,8 +131,8 @@ export const BusinessDashboard: React.FC = () => {
       <div className="tabs tabs-spaced">{([7,30] as const).map(n=><button key={n} className={range===n?'on':''} onClick={()=>setRange(n)}>Últimos {n} días</button>)}</div>
       <div className="kp">
         <div className="k tint-lavender"><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b><small>Escaneos QR y NFC</small></div>
-        <div className="k tint-amber"><div className="ki"><Star size={18}/></div><span>Fueron a reseñar</span><b>—</b><small>Google no informa quién publica una reseña</small></div>
-        <div className="k tint-green"><div className="ki"><Activity size={18}/></div><span>Conversión medida</span><b>—</b><small>No se mide todavía</small></div>
+        <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Toques por QR</span><b>{formatNumber(stats.qrScans)}</b><small>Lecturas con cámara</small></div>
+        <div className="k tint-green"><div className="ki"><Wifi size={18}/></div><span>Toques por NFC</span><b>{formatNumber(stats.nfcScans)}</b><small>Lecturas por proximidad</small></div>
         <div className="k tint-cyan"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b><small>De {carteles.length} registrados</small></div>
       </div>
       <div className="bk">
