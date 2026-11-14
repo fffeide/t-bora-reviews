@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Activity, ArrowDownRight, ArrowUpRight, Check, Copy, ExternalLink, Mail, Plus, QrCode, ScanLine, Smartphone, Star, Trash2, Users, Wifi } from 'lucide-react';
+import { Activity, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
-import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
+import { getShortUrl } from '../../lib/urls';
 
 type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
-const money=(value:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(value);
 
 export const BusinessDashboard: React.FC = () => {
   const {tenant,user,updateTenantState}=useAuth();
