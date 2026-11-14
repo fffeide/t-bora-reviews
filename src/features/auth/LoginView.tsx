@@ -83,16 +83,16 @@ export const LoginView: React.FC = () => {
             </form>
           ) : (
             <form className="field" onSubmit={handleVerifyCode}>
-              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} style={{ letterSpacing: '.4em', fontSize: 20, textAlign: 'center' }} /><p className="hp">Vence en 10 minutos · Se usa una sola vez</p></div>
+              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m otp-input" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} /><p className="hp">Vence en 10 minutos · Se usa una sola vez</p></div>
               <button className="btn p" type="submit" disabled={loading || code.length !== 6}>{loading ? 'Verificando...' : <>Verificar e ingresar <ArrowRight size={17}/></>}</button>
-              <div className="acts" style={{ display:'flex', justifyContent:'space-between', gap:8 }}>
+              <div className="acts auth-actions-between">
                 <button className="btn s" type="button" disabled={loading} onClick={() => {setStep('email');setCode('');setError('')}}>← Cambiar correo</button>
                 <button className="btn s" type="button" disabled={loading} onClick={handleResend}><RefreshCw size={14}/> Reenviar código</button>
               </div>
             </form>
           )}
         </div>
-        <p className="hp" style={{ textAlign:'center' }}>Tábora Reviews · Acceso seguro por correo</p>
+        <p className="hp auth-centered">Tábora Reviews · Acceso seguro por correo</p>
       </section>
     </AuthShell>
   );
