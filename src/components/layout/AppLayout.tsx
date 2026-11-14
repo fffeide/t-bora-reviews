@@ -62,10 +62,10 @@ export const AppLayout: React.FC = () => {
         <aside>
           <Link to="/" className="logo" aria-label="Tábora Reviews, inicio"><i/>tábora</Link>
           <div className="biz">
-            <span className="bd vi" style={{float:'right'}}>{admin?'Admin':manufacturer?'Fabricante':'Comercio'}</span>
+            <span className="bd vi sidebar-role">{admin?'Admin':manufacturer?'Fabricante':'Comercio'}</span>
             <b>{tenant?.name || (manufacturer?'Mi taller':admin?'Plataforma':'Mi comercio')}</b>
             <small>{manufacturer ? `Marca blanca · ${tenant?.slug || 'tu-marca'}.tabora.ar` : user?.email || 'Cuenta activa'}</small>
-            {tenantOptions.length>1&&<select aria-label="Cambiar espacio" value={tenant?.id||''} disabled={switching} onChange={e=>changeTenant(e.target.value)} style={{marginTop:10,minHeight:36,fontSize:11}}>{tenantOptions.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}</select>}
+            {tenantOptions.length>1&&<select aria-label="Cambiar espacio" value={tenant?.id||''} disabled={switching} onChange={e=>changeTenant(e.target.value)} className="tenant-select">{tenantOptions.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}</select>}
           </div>
           {!admin&&<div className="tr">{tenant?.plan ? 'Plan '+tenant.plan : 'Tábora Reviews'}</div>}
           <nav>
