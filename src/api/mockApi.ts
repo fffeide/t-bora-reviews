@@ -386,11 +386,12 @@ class MockApiImpl implements ToqueApi {
 
   async registerUser(data: {
     name: string;
+    businessName?: string;
     email: string;
     password?: string;
-    whatsapp: string;
+    whatsapp?: string;
     activity: 'fabricante' | 'negocio';
-    volume: string;
+    volume?: string;
     plan?: string;
   }): Promise<{ user: User; tenant: Tenant }> {
     const cleanEmail = data.email.trim().toLowerCase();
