@@ -286,7 +286,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     try {
       await c.env.DB.batch([
         c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'active')")
-          .bind(tenantId, tenantType, tenantName, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone || null),
+          .bind(tenantId, tenantType, tenantName, `${slugBase}-${tenantId.slice(0, 8)}`, email, phone || ''),
         c.env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status) VALUES (?, ?, ?, NULL, 'active')")
           .bind(userId, email, name),
         c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
