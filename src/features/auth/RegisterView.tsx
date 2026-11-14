@@ -53,15 +53,8 @@ export const RegisterView:React.FC=()=>{
   const continueToPlan=async()=>{
     setLoading(true);
     try{
-      if(tenant){
-        const patch={category:category.trim()||undefined};
-        let updated:Tenant;
-        if(activity==='fabricante'){
-          if(!api.updateManufacturerNetwork)throw new Error('La configuración del perfil de fabricante no está disponible.');
-          updated=await api.updateManufacturerNetwork(tenant.id,patch);
-        }else{
-          updated=await api.updateTenant(tenant.id,patch);
-        }
+      if(tenant&&activity==='negocio'&&category.trim()){
+        const updated:Tenant=await api.updateTenant(tenant.id,{category:category.trim()});
         updateTenantState({category:updated.category});
       }
       setPlan(activity==='fabricante'?'taller':'free');
