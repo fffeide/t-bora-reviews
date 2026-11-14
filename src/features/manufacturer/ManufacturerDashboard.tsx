@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, ArrowUpRight, Check, Copy, Factory, FileText, Globe, Layers, Mail, Palette, Plus, QrCode, Search, ShieldCheck, Store, Tag, Users, Wallet } from 'lucide-react';
+import { Activity, Check, Copy, Layers, Plus, QrCode, Search, Store, Tag, Users } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
 import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerPlan, ManufacturerStaffUser, InvoiceItem, ReplacementOrder } from '../../api';
@@ -29,7 +29,7 @@ export const ManufacturerDashboard: React.FC = () => {
   const activeTab = (params.get('tab') as Tab) || 'resumen';
   const setTab = (tab:Tab) => setParams({tab});
   const [search,setSearch] = useState('');
-  const [statusFilter,setStatusFilter] = useState<'todos'|'activo'|'pausado'|'prueba'>('todos');
+  const [statusFilter,setStatusFilter] = useState<'todos'|'riesgo'>('todos');
   const [showQuickBusiness,setShowQuickBusiness] = useState(false);
   const [showCreateCartel,setShowCreateCartel] = useState(false);
   const [showBatchImport,setShowBatchImport] = useState(false);
@@ -59,8 +59,7 @@ export const ManufacturerDashboard: React.FC = () => {
   const replacements = replacementsQuery.data || [];
   const filteredBusinesses = useMemo(()=>businesses.filter(b=>{
     const matchesSearch = !search || b.name.toLowerCase().includes(search.toLowerCase()) || b.contactEmail.toLowerCase().includes(search.toLowerCase());
-    const status = b.status || 'activo';
-    const matchesStatus = statusFilter==='todos' || (statusFilter==='activo' ? status==='active'||status==='activo' : statusFilter==='pausado' ? status==='paused'||status==='pausado' : status==='trial'||status==='prueba');
+    const matchesStatus = statusFilter==='todos' || risks.some(risk=>risk.business.id===b.id);
     return matchesSearch && matchesStatus;
   }),[businesses,search,statusFilter]);
   const totalScans = summary?.scans30d ?? carteles.reduce((sum,c)=>sum+(c.scansCount||0),0);
@@ -137,7 +136,7 @@ export const ManufacturerDashboard: React.FC = () => {
       {activeTab==='clientes'&&<>
         <section className="cd" style={{marginTop:0}}>
           <div className="hd"><div style={{display:'flex',gap:8,alignItems:'center',minWidth:220}}><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)} /></div>
-            <div className="tabs">{(['todos','activo','prueba','pausado'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s}</button>)}</div>
+            <div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s}</button>)}</div>
           </div>
           {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className="av" style={{background:['#bec8ff','#5ed3e6','#f5b942','#a78bfa'][i%4]}}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Detalle</button>}<button className="btn s" onClick={()=>inviteBusiness(business)}><Copy size={13}/> Invitar</button></div></div>})}
           {!filteredBusinesses.length&&<div className="empty">No hay comercios que coincidan con la búsqueda.</div>}
@@ -188,7 +187,7 @@ export const ManufacturerDashboard: React.FC = () => {
         <section className="cd"><div className="hd"><h2>Equipo del taller</h2><span className="bd">{staff.length} integrantes</span></div>
           {staff.map(member=><div className="row" key={member.id}><div className="av" style={{background:'#bec8ff'}}>{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.email} · {member.role}</small></div>{member.role!=='owner'&&canManageTeam&&<button className="btn s dg" onClick={async()=>{try{await api.removeManufacturerStaff(manufacturerId,member.id);await staffQuery.refetch();success('Integrante eliminado')}catch(err){toastError('No se pudo quitar',err instanceof Error?err.message:'Error')}}}>Quitar</button>}</div>)}
           {!staff.length&&<div className="empty">No hay integrantes adicionales en el equipo.</div>}
-          {canManageTeam&&<div className="acts" style={{marginTop:12}}><button className="btn" onClick={async()=>{try{const invite=await api.createManufacturerInvite(manufacturerId,{role:'admin',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar administrador</button><button className="btn" onClick={async()=>{try{const invite=await api.createManufacturerInvite(manufacturerId,{role:'viewer',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar lector</button></div>}
+          {canManageTeam&&<div className="acts" style={{marginTop:12}}><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'admin',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar administrador</button><button className="btn" onClick={async()=>{try{if(!api.createManufacturerInvite)throw new Error('Las invitaciones del equipo no están disponibles.');const invite=await api.createManufacturerInvite(manufacturerId,{role:'viewer',expiresInHours:72});await copyText(invite.inviteUrl)}catch(err){toastError('No se pudo crear la invitación',err instanceof Error?err.message:'Error')}}}><Plus size={14}/> Invitar lector</button></div>}
         </section>
       </>}
       <ManufacturerAtRiskModal isOpen={!!atRiskTarget} onClose={()=>setAtRiskTarget(null)} atRiskItem={atRiskTarget}/>
