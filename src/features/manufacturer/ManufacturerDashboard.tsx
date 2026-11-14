@@ -121,7 +121,7 @@ export const ManufacturerDashboard: React.FC = () => {
   }[activeTab] || ['Resumen',''];
   const pageHeader = <div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&activeTab==='clientes'&&<button className="btn p" onClick={()=>setShowQuickBusiness(true)}><Plus size={16}/> Nuevo comercio</button>}{canManage&&activeTab==='lotes'&&<div className="acts"><button className="btn" onClick={()=>setShowBatchImport(true)}>Importar CSV</button><button className="btn p" onClick={()=>setShowCreateCartel(true)}><Plus size={16}/> Crear cartel</button></div>}</div>;
 
-  if (businessesQuery.isLoading || cartelesQuery.isLoading) return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd" style={{height:250}}/></div>;
+  if (businessesQuery.isLoading || cartelesQuery.isLoading) return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if (businessesQuery.isError || cartelesQuery.isError) return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
 
   return (
