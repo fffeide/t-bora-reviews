@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Factory, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
-import { api } from '../../api';
+import { api, Tenant } from '../../api';
 import { useToast } from '../../components/ui/Toast';
 import { AuthShell } from '../../components/layout/AuthShell';
 
@@ -55,7 +55,7 @@ export const RegisterView:React.FC=()=>{
     try{
       if(tenant){
         const patch={category:category.trim()||undefined};
-        let updated;
+        let updated:Tenant;
         if(activity==='fabricante'){
           if(!api.updateManufacturerNetwork)throw new Error('La configuración del perfil de fabricante no está disponible.');
           updated=await api.updateManufacturerNetwork(tenant.id,patch);
