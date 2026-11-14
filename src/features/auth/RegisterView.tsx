@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Factory, Layers, ShieldCheck, Sparkles, Store } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Factory, Layers, RefreshCw, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Tenant } from '../../api';
 import { useToast } from '../../components/ui/Toast';
@@ -12,7 +12,7 @@ type PlanChoice='free'|'pro'|'taller'|'fabrica';
 export const RegisterView:React.FC=()=>{
   const [params]=useSearchParams();
   const navigate=useNavigate();
-  const {registerUser,verifyEmailCode,tenant,updateTenantState}=useAuth();
+  const {registerUser,verifyEmailCode,requestEmailCode,tenant,updateTenantState}=useAuth();
   const {success,error:toastError}=useToast();
   const [step,setStep]=useState<1|2|3>(1);
   const [activity,setActivity]=useState<ActivityType>(params.get('tipo')==='fabricante'?'fabricante':'negocio');
@@ -38,6 +38,13 @@ export const RegisterView:React.FC=()=>{
       if('pendingVerification'in result){setVerificationSent(true);success('Revisá tu correo','Te enviamos un código de seis dígitos para verificar tu cuenta.');return;}
       setStep(2);
     }catch(err){toastError('No pudimos iniciar el registro',err instanceof Error?err.message:'Error inesperado.');}
+    finally{setLoading(false);}
+  };
+
+  const resendCode=async()=>{
+    setLoading(true);setFieldError('');
+    try{await requestEmailCode(email.trim().toLowerCase());success('Código reenviado','Revisá tu correo electrónico.');}
+    catch(err){setFieldError(err instanceof Error?err.message:'No pudimos reenviar el código.');}
     finally{setLoading(false);}
   };
 
@@ -110,7 +117,7 @@ export const RegisterView:React.FC=()=>{
         {step===1&&verificationSent&&<form className="field" onSubmit={handleVerify}>
           <div className="auth-field"><label htmlFor="reg-code">Código de 6 dígitos</label><input id="reg-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" className="otp-input"/></div>
           <button className="btn p" type="submit" disabled={loading||code.length!==6}>{loading?'Verificando...':'Verificar correo'} <ArrowRight size={17}/></button>
-          <button className="btn s" type="button" disabled={loading} onClick={()=>{setVerificationSent(false);setCode('');setFieldError('')}}>← Volver a los datos</button>
+          <div className="auth-step-actions"><button className="btn s" type="button" disabled={loading} onClick={()=>{setVerificationSent(false);setCode('');setFieldError('')}}>← Volver a los datos</button><button className="btn s" type="button" disabled={loading} onClick={resendCode}><RefreshCw size={14}/> Reenviar código</button></div>
         </form>}
         {step===2&&<div className="field">
           <div className="auth-field"><label>¿Cuál es tu rol?</label><div className="auth-grid">{(isManufacturer?['Dueño/a','Producción','Administración','Ventas']:['Dueño/a','Encargado/a','Marketing','Otro']).map(role=><button key={role} type="button" className={'auth-choice auth-choice-compact'+(businessRole===role?' selected':'')} onClick={()=>setBusinessRole(role)}><strong>{role}</strong></button>)}</div></div>
