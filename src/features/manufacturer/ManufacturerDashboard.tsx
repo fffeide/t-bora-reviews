@@ -34,7 +34,7 @@ const money = (value:number, currency='ARS') => new Intl.NumberFormat('es-AR',{s
 const dateLabel = (value:string) => { const date=new Date(value); return Number.isNaN(date.getTime())?value:date.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'}); };
 
 export const ManufacturerDashboard: React.FC = () => {
-  const { tenant, user } = useAuth();
+  const { tenant, user, updateTenantState } = useAuth();
   const { brandColor, setBrandColor } = useTheme();
   const { success, error: toastError } = useToast();
   const manufacturerId = tenant?.type === 'manufacturer' ? tenant.id : '';
@@ -99,7 +99,8 @@ export const ManufacturerDashboard: React.FC = () => {
     if (!tenant) return;
     setSavingBrand(true);
     try {
-      await api.updateTenantBrand(tenant.id,{name:brandName.trim(),brandColor:brandColorInput,brandLogo:brandLogo.trim()||undefined});
+      const updated=await api.updateTenantBrand(tenant.id,{name:brandName.trim(),brandColor:brandColorInput,brandLogo:brandLogo.trim()||undefined});
+      updateTenantState({name:updated.name,brandColor:updated.brandColor,brandLogo:updated.brandLogo});
       setBrandColor(brandColorInput);
       success('Marca actualizada','Los cambios quedaron guardados.');
     } catch(err) { toastError('No se pudo guardar la marca',err instanceof Error?err.message:'Error'); }
@@ -119,7 +120,7 @@ export const ManufacturerDashboard: React.FC = () => {
     cobros:['Cobros','Facturas y movimientos registrados por Tábora.'],
     marca:['Marca','Identidad de tu taller y accesos del equipo.'],
   }[activeTab] || ['Resumen',''];
-  const pageHeader = <div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&activeTab==='clientes'&&<button className="btn p" onClick={()=>setShowQuickBusiness(true)}><Plus size={16}/> Nuevo comercio</button>}{canManage&&activeTab==='lotes'&&<div className="acts"><button className="btn" onClick={()=>setShowBatchImport(true)}>Importar CSV</button><button className="btn p" onClick={()=>setShowCreateCartel(true)}><Plus size={16}/> Crear cartel</button></div>}</div>;
+  const pageHeader = <div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>setShowQuickBusiness(true)}><Plus size={16}/> Invitar comercio</button>}{canManage&&activeTab==='lotes'&&<div className="acts"><button className="btn" onClick={()=>setShowBatchImport(true)}>Importar CSV</button><button className="btn p" onClick={()=>setShowCreateCartel(true)}><Plus size={16}/> Crear cartel</button></div>}</div>;
 
   if (businessesQuery.isLoading || cartelesQuery.isLoading) return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if (businessesQuery.isError || cartelesQuery.isError) return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
@@ -166,7 +167,7 @@ export const ManufacturerDashboard: React.FC = () => {
           <div className="k tint-amber"><div className="ki"><Tag size={18}/></div><span>Pausados o reemplazados</span><b>{carteles.filter(c=>c.status!=='active').length}</b><small>Revisá su estado</small></div>
         </div>
         <section className="cd"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
-          {carteles.map(c=><div className="row" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/></button><button className="btn s" onClick={()=>setReplaceTarget(c)}>Reemplazo</button></div></div>)}
+          {carteles.map(c=><div className="row" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/></button>{canManage&&<button className="btn s" onClick={()=>setReplaceTarget(c)}>Reemplazo</button>}</div></div>)}
           {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
         </section>
         <section className="cd"><h2>Kit de impresión</h2><PrintKitView carteles={carteles} businesses={businesses}/></section>
@@ -199,6 +200,7 @@ export const ManufacturerDashboard: React.FC = () => {
           <div className="field-spaced"><label htmlFor="brand-logo">URL del logo (opcional)</label><input id="brand-logo" value={brandLogo} onChange={e=>setBrandLogo(e.target.value)} placeholder="https://..." /></div>
           <div className="acts actions-spaced"><button className="btn p" disabled={!canManage||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
         </section>
+        <section className="cd"><div className="hd"><h2>Vista previa de marca</h2><span className="bd vi">Marca blanca</span></div><div className="brand-preview">{brandLogo?<img className="brand-preview-logo" src={brandLogo} alt={brandName||'Logo del taller'}/>:<div className="brand-preview-mark">{(brandName||tenant?.name||'T').slice(0,1).toUpperCase()}</div>}<h3>{brandName||tenant?.name}</h3><p className="hp">{tenant?.slug||'slug'}.tabora.ar</p></div></section>
         <section className="cd"><div className="hd"><h2>Equipo del taller</h2><span className="bd">{staff.length} integrantes</span></div>
           {staff.map(member=><div className="row" key={member.id}><div className="av avatar-lavender">{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.email} · {member.role}</small></div>{member.role!=='owner'&&canManageTeam&&<button className="btn s dg" onClick={async()=>{try{await api.removeManufacturerStaff(manufacturerId,member.id);await staffQuery.refetch();success('Integrante eliminado')}catch(err){toastError('No se pudo quitar',err instanceof Error?err.message:'Error')}}}>Quitar</button>}</div>)}
           {!staff.length&&<div className="empty">No hay integrantes adicionales en el equipo.</div>}
