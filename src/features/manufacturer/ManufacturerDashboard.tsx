@@ -13,6 +13,10 @@ import { QuickBusinessModal } from './QuickBusinessModal';
 import { CreateCartelModal } from './CreateCartelModal';
 import { BatchImportModal } from './BatchImportModal';
 import { ReplaceCartelSheet } from '../business/ReplaceCartelSheet';
+import { ManufacturerNetworkSection } from './ManufacturerNetworkSection';
+import { PrintKitView } from './PrintKitView';
+import { ManufacturerBillingView } from './ManufacturerBillingView';
+import { ReplacementOrdersView } from './ReplacementOrdersView';
 
 type Tab = 'resumen' | 'clientes' | 'lotes' | 'planes' | 'cobros' | 'marca';
 const money = (value:number, currency='ARS') => new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:0}).format(value);
@@ -141,6 +145,7 @@ export const ManufacturerDashboard: React.FC = () => {
           {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className="av" style={{background:['#bec8ff','#5ed3e6','#f5b942','#a78bfa'][i%4]}}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setAtRiskTarget(risk)}>Detalle</button>}<button className="btn s" onClick={()=>inviteBusiness(business)}><Copy size={13}/> Invitar</button></div></div>})}
           {!filteredBusinesses.length&&<div className="empty">No hay comercios que coincidan con la búsqueda.</div>}
         </section>
+        <section className="cd"><h2>Red de fabricantes</h2><p className="hp">Configurá la presencia pública, materiales, formatos y catálogo del taller.</p><ManufacturerNetworkSection tenant={tenant} onUpdated={()=>{void businessesQuery.refetch();void cartelesQuery.refetch();}} /></section>
         <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en la sección Marca.</p><button className="btn s" onClick={()=>setTab('marca')}>Administrar equipo</button></section>
       </>}
       {activeTab==='lotes'&&<>
@@ -153,10 +158,8 @@ export const ManufacturerDashboard: React.FC = () => {
           {carteles.map(c=><div className="row" key={c.id}><div className="av" style={{background:'#bec8ff'}}><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/></button><button className="btn s" onClick={()=>setReplaceTarget(c)}>Reemplazo</button></div></div>)}
           {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
         </section>
-        <section className="cd"><div className="hd"><h2>Reposiciones</h2><span className="bd">{replacements.length} solicitudes</span></div>
-          {replacements.slice(0,5).map(order=><div className="row" key={order.id}><div className="t"><b>{order.cartelName}</b><small>{order.businessName} · {order.reason} · {dateLabel(order.requestedAt)}</small></div><span className="bd am">{order.status}</span></div>)}
-          {!replacements.length&&<div className="empty">No hay solicitudes de reposición.</div>}
-        </section>
+        <section className="cd"><h2>Kit de impresión</h2><PrintKitView carteles={carteles} businesses={businesses}/></section>
+        <section className="cd"><h2>Pedidos de reposición</h2><ReplacementOrdersView orders={replacements} onOrderUpdated={()=>void replacementsQuery.refetch()}/></section>
       </>}
       {activeTab==='planes'&&<section className="cd" style={{marginTop:0}}>
         <div className="hd"><h2>Plan del taller</h2>{plan&&<span className={'bd '+(plan.status==='active'?'ok':'am')}>{plan.status==='active'?'Activo':plan.status==='past_due'?'Pago pendiente':'Período de gracia'}</span>}</div>
@@ -167,6 +170,7 @@ export const ManufacturerDashboard: React.FC = () => {
         </div><div style={{marginTop:18}}><div style={{display:'flex',justifyContent:'space-between'}}><span className="hp">Uso del cupo</span><b className="m">{Math.min(100,Math.round(plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100))}%</b></div><div className="bar"><i style={{width:Math.min(100,plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100)+'%'}}/></div></div>
         <div className="row"><div className="t"><b>Próxima facturación</b><small>{dateLabel(plan.nextBillingDate)}</small></div><span className="bd">{plan.paymentMethod.brand} ···· {plan.paymentMethod.last4}</span></div>
         {plan.status==='grace_period'&&<p className="hp">Te quedan {plan.graceDaysRemaining} días del período de gracia.</p>}
+        <div className="cd"><ManufacturerBillingView plan={plan} invoices={invoices} manufacturerId={manufacturerId} onPlanUpdated={()=>void planQuery.refetch()}/></div>
         </>:<div className="empty">No hay información de plan disponible para esta cuenta.</div>}
       </section>}
       {activeTab==='cobros'&&<section className="cd" style={{marginTop:0}}>
