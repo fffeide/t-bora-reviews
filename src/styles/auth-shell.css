@@ -57,3 +57,27 @@
 @media(max-width:900px){.approved-auth .au{grid-template-columns:1fr}.approved-auth .brand{display:none}}
 @media(max-width:520px){.approved-auth .fm{padding:22px 14px}.approved-auth .form{padding:20px}.approved-auth .bx h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.approved-auth *{animation:none!important;transition:none!important}}
+
+.approved-auth .auth-field{display:grid;gap:6px}
+.approved-auth .auth-field label{font-size:12px;font-weight:600;margin:0}
+.approved-auth .auth-field input{min-height:46px}
+.approved-auth .auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.approved-auth .auth-choice{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:132px;padding:15px;border:1px solid var(--l2);border-radius:16px;background:var(--c2);text-align:left}
+.approved-auth .auth-choice.selected{border-color:var(--br);background:#bec8ff14}
+.approved-auth .auth-choice strong{font:700 14px Sora}
+.approved-auth .auth-choice small{color:var(--mu);font-size:11px;line-height:1.45}
+.approved-auth .auth-choice-icon{font-size:24px}
+.approved-auth .auth-volume{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 13px;border:1px solid var(--l2);border-radius:12px;background:#0c0c0c;text-align:left}
+.approved-auth .auth-volume.selected{border-color:var(--br);background:#bec8ff14}
+.approved-auth .auth-volume span{display:grid;gap:2px}
+.approved-auth .auth-volume strong{font-size:12px}
+.approved-auth .auth-volume small{font-size:10px;color:var(--mu)}
+.approved-auth .auth-step-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.approved-auth .auth-step-actions .btn{flex:1}
+.approved-auth .auth-summary{display:grid;gap:0;border:1px solid var(--l2);border-radius:14px;overflow:hidden}
+.approved-auth .auth-summary>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid var(--ln)}
+.approved-auth .auth-summary>div:last-child{border-bottom:0}
+.approved-auth .auth-summary span{font-size:11px;color:var(--mu)}
+.approved-auth .auth-summary strong{font-size:12px;text-align:right;overflow-wrap:anywhere}
+.approved-auth .auth-inline-note{padding:11px 13px;border-radius:12px;border:1px solid #5ed3e644;background:#5ed3e610;color:#b8edf5;font-size:11px;line-height:1.5}
+@media(max-width:520px){.approved-auth .auth-grid{grid-template-columns:1fr}.approved-auth .auth-choice{min-height:100px}}
