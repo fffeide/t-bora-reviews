@@ -47,7 +47,7 @@ export const ManufacturerDashboard: React.FC = () => {
   const businessesQuery = useDataQuery<Tenant[]>({queryFn:()=>api.listBusinesses(manufacturerId)});
   const cartelesQuery = useDataQuery<Cartel[]>({queryFn:()=>api.listManufacturerCarteles?api.listManufacturerCarteles():Promise.reject(new Error('El servicio de carteles del fabricante no está disponible.'))});
   const riskQuery = useDataQuery<BusinessAtRisk[]>({queryFn:()=>api.getBusinessesAtRisk(manufacturerId)});
-  const summaryQuery = useDataQuery<{businessesCount:number;activeCartelesCount:number;atRiskCount:number;scans30d:number;qrScans30d:number;nfcScans30d:number;scansByDay:Array<{day:string;scans:number}>;topCartel:{id:string;name:string;scans:number}|null;mrr:number|null}>({queryFn:()=>api.getManufacturerSummary?api.getManufacturerSummary():Promise.resolve(null)});
+  const summaryQuery = useDataQuery<ManufacturerSummary|null>({queryFn:()=>api.getManufacturerSummary?api.getManufacturerSummary():Promise.resolve(null as ManufacturerSummary|null)});
   const planQuery = useDataQuery<ManufacturerPlan>({queryFn:()=>api.getManufacturerPlan(manufacturerId)});
   const invoicesQuery = useDataQuery<InvoiceItem[]>({queryFn:()=>api.listInvoices(manufacturerId)});
   const staffQuery = useDataQuery<ManufacturerStaffUser[]>({queryFn:()=>canManageTeam?api.listManufacturerStaff(manufacturerId):Promise.resolve([])});
