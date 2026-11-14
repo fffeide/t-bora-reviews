@@ -19,6 +19,17 @@ import { ManufacturerBillingView } from './ManufacturerBillingView';
 import { ReplacementOrdersView } from './ReplacementOrdersView';
 
 type Tab = 'resumen' | 'clientes' | 'lotes' | 'planes' | 'cobros' | 'marca';
+type ManufacturerSummary = {
+  businessesCount:number;
+  activeCartelesCount:number;
+  atRiskCount:number;
+  scans30d:number;
+  qrScans30d:number;
+  nfcScans30d:number;
+  scansByDay:Array<{day:string;scans:number}>;
+  topCartel:{id:string;name:string;scans:number}|null;
+  mrr:number|null;
+};
 const money = (value:number, currency='ARS') => new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:0}).format(value);
 const dateLabel = (value:string) => { const date=new Date(value); return Number.isNaN(date.getTime())?value:date.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'}); };
 
