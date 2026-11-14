@@ -81,3 +81,13 @@
 .approved-auth .auth-summary strong{font-size:12px;text-align:right;overflow-wrap:anywhere}
 .approved-auth .auth-inline-note{padding:11px 13px;border-radius:12px;border:1px solid #5ed3e644;background:#5ed3e610;color:#b8edf5;font-size:11px;line-height:1.5}
 @media(max-width:520px){.approved-auth .auth-grid{grid-template-columns:1fr}.approved-auth .auth-choice{min-height:100px}}
+
+.approved-auth .brand-mark-sub{opacity:.6;font-weight:600}
+.approved-auth .brand-footer{color:var(--mu)}
+.approved-auth .otp-input{letter-spacing:.4em;font-size:20px;text-align:center}
+.approved-auth .auth-actions-between{display:flex;justify-content:space-between;gap:8px}
+.approved-auth .auth-centered{text-align:center}
+.approved-auth .auth-step-count{margin-top:0}
+.approved-auth .inline-note-icon{display:inline;vertical-align:middle;margin-right:7px}
+.approved-auth .auth-choice-compact{min-height:62px}
+.approved-auth .auth-option-list{display:grid;gap:7px}
