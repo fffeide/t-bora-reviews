@@ -77,7 +77,7 @@ export const ManufacturerDashboard: React.FC = () => {
     const matchesStatus = statusFilter==='todos' || risks.some(risk=>risk.business.id===b.id);
     return matchesSearch && matchesStatus;
   }),[businesses,search,statusFilter]);
-  const totalScans = summary?.scans30d ?? carteles.reduce((sum,c)=>sum+(c.scansCount||0),0);
+  const totalScans = summary?.scans30d ?? null;
   const paid = invoices.filter(i=>i.status==='paid').reduce((sum,i)=>sum+i.amount,0);
   const pending = invoices.filter(i=>i.status==='pending').reduce((sum,i)=>sum+i.amount,0);
   const series = summary?.scansByDay || [];
@@ -129,9 +129,9 @@ export const ManufacturerDashboard: React.FC = () => {
       {pageHeader}
       {activeTab==='resumen'&&<>
         <div className="kp">
-          <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><Store size={18}/></div><span>Comercios activos</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>{businesses.length} comercios vinculados</small></div>
+          <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>En tu red de trabajo</small></div>
           <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b><small>Carteles registrados en tu red</small></div>
-          <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><div className="ki"><Activity size={18}/></div><span>Toques últimos 30 días</span><b>{formatNumber(totalScans)}</b><small>Escaneos QR y NFC registrados</small></div>
+          <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><div className="ki"><Activity size={18}/></div><span>Toques últimos 30 días</span><b>{totalScans===null?'—':formatNumber(totalScans)}</b><small>{totalScans===null?'Métrica no disponible':'Escaneos QR y NFC registrados'}</small></div>
           <div className="k" style={{'--c':'#ff7a6b'} as React.CSSProperties}><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin actividad reciente</small></div>
         </div>
         <div className="bk">
