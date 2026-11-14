@@ -35,7 +35,7 @@ export const BusinessDashboard: React.FC = () => {
   const statsQuery=useDataQuery<StatsSummary>({queryFn:()=>api.getStats(businessId,range),enabled:!!businessId});
   const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listCarteles(businessId),enabled:!!businessId});
   const scansQuery=useDataQuery<Scan[]>({queryFn:()=>api.listRecentScans(businessId,12),enabled:!!businessId});
-  const googleQuery=useDataQuery<GoogleReviewsProfile>({queryFn:()=>api.getGoogleReviewsProfile(businessId),enabled:!!businessId});
+  const googleQuery=useDataQuery<GoogleReviewsProfile>({queryFn:()=>isProPlan?api.getGoogleReviewsProfile(businessId):Promise.resolve({isConnected:false}),enabled:!!businessId});
   const alertsQuery=useDataQuery<Alert[]>({queryFn:()=>isProPlan?api.listAlerts(businessId):Promise.resolve([]),enabled:!!businessId});
   const staffQuery=useDataQuery<StaffMember[]>({queryFn:()=>isProPlan?api.listStaff(businessId):Promise.resolve([]),enabled:!!businessId});
   const invitesQuery=useDataQuery<Array<{id:string;role:'staff';expiresAt:string;createdAt:string}>>({queryFn:()=>api.listBusinessInvites?api.listBusinessInvites():Promise.resolve([]),enabled:!!businessId&&isProPlan});
@@ -132,7 +132,7 @@ export const BusinessDashboard: React.FC = () => {
       <div className="tabs" style={{marginBottom:12}}>{([7,30] as const).map(n=><button key={n} className={range===n?'on':''} onClick={()=>setRange(n)}>Últimos {n} días</button>)}</div>
       <div className="kp">
         <div className="k" style={{'--c':'#bec8ff'} as React.CSSProperties}><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b><small>Escaneos QR y NFC</small></div>
-        <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><Star size={18}/></div><span>Fueron a reseñar</span><b>{formatNumber(Math.max(0,Math.round(stats.totalScans*0.0)))}</b><small>Google no informa quién publica una reseña</small></div>
+        <div className="k" style={{'--c':'#f5b942'} as React.CSSProperties}><div className="ki"><Star size={18}/></div><span>Fueron a reseñar</span><b>—</b><small>Google no informa quién publica una reseña</small></div>
         <div className="k" style={{'--c':'#2fb36a'} as React.CSSProperties}><div className="ki"><Activity size={18}/></div><span>Conversión medida</span><b>—</b><small>No se mide todavía</small></div>
         <div className="k" style={{'--c':'#5ed3e6'} as React.CSSProperties}><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b><small>De {carteles.length} registrados</small></div>
       </div>
