@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, Check, Copy, Download, Layers, MessageCircle, Plus, QrCode, RefreshCw, Search, Store, Tag, Users, X } from 'lucide-react';
+import { Activity, Check, Copy, Layers, MessageCircle, Plus, QrCode, RefreshCw, Search, Store, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
 import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerPlan, ManufacturerStaffUser, InvoiceItem } from '../../api';
@@ -107,11 +107,6 @@ export const ManufacturerDashboard:React.FC=()=>{
     catch(err){toastError('No se pudo ampliar el cupo',err instanceof Error?err.message:'Error');}
     finally{setAddingPack(false);}
   };
-  const openPrintKit=async(business:Tenant)=>{
-    if(!api.getPrintKit){toastError('Kit no disponible','La exportación todavía no está habilitada.');return;}
-    try{const kit=await api.getPrintKit(business.id);window.open(kit.pdfUrl,'_blank','noopener,noreferrer');}
-    catch(err){toastError('No se pudo abrir el kit',err instanceof Error?err.message:'Error');}
-  };
   const contactRisk=(risk:BusinessAtRisk)=>{
     const message=`Hola ${risk.business.name}, ¿cómo estás? Vimos que hace un tiempo no registrás actividad en tus carteles. Si necesitás ayuda, estamos para darte una mano.`;
     const phone=(risk.business.phone||'').replace(/\D/g,'');
@@ -184,7 +179,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     {activeTab==='clientes'&&<>
       {merchantInvite&&<section className="cd section-top"><div className="hd"><h2>Enlace de alta para un comercio</h2><span className="bd ok">Activo</span></div><p className="hp">Compartí este enlace con tu cliente. Si todavía no tiene cuenta, completa el alta; si ya está dentro de su comercio, el nuevo cartel se agrega a ese mismo espacio. Cada enlace corresponde a un solo cartel de {tenant?.name||'tu taller'}.</p><div className="field-inline"><input className="field-grow" readOnly value={merchantInvite.url}/><button className="btn p" onClick={()=>copyText(merchantInvite.url)}><Copy size={14}/> Copiar</button></div><p className="hp">Vence: {dateLabel(merchantInvite.expiresAt)}. Cada enlace es único y se puede utilizar una sola vez.</p></section>}
       <section className="cd section-top"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
-        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}{api.getPrintKit&&<button className="btn s" onClick={()=>openPrintKit(business)}><Download size={13}/> Kit</button>}</div></div>})}
+        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}</div></div>})}
         {!filteredBusinesses.length&&<div className="empty">Todavía no hay comercios vinculados. Creá un enlace de alta y compartilo con tu cliente.</div>}
       </section>
       <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en la sección Marca.</p><button className="btn s" onClick={()=>setTab('marca')}>Administrar equipo</button></section>
