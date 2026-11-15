@@ -164,7 +164,8 @@ export interface ToqueApi {
     mrr: number | null;
   }>;
   getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]>;
-  createBusinessQuick(data: {
+  createManufacturerBusinessInvite?(manufacturerId: string): Promise<{ success: boolean; invitationId: string; inviteUrl: string; expiresAt: string }>;
+    createBusinessQuick(data: {
     manufacturerId: string;
     name: string;
     email: string;
