@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Activity, Check, Copy, Download, Layers, MessageCircle, Plus, QrCode, RefreshCw, Search, Store, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
@@ -42,6 +42,13 @@ export const ManufacturerDashboard:React.FC=()=>{
   const [brandColorInput,setBrandColorInput]=useState(brandColor||tenant?.brandColor||'#bec8ff');
   const [brandLogo,setBrandLogo]=useState(tenant?.brandLogo||'');
   const [savingBrand,setSavingBrand]=useState(false);
+  useEffect(()=>{
+    if(!tenant)return;
+    setBrandName(tenant.name||'');
+    setBrandColorInput(tenant.brandColor||'#bec8ff');
+    setBrandLogo(tenant.brandLogo||'');
+    if(tenant.brandColor)setBrandColor(tenant.brandColor);
+  },[tenant?.id,tenant?.name,tenant?.brandColor,tenant?.brandLogo,setBrandColor]);
 
   const businessesQuery=useDataQuery<Tenant[]>({queryFn:()=>api.listBusinesses(manufacturerId)});
   const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listManufacturerCarteles?api.listManufacturerCarteles():Promise.reject(new Error('El servicio de carteles del fabricante no está disponible.'))});
