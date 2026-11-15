@@ -999,6 +999,74 @@ app.get('/api/business/stands/:id/detail', async (c) => {
   });
 });
 
+
+// Persisted business profile: the owner can edit the tenant name and the default
+// Google Reviews destination. Changing the destination updates every active stand,
+// while each QR/NFC short URL remains permanent.
+app.patch('/api/business/:id', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar los datos del comercio.' } }, 403);
+  if (c.req.param('id') !== user.tenant_id) {
+    return c.json({ error: { code: 'TENANT_MISMATCH', message: 'No podés editar otro comercio desde esta sesión.' } }, 403);
+  }
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_PROFILE', message: 'Los datos enviados no son válidos.' } }, 400);
+  }
+  const current = await c.env.DB.prepare(
+    'SELECT id, type, name, slug, contact_email, phone, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'business\''
+  ).bind(user.tenant_id).first<any>();
+  if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos el comercio.' } }, 404);
+  const name = body.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const reviewUrl = body.reviewUrl === undefined ? (current.review_url || '') : (typeof body.reviewUrl === 'string' ? body.reviewUrl.trim() : '');
+  if (name.length < 2 || name.length > 120) {
+    return c.json({ error: { code: 'INVALID_BUSINESS_NAME', message: 'El nombre debe tener entre 2 y 120 caracteres.' } }, 400);
+  }
+  if (reviewUrl && !isAllowedReviewDestination(reviewUrl)) {
+    return c.json({ error: { code: 'INVALID_REVIEW_URL', message: 'Pegá un enlace HTTPS válido de Google Maps o Google Reseñas.' } }, 400);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE tenants SET name = ?, review_url = ? WHERE id = ? AND type = \'business\'')
+      .bind(name, reviewUrl || null, user.tenant_id),
+    ...(body.reviewUrl !== undefined ? [c.env.DB.prepare("UPDATE cartels SET target_url = ?, updated_at = datetime('now') WHERE business_id = ? AND status = 'active'").bind(reviewUrl, user.tenant_id)] : []),
+  ]);
+  return c.json({
+    id: current.id, type: 'business', name, slug: current.slug,
+    contactEmail: current.contact_email, phone: current.phone || '',
+    manufacturerId: current.manufacturer_id || undefined,
+    reviewUrl, brandColor: current.brand_color || undefined,
+    brandLogo: current.brand_logo || undefined, status: current.status,
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
+// Manufacturer brand settings are tenant-scoped and persisted in D1.
+app.patch('/api/manufacturer/brand', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del taller puede editar su identidad.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_BRAND', message: 'Los datos de marca no son válidos.' } }, 400);
+  }
+  const current = await c.env.DB.prepare(
+    'SELECT id, type, name, slug, contact_email, phone, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'manufacturer\''
+  ).bind(user.tenant_id).first<any>();
+  if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos el taller.' } }, 404);
+  const name = body.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const color = body.brandColor === undefined ? (current.brand_color || '#bec8ff') : body.brandColor;
+  const logo = body.brandLogo === undefined ? (current.brand_logo || '') : body.brandLogo;
+  if (name.length < 2 || name.length > 120 || typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color) ||
+      typeof logo !== 'string' || logo.length > 300000 || (logo && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo))) {
+    return c.json({ error: { code: 'INVALID_BRAND', message: 'Revisá el nombre, el color y el archivo de imagen (PNG, JPG o WebP de hasta 220 KB).' } }, 400);
+  }
+  await c.env.DB.prepare('UPDATE tenants SET name = ?, brand_color = ?, brand_logo = ? WHERE id = ? AND type = \'manufacturer\'')
+    .bind(name, color, logo || null, user.tenant_id).run();
+  return c.json({
+    id: current.id, type: 'manufacturer', name, slug: current.slug,
+    contactEmail: current.contact_email, phone: current.phone || '',
+    brandColor: color, brandLogo: logo || undefined, status: current.status,
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
 app.get('/api/business/summary', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas métricas.' } }, 403);
