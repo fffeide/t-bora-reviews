@@ -506,7 +506,8 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         ).bind(consumed.user_id, invitation.id).first();
         if (!invitationUsed) return jsonError(c, 400, 'INVITATION_USED', 'El enlace ya fue utilizado o venció.');
         const cartelId = crypto.randomUUID();
-        const destination = existingBusiness?.review_url || 'https://www.google.com/maps';
+        const previousDestination = existingBusiness ? await c.env.DB.prepare("SELECT target_url FROM cartels WHERE business_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").bind(existingBusiness.id).first<{target_url:string}>() : null;
+        const destination = existingBusiness?.review_url || previousDestination?.target_url || 'https://www.google.com/maps';
         const statements = [];
         if (!existingBusiness) {
           statements.push(c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, 'active', ?)")
