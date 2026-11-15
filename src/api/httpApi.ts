@@ -178,6 +178,7 @@ class HttpApiImpl implements ToqueApi {
       slug: String(raw.slug || id),
       brandColor: brand.brandColor || brand.color || raw.brandColor || '#3A3FE0',
       brandLogo: brand.brandLogo || brand.logo || raw.brandLogo,
+      reviewUrl: raw.reviewUrl || raw.review_url || undefined,
       contactEmail: String(raw.contactEmail || raw.email || ''),
       manufacturerId: raw.manufacturerId || raw.padre,
       isDemo: Boolean(raw.isDemo),
