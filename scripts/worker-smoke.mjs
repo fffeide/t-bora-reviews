@@ -17,7 +17,7 @@ const mockApiSource = readFileSync(new URL('../src/api/mockApi.ts', import.meta.
 const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
 const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8');
-const invitationMigration = readFileSync(new URL('../migrations/0018_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
+const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
