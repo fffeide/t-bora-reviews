@@ -558,10 +558,15 @@ app.get('/api/manufacturer/summary', async (c) => {
       WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
     `).bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
-      SELECT date(s.created_at) AS day, COUNT(*) AS total
-      FROM scans s JOIN cartels c ON c.id = s.cartel_id
-      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
-      GROUP BY date(s.created_at) ORDER BY day ASC
+      WITH RECURSIVE days(day, n) AS (
+        SELECT date('now', '-29 days'), 0
+        UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 29
+      )
+      SELECT days.day, COUNT(s.id) AS total
+      FROM days
+      LEFT JOIN cartels c ON c.manufacturer_id = ? AND c.status NOT IN ('trash','replaced')
+      LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND date(s.created_at) = days.day
+      GROUP BY days.day ORDER BY days.day ASC
     `).bind(user.tenant_id).all<any>(),
     c.env.DB.prepare(`
       SELECT c.id, c.name, COUNT(s.id) AS scans
