@@ -26,6 +26,7 @@ export const InvitationAcceptView: React.FC = () => {
   const [loadingInvitation, setLoadingInvitation] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [businessName, setBusinessName] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -56,7 +57,7 @@ export const InvitationAcceptView: React.FC = () => {
     }
     setSubmitting(true);
     try {
-      const result = await requestEmailCode(cleanEmail, { invitationToken: token, name: name.trim() });
+      const result = await requestEmailCode(cleanEmail, { invitationToken: token, name: name.trim(), ...(invitation?.role === 'business_owner' ? { businessName: businessName.trim() } : {}) });
       setCodeSent(true);
       success('Revisá tu correo', result.message || 'Te enviamos un código de seis dígitos.');
     } catch (err) {
@@ -102,6 +103,7 @@ export const InvitationAcceptView: React.FC = () => {
             </div>
             {!codeSent ? <form onSubmit={sendCode} className="space-y-4">
               <label className="block text-xs font-medium">Nombre y apellido<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required className="mt-2 w-full rounded-xl bg-black/30 border border-white/20 px-4 py-3 text-sm" placeholder="Tu nombre"/></label>
+              {invitation.role === 'business_owner' && invitation.tenantType === 'manufacturer' && <label className="block text-xs font-medium">Nombre de tu comercio<input value={businessName} onChange={e=>setBusinessName(e.target.value)} autoComplete="organization" required minLength={2} maxLength={120} className="mt-2 w-full rounded-xl bg-black/30 border border-white/20 px-4 py-3 text-sm" placeholder="Cómo se llama tu negocio"/></label>}
               <label className="block text-xs font-medium">Correo electrónico<input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" required className="mt-2 w-full rounded-xl bg-black/30 border border-white/20 px-4 py-3 text-sm" placeholder="vos@correo.com"/></label>
               <Button type="submit" isLoading={submitting} className="w-full justify-center bg-white text-slate-900" rightIcon={<ArrowRight size={16}/>}>Enviarme un código</Button>
             </form> : <form onSubmit={acceptInvitation} className="space-y-4">
