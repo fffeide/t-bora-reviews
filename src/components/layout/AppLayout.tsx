@@ -26,7 +26,7 @@ export const AppLayout: React.FC = () => {
   const manufacturerItems: NavItem[] = [
     {id:'resumen',label:'Resumen',icon:LayoutDashboard,to:'/fabricante?tab=resumen'},
     {id:'clientes',label:'Comercios',icon:Store,to:'/fabricante?tab=clientes'},
-    {id:'lotes',label:'Lotes',icon:QrCode,to:'/fabricante?tab=lotes'},
+    {id:'lotes',label:'Carteles',icon:QrCode,to:'/fabricante?tab=lotes'},
     {id:'planes',label:'Planes',icon:Star,to:'/fabricante?tab=planes'},
     {id:'cobros',label:'Cobros',icon:CreditCard,to:'/fabricante?tab=cobros'},
     {id:'marca',label:'Marca',icon:Settings,to:'/fabricante?tab=marca'},
