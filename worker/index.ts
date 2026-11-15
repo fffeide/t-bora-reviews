@@ -1110,7 +1110,7 @@ app.patch('/api/business/:id', async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare('UPDATE tenants SET name = ?, review_url = ? WHERE id = ? AND type = \'business\'')
       .bind(name, reviewUrl || null, user.tenant_id),
-    ...(body.reviewUrl !== undefined ? [c.env.DB.prepare("UPDATE cartels SET target_url = ?, updated_at = datetime('now') WHERE business_id = ? AND status = 'active'").bind(reviewUrl, user.tenant_id)] : []),
+    ...(body.reviewUrl !== undefined && reviewUrl ? [c.env.DB.prepare("UPDATE cartels SET target_url = ?, updated_at = datetime('now') WHERE business_id = ? AND status = 'active'").bind(reviewUrl, user.tenant_id)] : []),
   ]);
   return c.json({
     id: current.id, type: 'business', name, slug: current.slug,
