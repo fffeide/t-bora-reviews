@@ -36,7 +36,7 @@ assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashbo
 assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay') && manufacturerDashboardSource.includes('network-line-chart'), 'Manufacturer dashboard must display a measured 30-day network trend.');
 assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
 assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
-assert.ok(workerSource.includes("app.patch('/api/business/:id'") && workerSource.includes("app.patch('/api/manufacturer/brand'"), 'Business profile and manufacturer brand changes must have persisted Worker routes.');
+assert.ok(workerSource.includes("app.patch('/api/business/profile/:id'") && workerSource.includes("app.patch('/api/manufacturer/brand'"), 'Business profile and manufacturer brand changes must have persisted Worker routes.');
 assert.ok(workerSource.includes("app.post('/api/manufacturer/business-invitations/:token/accept'"), 'A signed-in business owner must be able to accept a manufacturer cartel link directly.');
 assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSource.includes('invitation_business_name'), 'Manufacturer onboarding invitations must create or reuse a merchant account, not an expiring magic login.');
 assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
