@@ -125,7 +125,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const saveBrand=async()=>{
     if(!tenant)return;setSavingBrand(true);
     try{
-      const updated=await api.updateTenantBrand(tenant.id,{name:brandName.trim(),brandColor:brandColorInput,brandLogo:brandLogo.trim()||undefined});
+      const updated=await api.updateTenantBrand(tenant.id,{name:brandName.trim(),brandColor:brandColorInput,brandLogo:brandLogo.trim()});
       updateTenantState({name:updated.name,brandColor:updated.brandColor,brandLogo:updated.brandLogo});
       setBrandColor(brandColorInput);success('Marca actualizada','Los cambios quedaron guardados.');
     }catch(err){toastError('No se pudo guardar la marca',err instanceof Error?err.message:'Error');}
