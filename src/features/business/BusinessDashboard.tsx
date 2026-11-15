@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users, Wifi } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
@@ -19,10 +19,6 @@ export const BusinessDashboard: React.FC = () => {
   const isProPlan=tenant?.plan==='pro';
   const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
   const [range,setRange]=useState<7|30>(7);
-  const [showCreate,setShowCreate]=useState(false);
-  const [cartelName,setCartelName]=useState('');
-  const [cartelLocation,setCartelLocation]=useState('');
-  const [savingCartel,setSavingCartel]=useState(false);
   const [reviewUrl,setReviewUrl]=useState(tenant?.reviewUrl||'');
   const [savingLink,setSavingLink]=useState(false);
   const [businessName,setBusinessName]=useState(tenant?.name||'');
@@ -46,8 +42,6 @@ export const BusinessDashboard: React.FC = () => {
   const top=stats?.topCarteles||[];
   const maxTop=Math.max(1,...top.map(c=>c.scans));
   const maxDay=Math.max(1,...(stats?.scansByDay||[]).map(d=>d.total));
-  const qrShare=stats&&stats.totalScans?Math.round(stats.qrScans/stats.totalScans*100):0;
-  const nfcShare=stats&&stats.totalScans?Math.round(stats.nfcScans/stats.totalScans*100):0;
   const scans=scansQuery.data||[];
   const alerts=alertsQuery.data||[];
   const google=googleQuery.data;
@@ -80,16 +74,6 @@ export const BusinessDashboard: React.FC = () => {
     try{if(!api.startGoogleBusinessOAuth)throw new Error('La conexión con Google no está disponible.');const result=await api.startGoogleBusinessOAuth();window.location.assign(result.authorizationUrl);}
     catch(err){toastError('No se pudo conectar Google',err instanceof Error?err.message:'Error');}
   };
-  const createCartel=async(event:React.FormEvent)=>{
-    event.preventDefault();
-    if(!businessId||!cartelName.trim()){toastError('Falta el nombre','Escribí dónde va a estar el cartel.');return;}
-    const target=reviewUrl.trim()||tenant?.reviewUrl||'';
-    if(!target){toastError('Falta el destino','Primero guardá el enlace de tu ficha de Google Maps.');navigate('/resenas');return;}
-    setSavingCartel(true);
-    try{await api.createCartel({businessId,name:cartelName.trim(),locationDescription:cartelLocation.trim(),targetUrl:target,nfcEnabled:true,qrEnabled:true});setCartelName('');setCartelLocation('');setShowCreate(false);await Promise.all([cartelesQuery.refetch(),statsQuery.refetch()]);success('Cartel creado','Ya está vinculado a tu comercio.');}
-    catch(err){toastError('No se pudo crear el cartel',err instanceof Error?err.message:'Error');}
-    finally{setSavingCartel(false);}
-  };
   const toggleCartel=async(cartel:Cartel)=>{
     try{await api.updateCartel(cartel.id,{status:cartel.status==='active'?'inactive':'active'});await cartelesQuery.refetch();success(cartel.status==='active'?'Cartel pausado':'Cartel reactivado');}
     catch(err){toastError('No se pudo actualizar',err instanceof Error?err.message:'Error');}
@@ -118,7 +102,7 @@ export const BusinessDashboard: React.FC = () => {
   };
 
   const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
-  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='carteles'&&<button className="btn p" onClick={()=>setShowCreate(!showCreate)}><Plus size={16}/> Agregar cartel</button>}{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}</div>;
+  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}</div>;
 
   if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
   if(statsQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
@@ -131,13 +115,13 @@ export const BusinessDashboard: React.FC = () => {
       <div className="tabs tabs-spaced">{([7,30] as const).map(n=><button key={n} className={range===n?'on':''} onClick={()=>setRange(n)}>Últimos {n} días</button>)}</div>
       <div className="kp">
         <div className="k tint-lavender"><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b><small>Escaneos QR y NFC</small></div>
-        <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Toques por QR</span><b>{formatNumber(stats.qrScans)}</b><small>Lecturas con cámara</small></div>
-        <div className="k tint-green"><div className="ki"><Wifi size={18}/></div><span>Toques por NFC</span><b>{formatNumber(stats.nfcScans)}</b><small>Lecturas por proximidad</small></div>
+        <div className="k tint-amber"><div className="ki"><Star size={18}/></div><span>Días con actividad</span><b>{stats.scansByDay.filter(day=>day.total>0).length}</b><small>Dentro del período elegido</small></div>
+        <div className="k tint-green"><div className="ki"><ScanLine size={18}/></div><span>Promedio diario</span><b>{formatNumber(Math.round(stats.totalScans/range))}</b><small>Interacciones por día</small></div>
         <div className="k tint-cyan"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b><small>De {carteles.length} registrados</small></div>
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Toques por día</h2><span className="lv">Datos reales</span></div><div className="ch">{stats.scansByDay.slice(-7).map((day,i)=>{const height=Math.max(2,Math.round(day.total/maxDay*100));return <div className="chart-col" key={day.date+'-'+i} data-v={day.total+' toques'}><svg className="chart-svg" viewBox="0 0 24 100" preserveAspectRatio="none"><rect className="chart-bar" x="2" y={100-height} width="20" height={height} rx="4"/></svg><small>{day.date}</small></div>})}</div></section>
-        <section className="cd"><h2>Cómo llegan</h2><div className="donut-wrap"><svg className="donut-svg" viewBox="0 0 100 100"><circle className="donut-track" cx="50" cy="50" r="38"/><circle className="donut-value" cx="50" cy="50" r="38" strokeDasharray={`${qrShare*2.387} ${238.76-qrShare*2.387}`} transform="rotate(-90 50 50)"/></svg><span>{qrShare}% QR</span></div><div className="lg"><div><i className="legend-qr"/>QR <b className="push-right">{qrShare}%</b></div><div><i className="legend-nfc"/>NFC <b className="push-right">{nfcShare}%</b></div></div></section>
+        <section className="cd"><h2>Resumen del período</h2><div className="spaced-list"><div className="row-between"><span className="hp">Interacciones registradas</span><b className="m">{formatNumber(stats.totalScans)}</b></div><div className="row-between"><span className="hp">Días con actividad</span><b className="m">{stats.scansByDay.filter(day=>day.total>0).length} / {range}</b></div><div className="row-between"><span className="hp">Carteles activos</span><b className="m">{activeCarteles.length}</b></div></div><p className="hp">Mostramos interacciones totales sin separar QR y NFC, porque el canal puede no quedar identificado en todos los accesos.</p></section>
       </div>
       <div className="bk">
         <section className="cd"><h2>Rendimiento por cartel</h2>{top.map(item=><div key={item.cartelId} className="spaced-list"><div className="row-between"><span>{item.name}</span><span className="m">{formatNumber(item.scans)} toques</span></div><div className="bar"><progress className="bar-progress" max={maxTop} value={item.scans}/></div></div>)}{!top.length&&<div className="empty">Todavía no hay actividad por cartel.</div>}</section>
@@ -152,12 +136,13 @@ export const BusinessDashboard: React.FC = () => {
       <section className="cd"><h2>Actividad de tus carteles</h2>{carteles.map(c=><div className="row" key={c.id}><div className="t"><b>{c.name}</b><small>{c.scansCount||0} toques registrados</small></div><span className="bd">{c.status}</span></div>)}</section>
     </>}
     {tab==='carteles'&&<>
-      {showCreate&&<section className="cd section-top"><div className="hd"><h2>Agregar cartel</h2><button className="btn s" onClick={()=>setShowCreate(false)}>Cerrar</button></div><form onSubmit={createCartel} className="g2"><div><label htmlFor="cartel-name">Nombre del cartel</label><input id="cartel-name" required value={cartelName} onChange={e=>setCartelName(e.target.value)} placeholder="Ej. Mostrador"/></div><div><label htmlFor="cartel-location">Ubicación</label><input id="cartel-location" value={cartelLocation} onChange={e=>setCartelLocation(e.target.value)} placeholder="Ej. Caja principal"/></div><div className="acts"><button className="btn p" type="submit" disabled={savingCartel}>{savingCartel?'Creando...':'Crear cartel'}</button></div></form></section>}
       <section className="cd section-top">{carteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.locationDescription||'Sin ubicación'} · <span className="m">{c.shortCode}</span> · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status==='active'?'Activo':'Pausado'}</span><div className="acts"><button className="btn s" onClick={()=>copy(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button><button className="btn s" onClick={()=>toggleCartel(c)}>{c.status==='active'?'Pausar':'Reactivar'}</button><button className="btn s dg" onClick={()=>removeCartel(c)}><Trash2 size={13}/></button></div></div>)}{!carteles.length&&<div className="empty">Todavía no tenés carteles. Creá el primero para empezar a medir los toques.</div>}</section>
-      <section className="cd section-tinted-cyan"><h2>¿Te llegó un cartel nuevo?</h2><p className="hp">Ingresá el código de activación desde el enlace que te compartió el fabricante. Si tenés un código, abrí el enlace de invitación para vincularlo.</p></section>
+      <section className="cd section-tinted-cyan"><h2>¿Compraste otro cartel?</h2><p className="hp">El fabricante te va a compartir un enlace único. Abrilo para vincular el nuevo cartel a tu comercio; no necesitás ingresar códigos de activación.</p></section>
     </>}
     {tab==='equipo'&&<section className="cd section-top">
-      {!isProPlan?<><h2>Equipo de tu comercio</h2><p className="hp">La administración del equipo está disponible en el plan Pro.</p><button className="btn p" onClick={()=>navigate('/precios')}>Ver planes</button></>:<>
+      <div className="hd"><h2>Tu equipo</h2><span className="bd vi">Cuenta principal</span></div>
+      <div className="row"><div className="av avatar-lavender">{(user?.name||'T').slice(0,1).toUpperCase()}</div><div className="t"><b>{user?.name||'Titular del comercio'}</b><small>{user?.email||tenant?.contactEmail} · Titular</small></div><span className="bd ok">Vos</span></div>
+      {!isProPlan?<div className="cd section-tinted-cyan"><h3>¿Trabajás con más personas?</h3><p className="hp">Podés sumar integrantes y organizar los accesos de tu comercio con las herramientas de equipo.</p><button className="btn s" onClick={()=>navigate('/precios')}>Conocer las funciones de equipo <ArrowRight size={14}/></button></div>:<>
         <div className="hd"><h2>Personas del equipo</h2><button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={15}/> Invitar persona</button></div>
         {staff.map(member=><div className="row" key={member.id}><div className="av avatar-lavender">{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.role} · {member.scansThisMonth} toques este mes</small></div><span className="bd">{member.active===false?'Inactivo':'Activo'}</span></div>)}
         {!staff.length&&<div className="empty">Todavía no hay integrantes adicionales.</div>}
