@@ -648,7 +648,8 @@ app.post('/api/manufacturer/business-invitations/:token/accept', async (c) => {
   if (!consumed) return c.json({ error: { code: 'INVITATION_USED', message: 'El enlace ya fue utilizado.' } }, 409);
   const cartelId = crypto.randomUUID();
   const business = await c.env.DB.prepare('SELECT review_url FROM tenants WHERE id = ? AND type = \'business\'').bind(user.tenant_id).first<any>();
-  const destination = business?.review_url || 'https://www.google.com/maps';
+  const previousDestination = await c.env.DB.prepare("SELECT target_url FROM cartels WHERE business_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").bind(user.tenant_id).first<any>();
+  const destination = business?.review_url || previousDestination?.target_url || 'https://www.google.com/maps';
   await c.env.DB.prepare(`
     INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
     VALUES (?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?)
