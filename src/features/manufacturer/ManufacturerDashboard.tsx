@@ -8,11 +8,9 @@ import { useDataQuery } from '../../hooks/useDataQuery';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
 import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
-import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 
 type Tab='resumen'|'clientes'|'lotes'|'planes'|'cobros'|'marca';
 type ManufacturerSummary={businessesCount:number;activeCartelesCount:number;atRiskCount:number;scans30d:number;qrScans30d:number;nfcScans30d:number;scansByDay:Array<{day:string;scans:number}>;topCartel:{id:string;name:string;scans:number}|null;mrr:number|null};
-type QuickBusinessResult=Awaited<ReturnType<typeof api.createBusinessQuick>>;
 const money=(value:number,currency='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:0}).format(value);
 const dateLabel=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});};
 
@@ -29,21 +27,8 @@ export const ManufacturerDashboard:React.FC=()=>{
   const [search,setSearch]=useState('');
   const [statusFilter,setStatusFilter]=useState<'todos'|'riesgo'>('todos');
 
-  const [showQuickBusiness,setShowQuickBusiness]=useState(false);
-  const [quickName,setQuickName]=useState('');
-  const [quickEmail,setQuickEmail]=useState('');
-  const [quickPhone,setQuickPhone]=useState('');
-  const [quickCategory,setQuickCategory]=useState('Gastronomía y Cafetería');
-  const [quickReviewUrl,setQuickReviewUrl]=useState('');
-  const [quickBusinessResult,setQuickBusinessResult]=useState<QuickBusinessResult|null>(null);
-  const [creatingBusiness,setCreatingBusiness]=useState(false);
-
-  const [showLotForm,setShowLotForm]=useState(false);
-  const [lotName,setLotName]=useState('');
-  const [lotTargetUrl,setLotTargetUrl]=useState('');
-  const [lotQuantity,setLotQuantity]=useState(1);
-  const [lotResult,setLotResult]=useState<Cartel[]>([]);
-  const [creatingLot,setCreatingLot]=useState(false);
+  const [merchantInvite,setMerchantInvite]=useState<{url:string;expiresAt:string}|null>(null);
+  const [creatingInvite,setCreatingInvite]=useState(false);
 
   const [riskDetail,setRiskDetail]=useState<BusinessAtRisk|null>(null);
   const [replaceTarget,setReplaceTarget]=useState<Cartel|null>(null);
@@ -98,33 +83,16 @@ export const ManufacturerDashboard:React.FC=()=>{
       await copyText(`${window.location.origin}/invitacion/${encodeURIComponent(invitation.inviteToken)}`);
     }catch(err){toastError('No se pudo invitar al comercio',err instanceof Error?err.message:'Intentá nuevamente.');}
   };
-  const createQuickBusiness=async(event:React.FormEvent)=>{
-    event.preventDefault();
-    const validation=validateGoogleReviewUrl(quickReviewUrl);
-    if(!validation.isValid){toastError('Enlace inválido',validation.error||'Pegá un enlace válido de Google.');return;}
-    setCreatingBusiness(true);
+  const createMerchantInvite=async()=>{
+    setCreatingInvite(true);
     try{
-      const result=await api.createBusinessQuick({manufacturerId,name:quickName.trim(),email:quickEmail.trim().toLowerCase(),phone:quickPhone.trim(),category:quickCategory.trim(),reviewUrl:validation.sanitizedUrl||quickReviewUrl.trim()});
-      setQuickBusinessResult(result);setShowQuickBusiness(false);
-      setQuickName('');setQuickEmail('');setQuickPhone('');setQuickReviewUrl('');
-      await Promise.all([businessesQuery.refetch(),cartelesQuery.refetch(),planQuery.refetch()]);
-      success('Comercio y cartel creados',`${result.business.name} ya tiene su cartel inicial.`);
-    }catch(err){toastError('No se pudo crear el comercio',err instanceof Error?err.message:'Error');}
-    finally{setCreatingBusiness(false);}
-  };
-  const createLot=async(event:React.FormEvent)=>{
-    event.preventDefault();
-    const validation=validateGoogleReviewUrl(lotTargetUrl);
-    if(!validation.isValid){toastError('Enlace inválido',validation.error||'Pegá un enlace válido de Google.');return;}
-    if(!api.createCartelFromLink){toastError('Función no disponible','La generación de lotes no está habilitada en este entorno.');return;}
-    setCreatingLot(true);
-    try{
-      const created=await api.createCartelFromLink({targetUrl:validation.sanitizedUrl||lotTargetUrl.trim(),name:lotName.trim()||undefined,quantity:lotQuantity,manufacturerId});
-      setLotResult(created);setLotName('');setLotTargetUrl('');setLotQuantity(1);
-      await Promise.all([cartelesQuery.refetch(),planQuery.refetch()]);
-      success('Lote generado',`Se crearon ${created.length} carteles.`);
-    }catch(err){toastError('No se pudo generar el lote',err instanceof Error?err.message:'Error');}
-    finally{setCreatingLot(false);}
+      if(!api.createManufacturerBusinessInvite)throw new Error('Los enlaces de alta para comercios todavía no están disponibles.');
+      const invitation=await api.createManufacturerBusinessInvite(manufacturerId);
+      setMerchantInvite({url:invitation.inviteUrl,expiresAt:invitation.expiresAt});
+      await copyText(invitation.inviteUrl);
+      success('Enlace creado','Es único, queda asociado a tu taller y vence en 30 días.');
+    }catch(err){toastError('No se pudo crear el enlace',err instanceof Error?err.message:'Error');}
+    finally{setCreatingInvite(false);}
   };
   const executeReplacement=async(event:React.FormEvent)=>{
     event.preventDefault();if(!replaceTarget)return;setReplacing(true);
@@ -182,7 +150,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     cobros:['Cobros','Facturas y movimientos registrados por Tábora.'],
     marca:['Marca','Identidad de tu taller y accesos del equipo.'],
   }[activeTab]||['Resumen',''];
-  const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>{setShowQuickBusiness(true);setQuickBusinessResult(null);setTab('clientes');}}><Plus size={16}/> Invitar comercio</button>}{canManage&&activeTab==='lotes'&&<button className="btn p" onClick={()=>{setShowLotForm(v=>!v);setLotResult([]);}}><Plus size={16}/> Generar lote</button>}</div>;
+  const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>void createMerchantInvite()} disabled={creatingInvite}><Plus size={16}/> {creatingInvite?'Creando enlace...':'Invitar comercio'}</button>}</div>;
 
   if(businessesQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if(businessesQuery.isError||cartelesQuery.isError)return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
@@ -212,18 +180,10 @@ export const ManufacturerDashboard:React.FC=()=>{
       </section>
     </>}
     {activeTab==='clientes'&&<>
-      {showQuickBusiness&&<section className="cd section-top"><div className="hd"><h2>Invitar un comercio nuevo</h2><button className="btn s" onClick={()=>setShowQuickBusiness(false)}><X size={14}/> Cerrar</button></div><form className="g2" onSubmit={createQuickBusiness}>
-        <div><label htmlFor="quick-name">Nombre comercial</label><input id="quick-name" required value={quickName} onChange={e=>setQuickName(e.target.value)} placeholder="Nombre del comercio"/></div>
-        <div><label htmlFor="quick-email">Correo del responsable</label><input id="quick-email" type="email" required value={quickEmail} onChange={e=>setQuickEmail(e.target.value)} placeholder="dueño@comercio.com"/></div>
-        <div><label htmlFor="quick-phone">WhatsApp</label><input id="quick-phone" type="tel" required value={quickPhone} onChange={e=>setQuickPhone(e.target.value)} placeholder="11 5555 5555"/></div>
-        <div><label htmlFor="quick-category">Rubro</label><input id="quick-category" required value={quickCategory} onChange={e=>setQuickCategory(e.target.value)} placeholder="Gastronomía, servicios..."/></div>
-        <div className="field-full"><label htmlFor="quick-review-url">Enlace de reseñas de Google</label><input id="quick-review-url" type="url" required value={quickReviewUrl} onChange={e=>setQuickReviewUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..."/></div>
-        <div className="acts"><button className="btn p" type="submit" disabled={creatingBusiness}>{creatingBusiness?'Creando...':'Crear comercio y cartel inicial'}</button></div>
-      </form></section>}
-      {quickBusinessResult&&<section className="cd"><div className="hd"><h2>Comercio y cartel listos</h2><span className="bd ok">Creado</span></div><p className="hp">{quickBusinessResult.business.name} ya está vinculado a tu red.</p><div className="acts"><button className="btn" onClick={()=>copyText(getShortUrl(quickBusinessResult.shortCode))}><Copy size={14}/> Copiar enlace del cartel</button><button className="btn p" onClick={()=>copyText(`${window.location.origin}/invitacion/${encodeURIComponent(quickBusinessResult.inviteToken)}`)}><Copy size={14}/> Copiar invitación</button></div></section>}
+      {merchantInvite&&<section className="cd section-top"><div className="hd"><h2>Enlace de alta para un comercio</h2><span className="bd ok">Activo</span></div><p className="hp">Compartí este enlace con tu cliente. Cuando complete el registro, su comercio quedará vinculado automáticamente a {tenant?.name||'tu taller'} y podrá entrar con su propia cuenta.</p><div className="field-inline"><input className="field-grow" readOnly value={merchantInvite.url}/><button className="btn p" onClick={()=>copyText(merchantInvite.url)}><Copy size={14}/> Copiar</button></div><p className="hp">Vence: {dateLabel(merchantInvite.expiresAt)}. Cada enlace es único y se puede utilizar una sola vez.</p></section>}
       <section className="cd section-top"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
-        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}<button className="btn s" onClick={()=>inviteBusiness(business)}><Copy size={13}/> Invitar</button>{api.getPrintKit&&<button className="btn s" onClick={()=>openPrintKit(business)}><Download size={13}/> Kit</button>}</div></div>})}
-        {!filteredBusinesses.length&&<div className="empty">No hay comercios que coincidan con la búsqueda.</div>}
+        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}{api.getPrintKit&&<button className="btn s" onClick={()=>openPrintKit(business)}><Download size={13}/> Kit</button>}</div></div>})}
+        {!filteredBusinesses.length&&<div className="empty">Todavía no hay comercios vinculados. Creá un enlace de alta y compartilo con tu cliente.</div>}
       </section>
       <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en la sección Marca.</p><button className="btn s" onClick={()=>setTab('marca')}>Administrar equipo</button></section>
     </>}
@@ -233,21 +193,14 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="k tint-green"><div className="ki"><Check size={18}/></div><span>Activos</span><b>{carteles.filter(c=>c.status==='active').length}</b><small>En funcionamiento</small></div>
         <div className="k tint-amber"><div className="ki"><Tag size={18}/></div><span>Pausados o reemplazados</span><b>{carteles.filter(c=>c.status!=='active').length}</b><small>Revisá su estado</small></div>
       </div>
-      {showLotForm&&<section className="cd section-top"><div className="hd"><h2>Generar lote de carteles</h2><button className="btn s" onClick={()=>setShowLotForm(false)}><X size={14}/> Cerrar</button></div><form className="g2" onSubmit={createLot}>
-        <div><label htmlFor="lot-name">Referencia del lote</label><input id="lot-name" value={lotName} onChange={e=>setLotName(e.target.value)} placeholder="Ej. Mostrador, Mesa, Caja"/></div>
-        <div><label htmlFor="lot-quantity">Cantidad (1 a 50)</label><input id="lot-quantity" type="number" min={1} max={50} required value={lotQuantity} onChange={e=>setLotQuantity(Math.max(1,Math.min(50,Number(e.target.value)||1)))}/></div>
-        <div className="field-full"><label htmlFor="lot-target">Enlace de destino (Google Maps)</label><input id="lot-target" type="url" required value={lotTargetUrl} onChange={e=>setLotTargetUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..."/></div>
-        <div className="acts"><button className="btn p" type="submit" disabled={creatingLot||!api.createCartelFromLink}>{creatingLot?'Generando...':'Generar lote'}</button></div>
-      </form></section>}
-      {lotResult.length>0&&<section className="cd"><div className="hd"><h2>Lote generado</h2><span className="bd ok">{lotResult.length} carteles</span></div>{lotResult.map(cartel=><div className="row" key={cartel.id}><div className="t"><b>{cartel.name}</b><small className="m">{getShortUrlDisplay(cartel.shortCode)}</small></div><button className="btn s" onClick={()=>copyText(getShortUrl(cartel.shortCode))}><Copy size={13}/> Copiar enlace</button></div>)}</section>}
-      {replaceTarget&&<section className="cd"><div className="hd"><h2>Reemplazar cartel</h2><button className="btn s" onClick={()=>setReplaceTarget(null)}><X size={14}/> Cerrar</button></div><form className="g2" onSubmit={executeReplacement}>
+      {replaceTarget&&<section className="cd section-top"><div className="hd"><h2>Reemplazar cartel</h2><button className="btn s" onClick={()=>setReplaceTarget(null)}><X size={14}/> Cerrar</button></div><form className="g2" onSubmit={executeReplacement}>
         <div><label htmlFor="replace-name">Nombre</label><input id="replace-name" value={replaceName} onChange={e=>setReplaceName(e.target.value)}/></div>
         <div><label htmlFor="replace-location">Ubicación</label><input id="replace-location" value={replaceLocation} onChange={e=>setReplaceLocation(e.target.value)}/></div>
         <div className="field-full"><label htmlFor="replace-reason">Motivo</label><select id="replace-reason" value={replaceReason} onChange={e=>setReplaceReason(e.target.value as ReplacementOrder['reason'])}><option value="broken">Roto</option><option value="lost">Perdido</option><option value="chip_failure">El chip NFC no funciona</option><option value="design_update">Cambio de diseño</option></select></div>
         <div className="field-full auth-inline-note">El nuevo cartel hereda el historial del anterior y no consume cupo adicional.</div>
         <div className="acts"><button className="btn p" type="submit" disabled={replacing}>{replacing?'Procesando...':'Confirmar reemplazo'}</button></div>
       </form></section>}
-      <section className="cd"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
+      <section className="cd section-top"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
         {carteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>)}
         {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
       </section>
