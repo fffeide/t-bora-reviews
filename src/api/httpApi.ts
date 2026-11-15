@@ -481,6 +481,11 @@ class HttpApiImpl implements ToqueApi {
     return this.normalizeTenant(res);
   }
 
+  async acceptManufacturerBusinessInvite(token: string): Promise<{ success: boolean; manufacturerName: string; cartel: Cartel }> {
+    const result = await this.request<any>(`/manufacturer/business-invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', body: JSON.stringify({}) });
+    return { success: result.success === true, manufacturerName: String(result.manufacturerName || ''), cartel: this.normalizeCartel(result.cartel) };
+  }
+
   async createManufacturerBusinessInvite(_manufacturerId: string): Promise<{ success: boolean; invitationId: string; inviteUrl: string; expiresAt: string }> {
     return this.request('/manufacturer/business-invitations', { method: 'POST', body: JSON.stringify({}) });
   }
