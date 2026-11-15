@@ -154,7 +154,7 @@ export const InvitationAcceptView: React.FC = () => {
                 {submitting ? 'Vinculando cartel…' : <>Vincular cartel a mi comercio <ArrowRight size={17}/></>}
               </button>
             </div>
-          ) : isAuthenticated && user?.role !== 'business_owner' ? (
+          ) : isAuthenticated && isManufacturerCartelInvite && user?.role !== 'business_owner' ? (
             <div className="form">
               <p className="hp">Para vincular este cartel, ingresá con la cuenta titular de tu comercio.</p>
               <Link className="btn p" to="/ingresar">Cambiar de cuenta <ArrowRight size={17}/></Link>
