@@ -15,7 +15,7 @@ interface AuthContextType {
   switchTenant: (tenantId: string) => Promise<void>;
   isLoading: boolean;
   isAuthenticated: boolean;
-  requestEmailCode: (email: string, options?: { invitationToken?: string; name?: string }) => Promise<{ message?: string }>;
+  requestEmailCode: (email: string, options?: { invitationToken?: string; name?: string; businessName?: string }) => Promise<{ message?: string }>;
   verifyEmailCode: (email: string, code: string, invitationToken?: string) => Promise<void>;
   createTenant: (data: { type: 'business' | 'manufacturer'; name: string; phone?: string }) => Promise<void>;
   registerUser: (data: {

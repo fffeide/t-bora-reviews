@@ -496,7 +496,7 @@ app.get('/api/manufacturer/users/invitations', async (c) => {
   const rows = await c.env.DB.prepare(`
     SELECT id, role, expires_at, created_at
     FROM tenant_invitations
-    WHERE tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    WHERE tenant_id = ? AND role IN ('manufacturer_staff','manufacturer_viewer') AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
     ORDER BY created_at DESC
     LIMIT 50
   `).bind(user.tenant_id).all<any>();
@@ -558,10 +558,15 @@ app.get('/api/manufacturer/summary', async (c) => {
       WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
     `).bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
-      SELECT date(s.created_at) AS day, COUNT(*) AS total
-      FROM scans s JOIN cartels c ON c.id = s.cartel_id
-      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-6 days')
-      GROUP BY date(s.created_at) ORDER BY day ASC
+      WITH RECURSIVE days(day, n) AS (
+        SELECT date('now', '-29 days'), 0
+        UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 29
+      )
+      SELECT days.day, COUNT(s.id) AS total
+      FROM days
+      LEFT JOIN cartels c ON c.manufacturer_id = ? AND c.status NOT IN ('trash','replaced')
+      LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND date(s.created_at) = days.day
+      GROUP BY days.day ORDER BY days.day ASC
     `).bind(user.tenant_id).all<any>(),
     c.env.DB.prepare(`
       SELECT c.id, c.name, COUNT(s.id) AS scans
@@ -584,6 +589,74 @@ app.get('/api/manufacturer/summary', async (c) => {
   });
 });
 
+
+
+app.post('/api/manufacturer/business-invitations', async (c) => {
+  const user = await manufacturerWriteIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el equipo del fabricante puede crear enlaces para nuevos comercios.' } }, 403);
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  const expiresInDays = 30;
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, 'business_owner', ?, datetime('now', '+30 days'))
+  `).bind(invitationId, user.tenant_id, user.id, tokenHash).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
+  return c.json({
+    success: true,
+    invitationId,
+    inviteUrl: `${baseUrl}/invitacion/${token}`,
+    expiresAt: new Date(Date.now() + expiresInDays * 86400000).toISOString(),
+    role: 'business_owner',
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
+
+app.post('/api/manufacturer/business-invitations/:token/accept', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Ingresá con la cuenta titular de tu comercio para vincular el cartel.' } }, 403);
+  const token = c.req.param('token') || '';
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return c.json({ error: { code: 'INVITATION_NOT_FOUND', message: 'El enlace no existe o venció.' } }, 404);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitation = await c.env.DB.prepare(`
+    SELECT i.id, i.tenant_id AS manufacturer_id, i.expires_at, i.used_at, i.revoked_at,
+           t.name AS manufacturer_name, t.status AS manufacturer_status, t.type AS manufacturer_type
+    FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+    WHERE i.token_hash = ? AND i.role = 'business_owner'
+  `).bind(tokenHash).first<any>();
+  if (!invitation || invitation.used_at || invitation.revoked_at || invitation.manufacturer_status !== 'active' ||
+      invitation.manufacturer_type !== 'manufacturer' || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return c.json({ error: { code: 'INVITATION_NOT_FOUND', message: 'El enlace ya fue utilizado, venció o fue revocado.' } }, 404);
+  }
+  let shortCode = '';
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    let candidate = '';
+    for (const byte of bytes) { candidate += alphabet[byte % alphabet.length]; if (candidate.length === 7) break; }
+    const collision = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
+    if (!collision) { shortCode = candidate; break; }
+  }
+  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos preparar el nuevo cartel. Pedí otro enlace.' } }, 503);
+  const consumed = await c.env.DB.prepare(
+    "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now') RETURNING id"
+  ).bind(user.id, invitation.id).first();
+  if (!consumed) return c.json({ error: { code: 'INVITATION_USED', message: 'El enlace ya fue utilizado.' } }, 409);
+  const cartelId = crypto.randomUUID();
+  const business = await c.env.DB.prepare('SELECT review_url FROM tenants WHERE id = ? AND type = \'business\'').bind(user.tenant_id).first<any>();
+  const previousDestination = await c.env.DB.prepare("SELECT target_url FROM cartels WHERE business_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").bind(user.tenant_id).first<any>();
+  const destination = business?.review_url || previousDestination?.target_url || 'https://www.google.com/maps';
+  await c.env.DB.prepare(`
+    INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+    VALUES (?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?)
+  `).bind(cartelId, user.tenant_id, user.tenant_id, invitation.manufacturer_id, shortCode, destination, cartelId).run();
+  const row = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
+  return c.json({ success: true, manufacturerName: invitation.manufacturer_name, cartel: mapCartel(row) }, 201, { 'Cache-Control': 'no-store' });
+});
 
 app.post('/api/manufacturer/businesses', async (c) => {
   const user = await manufacturerWriteIdentity(c);
@@ -823,13 +896,20 @@ app.post('/api/business/stands/:id/test-scan', async (c) => {
 
 
 app.post('/api/business/stands/:id/replace', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede reemplazar carteles.' } }, 403);
+  const authenticated = await authenticateRequest(c.req.raw, c.env);
+  const businessUser = authenticated?.tenant_type === 'business' && authenticated.role === 'business_owner' ? authenticated : null;
+  const manufacturerUser = authenticated?.tenant_type === 'manufacturer' && ['manufacturer_admin','manufacturer_staff'].includes(authenticated.role) ? authenticated : null;
+  const user = businessUser || manufacturerUser;
+  const isManufacturer = Boolean(manufacturerUser);
+  if (!user) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para reemplazar este cartel.' } }, 403);
+  }
   const body = await c.req.json().catch(() => null) as any;
+  const scopeColumn = isManufacturer ? 'manufacturer_id' : 'business_id';
   const old = await c.env.DB.prepare(
-    "SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? AND status = 'active' LIMIT 1"
+    `SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND ${scopeColumn} = ? AND status = 'active' LIMIT 1`
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!old) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel activo no encontrado.' } }, 404);
+  if (!old) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel activo no encontrado en tu red.' } }, 404);
   const name = typeof body?.name === 'string' ? body.name.trim() : old.name;
   const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : (old.location_description || '');
   const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : old.target_url;
@@ -839,7 +919,7 @@ app.post('/api/business/stands/:id/replace', async (c) => {
     return c.json({ error: { code: 'INVALID_REPLACEMENT', message: 'Revisá el nombre, la ubicación y el enlace de Google.' } }, 400);
   }
   let shortCode = '';
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = makeShortCode();
     const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
     if (!exists) { shortCode = candidate; break; }
@@ -848,9 +928,12 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   const newId = crypto.randomUUID();
   const lineageId = old.lineage_id || old.id;
   const replacementResults = await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id) SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id FROM cartels WHERE id = ? AND business_id = ? AND status = 'active'")
+    c.env.DB.prepare(`INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id)
+      SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id
+      FROM cartels WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
       .bind(newId, shortCode, name, location, targetUrl, lineageId, old.id, user.tenant_id),
-    c.env.DB.prepare("UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now') WHERE id = ? AND business_id = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)")
+    c.env.DB.prepare(`UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now')
+      WHERE id = ? AND ${scopeColumn} = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)`)
       .bind(newId, reason, lineageId, old.id, user.tenant_id, newId),
   ]);
   if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1) {
@@ -997,6 +1080,74 @@ app.get('/api/business/stands/:id/detail', async (c) => {
       },
     ],
   });
+});
+
+
+// Persisted business profile: the owner can edit the tenant name and the default
+// Google Reviews destination. Changing the destination updates every active stand,
+// while each QR/NFC short URL remains permanent.
+app.patch('/api/business/profile/:id', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar los datos del comercio.' } }, 403);
+  if (c.req.param('id') !== user.tenant_id) {
+    return c.json({ error: { code: 'TENANT_MISMATCH', message: 'No podés editar otro comercio desde esta sesión.' } }, 403);
+  }
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_PROFILE', message: 'Los datos enviados no son válidos.' } }, 400);
+  }
+  const current = await c.env.DB.prepare(
+    'SELECT id, type, name, slug, contact_email, phone, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'business\''
+  ).bind(user.tenant_id).first<any>();
+  if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos el comercio.' } }, 404);
+  const name = body.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const reviewUrl = body.reviewUrl === undefined ? (current.review_url || '') : (typeof body.reviewUrl === 'string' ? body.reviewUrl.trim() : '');
+  if (name.length < 2 || name.length > 120) {
+    return c.json({ error: { code: 'INVALID_BUSINESS_NAME', message: 'El nombre debe tener entre 2 y 120 caracteres.' } }, 400);
+  }
+  if (reviewUrl && !isAllowedReviewDestination(reviewUrl)) {
+    return c.json({ error: { code: 'INVALID_REVIEW_URL', message: 'Pegá un enlace HTTPS válido de Google Maps o Google Reseñas.' } }, 400);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE tenants SET name = ?, review_url = ? WHERE id = ? AND type = \'business\'')
+      .bind(name, reviewUrl || null, user.tenant_id),
+    ...(body.reviewUrl !== undefined && reviewUrl ? [c.env.DB.prepare("UPDATE cartels SET target_url = ?, updated_at = datetime('now') WHERE business_id = ? AND status = 'active'").bind(reviewUrl, user.tenant_id)] : []),
+  ]);
+  return c.json({
+    id: current.id, type: 'business', name, slug: current.slug,
+    contactEmail: current.contact_email, phone: current.phone || '',
+    manufacturerId: current.manufacturer_id || undefined,
+    reviewUrl, brandColor: current.brand_color || undefined,
+    brandLogo: current.brand_logo || undefined, status: current.status,
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
+// Manufacturer brand settings are tenant-scoped and persisted in D1.
+app.patch('/api/manufacturer/brand', async (c) => {
+  const user = await manufacturerAdminIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del taller puede editar su identidad.' } }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_BRAND', message: 'Los datos de marca no son válidos.' } }, 400);
+  }
+  const current = await c.env.DB.prepare(
+    'SELECT id, type, name, slug, contact_email, phone, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'manufacturer\''
+  ).bind(user.tenant_id).first<any>();
+  if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos el taller.' } }, 404);
+  const name = body.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const color = body.brandColor === undefined ? (current.brand_color || '#bec8ff') : body.brandColor;
+  const logo = body.brandLogo === undefined ? (current.brand_logo || '') : body.brandLogo;
+  if (name.length < 2 || name.length > 120 || typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color) ||
+      typeof logo !== 'string' || logo.length > 300000 || (logo && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo))) {
+    return c.json({ error: { code: 'INVALID_BRAND', message: 'Revisá el nombre, el color y el archivo de imagen (PNG, JPG o WebP de hasta 200 KB).' } }, 400);
+  }
+  await c.env.DB.prepare('UPDATE tenants SET name = ?, brand_color = ?, brand_logo = ? WHERE id = ? AND type = \'manufacturer\'')
+    .bind(name, color, logo || null, user.tenant_id).run();
+  return c.json({
+    id: current.id, type: 'manufacturer', name, slug: current.slug,
+    contactEmail: current.contact_email, phone: current.phone || '',
+    brandColor: color, brandLogo: logo || undefined, status: current.status,
+  }, 200, { 'Cache-Control': 'no-store' });
 });
 
 app.get('/api/business/summary', async (c) => {

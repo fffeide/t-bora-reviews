@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -25,6 +25,13 @@ const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard').then
 const StatusPageView = lazy(() => import('./features/status/StatusPageView').then(m => ({ default: m.StatusPageView })));
 
 
+
+const ConditionalSiteChrome: React.FC = () => {
+  const { pathname } = useLocation();
+  const isWorkspace = /^\/(resumen|resenas|carteles|equipo|cuenta|fabricante|admin|login|ingresar|registro|comenzar|invitacion)(\/|$)/.test(pathname);
+  if (isWorkspace) return null;
+  return <><SiteFooter /><CookieBanner /></>;
+};
 
 const AccountRouter: React.FC = () => {
   const { user } = useAuth();
@@ -131,8 +138,7 @@ export default function App() {
               <Route path="*" element={<NotFoundView />} />
             </Routes>
             </Suspense>
-            <SiteFooter />
-            <CookieBanner />
+            <ConditionalSiteChrome />
           </BrowserRouter>
         </ToastProvider>
       </AuthProvider>

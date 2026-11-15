@@ -15,6 +15,10 @@ const businessDashboardSource = readFileSync(new URL('../src/features/business/B
 const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
 const mockApiSource = readFileSync(new URL('../src/api/mockApi.ts', import.meta.url), 'utf8');
 const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', import.meta.url), 'utf8');
+const workerSource = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
+const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8');
+const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
+const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
 assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login must not accept legacy password query strings.');
@@ -28,10 +32,18 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
-assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('stats.qrScans') && businessDashboardSource.includes('stats.nfcScans'), 'Business dashboard must display measured scan metrics from StatsSummary, not hardcoded demo values.');
-assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
+assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('Días con actividad') && businessDashboardSource.includes('Promedio diario') && !businessDashboardSource.includes('Cómo llegan'), 'Business dashboard must show aggregate measured activity without assuming QR/NFC attribution.');
+assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay') && manufacturerDashboardSource.includes('network-line-chart'), 'Manufacturer dashboard must display a measured 30-day network trend.');
 assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
 assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
+assert.ok(workerSource.includes("app.patch('/api/business/profile/:id'") && workerSource.includes("app.patch('/api/manufacturer/brand'"), 'Business profile and manufacturer brand changes must have persisted Worker routes.');
+assert.ok(workerSource.includes("app.post('/api/manufacturer/business-invitations/:token/accept'"), 'A signed-in business owner must be able to accept a manufacturer cartel link directly.');
+assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSource.includes('invitation_business_name'), 'Manufacturer onboarding invitations must create or reuse a merchant account, not an expiring magic login.');
+assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
+assert.ok(invitationSource.includes('AuthShell') && invitationSource.includes('acceptForCurrentBusiness'), 'Manufacturer cartel invitation must use the approved auth interface and support existing sessions.');
+assert.equal(businessDashboardSource.includes('Agregar cartel'), false, 'Merchants must not manually create manufacturer-owned cartels.');
+assert.equal(manufacturerDashboardSource.includes('Generar lote'), false, 'Manufacturer panel must not expose batch cartel generation.');
+assert.ok(appSource.includes('ConditionalSiteChrome'), 'Global legal chrome must be conditionally hidden from app workspaces.');
 
 function listFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

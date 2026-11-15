@@ -5,7 +5,7 @@
  * - Densidad: cómoda / compacta
  */
 
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type DensityMode = 'comfortable' | 'compact';
@@ -126,9 +126,9 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     localStorage.setItem('toque_density', d);
   };
 
-  const setBrandColor = (c: string) => {
+  const setBrandColor = useCallback((c: string) => {
     setBrandColorState(c);
-  };
+  }, []);
 
   const contrastInfo = useMemo<ContrastInfo>(() => {
     const ratio = calculateContrastRatio(brandColor, '#FFFFFF');

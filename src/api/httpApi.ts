@@ -178,6 +178,7 @@ class HttpApiImpl implements ToqueApi {
       slug: String(raw.slug || id),
       brandColor: brand.brandColor || brand.color || raw.brandColor || '#3A3FE0',
       brandLogo: brand.brandLogo || brand.logo || raw.brandLogo,
+      reviewUrl: raw.reviewUrl || raw.review_url || undefined,
       contactEmail: String(raw.contactEmail || raw.email || ''),
       manufacturerId: raw.manufacturerId || raw.padre,
       isDemo: Boolean(raw.isDemo),
@@ -224,15 +225,23 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
+  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string; businessName?: string }): Promise<{ success: boolean; message?: string }> {
     return this.request('/auth/request-code', {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}) }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}), ...(options?.businessName ? { businessName: options.businessName } : {}) }),
     });
   }
 
   async getInvitationInfo(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }> {
     return this.request(`/auth/invitations/${encodeURIComponent(token)}`);
+  }
+
+  async acceptExistingInvitation(token: string): Promise<{ user: User; tenant: Tenant }> {
+    const res = await this.request<{ user: any; tenant: any }>('/auth/invitations/' + encodeURIComponent(token) + '/accept', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    return { user: this.normalizeUser(res.user), tenant: this.normalizeTenant(res.tenant) };
   }
 
   async verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }> {
@@ -307,7 +316,7 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async updateTenant(id: string, patch: Partial<Tenant>): Promise<Tenant> {
-    const res = await this.request<any>(`/business/${encodeURIComponent(id)}`, {
+    const res = await this.request<any>(`/business/profile/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
@@ -478,6 +487,15 @@ class HttpApiImpl implements ToqueApi {
       body: JSON.stringify({ status }),
     });
     return this.normalizeTenant(res);
+  }
+
+  async acceptManufacturerBusinessInvite(token: string): Promise<{ success: boolean; manufacturerName: string; cartel: Cartel }> {
+    const result = await this.request<any>(`/manufacturer/business-invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', body: JSON.stringify({}) });
+    return { success: result.success === true, manufacturerName: String(result.manufacturerName || ''), cartel: this.normalizeCartel(result.cartel) };
+  }
+
+  async createManufacturerBusinessInvite(_manufacturerId: string): Promise<{ success: boolean; invitationId: string; inviteUrl: string; expiresAt: string }> {
+    return this.request('/manufacturer/business-invitations', { method: 'POST', body: JSON.stringify({}) });
   }
 
   async createBusinessQuick(data: {

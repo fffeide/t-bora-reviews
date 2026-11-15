@@ -43,8 +43,9 @@ export interface TenantMembershipOption {
 
 export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
-  requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }>;
+  requestEmailCode(email: string, options?: { invitationToken?: string; name?: string; businessName?: string }): Promise<{ success: boolean; message?: string }>;
   getInvitationInfo?(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }>;
+  acceptExistingInvitation?(token: string): Promise<{ user: User; tenant: Tenant }>; 
   verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }>;
   createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   registerUser(data: {
@@ -164,7 +165,9 @@ export interface ToqueApi {
     mrr: number | null;
   }>;
   getBusinessesAtRisk(manufacturerId: string): Promise<BusinessAtRisk[]>;
-  createBusinessQuick(data: {
+  createManufacturerBusinessInvite?(manufacturerId: string): Promise<{ success: boolean; invitationId: string; inviteUrl: string; expiresAt: string }>;
+  acceptManufacturerBusinessInvite?(token: string): Promise<{ success: boolean; manufacturerName: string; cartel: Cartel }>; 
+    createBusinessQuick(data: {
     manufacturerId: string;
     name: string;
     email: string;
