@@ -209,7 +209,7 @@ async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserR
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
     FROM users u
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
