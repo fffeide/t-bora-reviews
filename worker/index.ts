@@ -1132,7 +1132,7 @@ app.patch('/api/manufacturer/brand', async (c) => {
   const logo = body.brandLogo === undefined ? (current.brand_logo || '') : body.brandLogo;
   if (name.length < 2 || name.length > 120 || typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color) ||
       typeof logo !== 'string' || logo.length > 300000 || (logo && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo))) {
-    return c.json({ error: { code: 'INVALID_BRAND', message: 'Revisá el nombre, el color y el archivo de imagen (PNG, JPG o WebP de hasta 220 KB).' } }, 400);
+    return c.json({ error: { code: 'INVALID_BRAND', message: 'Revisá el nombre, el color y el archivo de imagen (PNG, JPG o WebP de hasta 200 KB).' } }, 400);
   }
   await c.env.DB.prepare('UPDATE tenants SET name = ?, brand_color = ?, brand_logo = ? WHERE id = ? AND type = \'manufacturer\'')
     .bind(name, color, logo || null, user.tenant_id).run();
