@@ -895,11 +895,12 @@ app.post('/api/business/stands/:id/test-scan', async (c) => {
 
 
 app.post('/api/business/stands/:id/replace', async (c) => {
-  const businessUser = await businessIdentity(c);
-  const manufacturerUser = businessUser ? null : await manufacturerWriteIdentity(c);
+  const authenticated = await authenticateRequest(c.req.raw, c.env);
+  const businessUser = authenticated?.tenant_type === 'business' && authenticated.role === 'business_owner' ? authenticated : null;
+  const manufacturerUser = authenticated?.tenant_type === 'manufacturer' && ['manufacturer_admin','manufacturer_staff'].includes(authenticated.role) ? authenticated : null;
   const user = businessUser || manufacturerUser;
   const isManufacturer = Boolean(manufacturerUser);
-  if (!user || (businessUser && businessUser.role !== 'business_owner')) {
+  if (!user) {
     return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para reemplazar este cartel.' } }, 403);
   }
   const body = await c.req.json().catch(() => null) as any;
