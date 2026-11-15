@@ -1085,7 +1085,7 @@ app.get('/api/business/stands/:id/detail', async (c) => {
 // Persisted business profile: the owner can edit the tenant name and the default
 // Google Reviews destination. Changing the destination updates every active stand,
 // while each QR/NFC short URL remains permanent.
-app.patch('/api/business/:id', async (c) => {
+app.patch('/api/business/profile/:id', async (c) => {
   const user = await businessOwnerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular puede editar los datos del comercio.' } }, 403);
   if (c.req.param('id') !== user.tenant_id) {
