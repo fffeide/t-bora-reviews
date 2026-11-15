@@ -28,8 +28,8 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
-assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('stats.qrScans') && businessDashboardSource.includes('stats.nfcScans'), 'Business dashboard must display measured scan metrics from StatsSummary, not hardcoded demo values.');
-assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay'), 'Manufacturer dashboard must display measured network scan analytics.');
+assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('Días con actividad') && businessDashboardSource.includes('Promedio diario') && !businessDashboardSource.includes('Cómo llegan'), 'Business dashboard must show aggregate measured activity without assuming QR/NFC attribution.');
+assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay') && manufacturerDashboardSource.includes('network-line-chart'), 'Manufacturer dashboard must display a measured 30-day network trend.');
 assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
 assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
 
