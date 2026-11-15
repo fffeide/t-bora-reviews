@@ -847,13 +847,19 @@ app.post('/api/business/stands/:id/test-scan', async (c) => {
 
 
 app.post('/api/business/stands/:id/replace', async (c) => {
-  const user = await businessIdentity(c);
-  if (!user || user.role !== 'business_owner') return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el titular del comercio puede reemplazar carteles.' } }, 403);
+  const businessUser = await businessIdentity(c);
+  const manufacturerUser = businessUser ? null : await manufacturerWriteIdentity(c);
+  const user = businessUser || manufacturerUser;
+  const isManufacturer = Boolean(manufacturerUser);
+  if (!user || (businessUser && businessUser.role !== 'business_owner')) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para reemplazar este cartel.' } }, 403);
+  }
   const body = await c.req.json().catch(() => null) as any;
+  const scopeColumn = isManufacturer ? 'manufacturer_id' : 'business_id';
   const old = await c.env.DB.prepare(
-    "SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND business_id = ? AND status = 'active' LIMIT 1"
+    `SELECT * FROM cartels WHERE (id = ? OR short_code = ?) AND ${scopeColumn} = ? AND status = 'active' LIMIT 1`
   ).bind(c.req.param('id'), c.req.param('id'), user.tenant_id).first<any>();
-  if (!old) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel activo no encontrado.' } }, 404);
+  if (!old) return c.json({ error: { code: 'NOT_FOUND', message: 'Cartel activo no encontrado en tu red.' } }, 404);
   const name = typeof body?.name === 'string' ? body.name.trim() : old.name;
   const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : (old.location_description || '');
   const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : old.target_url;
@@ -863,7 +869,7 @@ app.post('/api/business/stands/:id/replace', async (c) => {
     return c.json({ error: { code: 'INVALID_REPLACEMENT', message: 'Revisá el nombre, la ubicación y el enlace de Google.' } }, 400);
   }
   let shortCode = '';
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = makeShortCode();
     const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
     if (!exists) { shortCode = candidate; break; }
@@ -872,9 +878,12 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   const newId = crypto.randomUUID();
   const lineageId = old.lineage_id || old.id;
   const replacementResults = await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id) SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id FROM cartels WHERE id = ? AND business_id = ? AND status = 'active'")
+    c.env.DB.prepare(`INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id)
+      SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id
+      FROM cartels WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
       .bind(newId, shortCode, name, location, targetUrl, lineageId, old.id, user.tenant_id),
-    c.env.DB.prepare("UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now') WHERE id = ? AND business_id = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)")
+    c.env.DB.prepare(`UPDATE cartels SET status = 'replaced', replaced_by_cartel_id = ?, replacement_reason = ?, lineage_id = ?, updated_at = datetime('now')
+      WHERE id = ? AND ${scopeColumn} = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)`)
       .bind(newId, reason, lineageId, old.id, user.tenant_id, newId),
   ]);
   if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1) {
