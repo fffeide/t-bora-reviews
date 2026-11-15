@@ -69,6 +69,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const pending=invoices.filter(i=>i.status==='pending').reduce((sum,i)=>sum+i.amount,0);
   const series=summary?.scansByDay||[];
   const maxSeries=Math.max(1,...series.map(item=>item.scans));
+  const chartPoints=series.map((item,index)=>`${series.length<=1?150:10+(index/(series.length-1))*280},${90-(item.scans/maxSeries)*70}`).join(' ');
   const atRiskCount=summary?.atRiskCount??risks.length;
 
   const copyText=async(value:string)=>{
@@ -164,18 +165,18 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="k tint-lavender"><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>En tu red de trabajo</small></div>
         <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b><small>Carteles registrados en tu red</small></div>
         <div className="k tint-cyan"><div className="ki"><Activity size={18}/></div><span>Escaneos · 30 días</span><b>{summary?formatNumber(summary.scans30d):'—'}</b><small>{summary?'Escaneos QR y NFC registrados':'Métrica no disponible'}</small></div>
-        <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin actividad reciente</small></div>
+        <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin interacciones durante 14 días o más</small></div>
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Actividad de la red</h2><span className="lv">Últimos 30 días</span></div>
-          {series.length?<div className="ch">{series.slice(-7).map(item=>{const height=Math.max(2,Math.round(item.scans/maxSeries*100));return <div className="chart-col" key={item.day} data-v={item.scans+' toques'}><svg className="chart-svg" viewBox="0 0 24 100" preserveAspectRatio="none"><rect className="chart-bar" x="2" y={100-height} width="20" height={height} rx="4"/></svg><small>{new Date(item.day+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short'})}</small></div>})}</div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
+          {series.length?<div className="network-chart-wrap"><svg className="network-line-chart" viewBox="0 0 300 110" role="img" aria-label="Interacciones diarias de los últimos 30 días" preserveAspectRatio="none"><line x1="10" y1="90" x2="290" y2="90" stroke="rgba(255,255,255,.12)" strokeWidth="1"/><line x1="10" y1="55" x2="290" y2="55" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><line x1="10" y1="20" x2="290" y2="20" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><polyline points={chartPoints} fill="none" stroke="#bec8ff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg><div className="row-between hp"><span>{dateLabel(series[0].day)}</span><span>{dateLabel(series[series.length-1].day)}</span></div></div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
         </section>
         <section className="cd"><div className="hd"><h2>Actividad destacada</h2><span className="bd vi">Datos reales</span></div>
           {summary?.topCartel?<div className="row"><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}
           <div className="row"><div className="av avatar-coral">!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>
         </section>
       </div>
-      <section className="cd"><div className="hd"><h2>Comercios que necesitan atención</h2><button className="btn s" onClick={()=>setTab('clientes')}>Ver todos</button></div>
+      <section className="cd"><div className="hd"><div><h2>Comercios que necesitan atención</h2><p className="hp">Se consideran en riesgo cuando ninguno de sus carteles registra interacciones reales durante 14 días o más.</p></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver todos</button></div>
         {risks.slice(0,4).map((risk,i)=><div className="row" key={risk.business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{risk.business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{risk.business.name}</b><small>{risk.daysWithoutScans===null?'Sin datos de actividad':risk.daysWithoutScans+' días sin toques'}</small></div><button className="btn s" onClick={()=>setRiskDetail(risk)}>Ver detalle</button><button className="btn s" onClick={()=>contactRisk(risk)}><MessageCircle size={13}/> Contactar</button></div>)}
         {!risks.length&&<div className="empty">No hay comercios marcados en riesgo.</div>}
       </section>
