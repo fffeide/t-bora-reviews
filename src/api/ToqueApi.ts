@@ -45,6 +45,7 @@ export interface ToqueApi {
   // --- Autenticación (Directa, Credenciales & Sesión) ---
   requestEmailCode(email: string, options?: { invitationToken?: string; name?: string; businessName?: string }): Promise<{ success: boolean; message?: string }>;
   getInvitationInfo?(token: string): Promise<{ valid: boolean; tenantName: string; tenantType: string; role: string; roleLabel: string; expiresAt: string }>;
+  acceptExistingInvitation?(token: string): Promise<{ user: User; tenant: Tenant }>; 
   verifyEmailCode(email: string, code: string, invitationToken?: string): Promise<{ user: User; tenant: Tenant }>;
   createTenant(data: { type: 'business' | 'manufacturer'; name: string; phone?: string }): Promise<{ user: User; tenant: Tenant }>;
   registerUser(data: {
