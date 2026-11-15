@@ -560,7 +560,7 @@ app.get('/api/manufacturer/summary', async (c) => {
     c.env.DB.prepare(`
       SELECT date(s.created_at) AS day, COUNT(*) AS total
       FROM scans s JOIN cartels c ON c.id = s.cartel_id
-      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-6 days')
+      WHERE c.manufacturer_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', '-29 days')
       GROUP BY date(s.created_at) ORDER BY day ASC
     `).bind(user.tenant_id).all<any>(),
     c.env.DB.prepare(`
