@@ -381,6 +381,19 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       if (existing?.status !== undefined && existing.status !== 'active') {
         return jsonError(c, 403, 'ACCOUNT_UNAVAILABLE', 'La cuenta no está disponible.');
       }
+      if (manufacturerBusinessInvite && existing) {
+        const staffMembership = await c.env.DB.prepare(`
+          SELECT 1 AS found FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+          WHERE m.user_id = ? AND m.role = 'business_staff' AND t.type = 'business' AND t.status = 'active' LIMIT 1
+        `).bind(existing.id).first();
+        const ownerMembership = await c.env.DB.prepare(`
+          SELECT 1 AS found FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+          WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active' LIMIT 1
+        `).bind(existing.id).first();
+        if (staffMembership && !ownerMembership) {
+          return jsonError(c, 403, 'BUSINESS_OWNER_REQUIRED', 'Aceptá el enlace desde la cuenta titular del comercio.');
+        }
+      }
       if (existing && !manufacturerBusinessInvite) {
         const member = await c.env.DB.prepare('SELECT 1 AS ok FROM memberships WHERE user_id = ? AND tenant_id = ?')
           .bind(existing.id, invitation.tenant_id).first();
