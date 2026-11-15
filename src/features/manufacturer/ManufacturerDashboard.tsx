@@ -142,7 +142,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const heading={
     resumen:['¡Buenas, '+(tenant?.name||'fabricante')+'!','Así viene tu red de comercios hoy.'],
     clientes:['Comercios','Los negocios vinculados a tu taller y su actividad.'],
-    lotes:['Lotes','Carteles y códigos registrados en tu red.'],
+    lotes:['Carteles','Carteles individuales registrados en tu red.'],
     planes:['Planes','Tu plan actual, capacidad y uso.'],
     cobros:['Cobros','Facturas y movimientos registrados por Tábora.'],
     marca:['Marca','Identidad de tu taller y accesos del equipo.'],
