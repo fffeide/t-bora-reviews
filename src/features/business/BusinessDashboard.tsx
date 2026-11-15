@@ -50,17 +50,6 @@ export const BusinessDashboard: React.FC = () => {
   const firstName=user?.name?.trim().split(/\s+/)[0]||'';
   const prominentAlert=useMemo(()=>alerts.find(a=>!a.read)||null,[alerts]);
 
-  useEffect(()=>{
-    const params=new URLSearchParams(location.search);
-    const claim=params.get('claim')||params.get('codigo')||params.get('link');
-    if(claim&&businessId){
-      api.claimCartelesByGoogleMapsUrl(businessId,claim).then(async result=>{
-        if(result.claimedCount){success('Cartel vinculado','Ya podés ver sus toques desde el panel.');await Promise.all([cartelesQuery.refetch(),statsQuery.refetch()]);}
-        else toastError('No encontramos carteles pendientes','El enlace no coincide con un cartel pendiente.');
-      }).catch(err=>toastError('No se pudo vincular',err instanceof Error?err.message:'Error'));
-    }
-  },[businessId]);
-
   const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles')}catch{toastError('No se pudo copiar','Revisá los permisos del navegador.')}};
   const saveReviewLink=async()=>{
     if(!tenant)return;
