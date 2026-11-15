@@ -75,6 +75,23 @@ export const InvitationAcceptView: React.FC = () => {
     }
   };
 
+  const acceptForCurrentAccount = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      if (!api.acceptExistingInvitation) throw new Error('La aceptación de invitaciones no está disponible.');
+      await api.acceptExistingInvitation(token);
+      success('Invitación aceptada', 'Tu acceso al espacio quedó activado.');
+      window.location.assign('/panel');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No pudimos activar el acceso.';
+      setError(message);
+      toastError('No se pudo aceptar la invitación', message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const acceptForCurrentBusiness = async () => {
     setError('');
     setSubmitting(true);
@@ -152,6 +169,13 @@ export const InvitationAcceptView: React.FC = () => {
               <p className="hp">Vas a sumar un cartel de <b>{invitation.tenantName}</b> a <b>{tenant.name}</b>. No se crea otra cuenta ni otro comercio.</p>
               <button className="btn p" type="button" disabled={submitting} onClick={acceptForCurrentBusiness}>
                 {submitting ? 'Vinculando cartel…' : <>Vincular cartel a mi comercio <ArrowRight size={17}/></>}
+              </button>
+            </div>
+          ) : isAuthenticated && invitation.role !== 'business_owner' ? (
+            <div className="form">
+              <p className="hp">Vas a sumar tu cuenta al espacio <b>{invitation.tenantName}</b> con el rol <b>{invitation.roleLabel}</b>.</p>
+              <button className="btn p" type="button" disabled={submitting} onClick={acceptForCurrentAccount}>
+                {submitting ? 'Aceptando invitación…' : <>Aceptar invitación <ArrowRight size={17}/></>}
               </button>
             </div>
           ) : isAuthenticated && isManufacturerCartelInvite && user?.role !== 'business_owner' ? (
