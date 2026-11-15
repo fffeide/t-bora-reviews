@@ -121,7 +121,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const handleBrandLogoFile=(file?:File)=>{
     if(!file)return;
     if(!['image/png','image/jpeg','image/webp'].includes(file.type)){toastError('Formato no compatible','Elegí una imagen PNG, JPG o WebP.');return;}
-    if(file.size>220*1024){toastError('La imagen es muy pesada','El logo debe pesar hasta 220 KB.');return;}
+    if(file.size>200*1024){toastError('La imagen es muy pesada','El logo debe pesar hasta 200 KB.');return;}
     const reader=new FileReader();
     reader.onload=()=>{if(typeof reader.result==='string')setBrandLogo(reader.result);};
     reader.onerror=()=>toastError('No se pudo leer la imagen','Probá con otro archivo.');
