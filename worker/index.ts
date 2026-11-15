@@ -585,6 +585,30 @@ app.get('/api/manufacturer/summary', async (c) => {
 });
 
 
+
+app.post('/api/manufacturer/business-invitations', async (c) => {
+  const user = await manufacturerWriteIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo el equipo del fabricante puede crear enlaces para nuevos comercios.' } }, 403);
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitationId = crypto.randomUUID();
+  const expiresInDays = 30;
+  await c.env.DB.prepare(`
+    INSERT INTO tenant_invitations (id, tenant_id, created_by_user_id, role, token_hash, expires_at)
+    VALUES (?, ?, ?, 'business_owner', ?, datetime('now', '+30 days'))
+  `).bind(invitationId, user.tenant_id, user.id, tokenHash).run();
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
+  return c.json({
+    success: true,
+    invitationId,
+    inviteUrl: `${baseUrl}/invitacion/${token}`,
+    expiresAt: new Date(Date.now() + expiresInDays * 86400000).toISOString(),
+    role: 'business_owner',
+  }, 201, { 'Cache-Control': 'no-store' });
+});
+
 app.post('/api/manufacturer/businesses', async (c) => {
   const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede dar de alta comercios.' } }, 403);
