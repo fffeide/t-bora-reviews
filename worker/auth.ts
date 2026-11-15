@@ -342,6 +342,46 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     }, 200, { 'Cache-Control': 'no-store' });
   });
 
+  app.post('/api/auth/invitations/:token/accept', async (c: any) => {
+    const user = await authenticateRequest(c.req.raw, c.env);
+    if (!user) return jsonError(c, 401, 'UNAUTHENTICATED', 'Ingresá para aceptar esta invitación.');
+    const token = c.req.param('token') || '';
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación no existe o venció.');
+    const tokenHash = await sha256(token);
+    const invitation = await c.env.DB.prepare(`
+      SELECT i.id, i.tenant_id, i.role, i.expires_at, i.used_at, i.revoked_at,
+             t.type AS tenant_type, t.status AS tenant_status
+      FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+      WHERE i.token_hash = ?
+    `).bind(tokenHash).first() as any;
+    if (!invitation || invitation.used_at || invitation.revoked_at || invitation.tenant_status !== 'active' ||
+        new Date(invitation.expires_at).getTime() <= Date.now()) {
+      return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación ya fue utilizada, venció o fue revocada.');
+    }
+    const allowed = (invitation.tenant_type === 'business' && invitation.role === 'business_staff') ||
+      (invitation.tenant_type === 'manufacturer' && ['manufacturer_staff','manufacturer_viewer'].includes(invitation.role));
+    if (!allowed) return jsonError(c, 400, 'INVITATION_INVALID', 'Este enlace requiere el flujo de alta de comercio.');
+    const member = await c.env.DB.prepare('SELECT 1 AS ok FROM memberships WHERE user_id = ? AND tenant_id = ?')
+      .bind(user.id, invitation.tenant_id).first();
+    if (member) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+    const consumed = await c.env.DB.prepare(
+      "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now') RETURNING id"
+    ).bind(user.id, invitation.id).first();
+    if (!consumed) return jsonError(c, 409, 'INVITATION_USED', 'La invitación ya fue utilizada.');
+    await c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
+      .bind(user.id, invitation.tenant_id, invitation.role).run();
+    const invitedIdentity = await c.env.DB.prepare(`
+      SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+             m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
+             t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
+      FROM users u JOIN memberships m ON m.user_id = u.id JOIN tenants t ON t.id = m.tenant_id
+      WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
+    `).bind(user.id, invitation.tenant_id).first() as AuthUserRow | null;
+    if (!invitedIdentity) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar el acceso. Pedí una nueva invitación.');
+    await issueSession(c, invitedIdentity.id, invitedIdentity.tenant_id, invitedIdentity.role);
+    return c.json(publicIdentity(invitedIdentity), 200, { 'Cache-Control': 'no-store' });
+  });
+
   app.post('/api/auth/request-code', async (c: any) => {
     const body = await c.req.json().catch(() => null) as any;
     const email = normalizeEmail(body?.email);
