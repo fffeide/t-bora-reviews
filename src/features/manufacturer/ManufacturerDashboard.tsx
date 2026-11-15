@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Activity, Check, Copy, Download, Layers, MessageCircle, Plus, QrCode, RefreshCw, Search, Store, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
-import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerPlan, ManufacturerStaffUser, InvoiceItem, ReplacementOrder } from '../../api';
+import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerPlan, ManufacturerStaffUser, InvoiceItem } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
@@ -57,7 +57,6 @@ export const ManufacturerDashboard:React.FC=()=>{
   const planQuery=useDataQuery<ManufacturerPlan>({queryFn:()=>api.getManufacturerPlan(manufacturerId)});
   const invoicesQuery=useDataQuery<InvoiceItem[]>({queryFn:()=>api.listInvoices(manufacturerId)});
   const staffQuery=useDataQuery<ManufacturerStaffUser[]>({queryFn:()=>canManageTeam?api.listManufacturerStaff(manufacturerId):Promise.resolve([])});
-  const replacementsQuery=useDataQuery<ReplacementOrder[]>({queryFn:()=>api.listReplacementOrders(manufacturerId)});
 
   const businesses=businessesQuery.data||[];
   const carteles=useMemo(()=>(cartelesQuery.data||[]).filter(c=>c.manufacturerId===manufacturerId&&c.status!=='trash'),[cartelesQuery.data,manufacturerId]);
@@ -66,7 +65,6 @@ export const ManufacturerDashboard:React.FC=()=>{
   const plan=planQuery.data;
   const invoices=invoicesQuery.data||[];
   const staff=staffQuery.data||[];
-  const replacements=replacementsQuery.data||[];
   const filteredBusinesses=useMemo(()=>businesses.filter(b=>{
     const matchesSearch=!search||b.name.toLowerCase().includes(search.toLowerCase())||b.contactEmail.toLowerCase().includes(search.toLowerCase());
     const matchesStatus=statusFilter==='todos'||risks.some(r=>r.business.id===b.id);
@@ -98,15 +96,10 @@ export const ManufacturerDashboard:React.FC=()=>{
     event.preventDefault();if(!replaceTarget)return;setReplacing(true);
     try{
       const result=await api.replaceCartel(replaceTarget.id,{name:replaceName.trim()||replaceTarget.name,locationDescription:replaceLocation.trim()||replaceTarget.locationDescription,reason:replaceReason});
-      await Promise.all([cartelesQuery.refetch(),replacementsQuery.refetch()]);
+      await cartelesQuery.refetch();
       setReplaceTarget(null);success('Reemplazo creado',`El nuevo cartel ${result.newCartel.shortCode} conserva el historial.`);
     }catch(err){toastError('No se pudo reemplazar el cartel',err instanceof Error?err.message:'Error');}
     finally{setReplacing(false);}
-  };
-  const updateReplacementStatus=async(order:ReplacementOrder)=>{
-    const next=order.status==='pending'?'in_progress':'completed';
-    try{await api.updateReplacementOrderStatus(order.id,next);await replacementsQuery.refetch();success(next==='completed'?'Reposición completada':'Reposición en proceso');}
-    catch(err){toastError('No se pudo actualizar la reposición',err instanceof Error?err.message:'Error');}
   };
   const addPack=async(packSize:number)=>{
     setAddingPack(true);
@@ -212,10 +205,6 @@ export const ManufacturerDashboard:React.FC=()=>{
       <section className="cd section-top"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
         {carteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>)}
         {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
-      </section>
-      <section className="cd"><div className="hd"><h2>Pedidos de reposición</h2><span className="bd">{replacements.length} solicitudes</span></div>
-        {replacements.map(order=><div className="row" key={order.id}><div className="t"><b>{order.cartelName}</b><small>{order.businessName} · {order.reason} · {dateLabel(order.requestedAt)}</small></div><span className={'bd '+(order.status==='completed'?'ok':order.status==='in_progress'?'vi':'am')}>{order.status==='pending'?'Pendiente':order.status==='in_progress'?'En proceso':'Completada'}</span>{canManage&&order.status!=='completed'&&<button className="btn s" onClick={()=>updateReplacementStatus(order)}>{order.status==='pending'?'Tomar pedido':'Marcar completada'}</button>}</div>)}
-        {!replacements.length&&<div className="empty">No hay solicitudes de reposición.</div>}
       </section>
     </>}
     {activeTab==='planes'&&<section className="cd section-top">
