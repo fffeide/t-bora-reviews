@@ -225,10 +225,10 @@ class HttpApiImpl implements ToqueApi {
     };
   }
 
-  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string }): Promise<{ success: boolean; message?: string }> {
+  async requestEmailCode(email: string, options?: { invitationToken?: string; name?: string; businessName?: string }): Promise<{ success: boolean; message?: string }> {
     return this.request('/auth/request-code', {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}) }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), ...(options?.invitationToken ? { invitationToken: options.invitationToken } : {}), ...(options?.name ? { name: options.name } : {}), ...(options?.businessName ? { businessName: options.businessName } : {}) }),
     });
   }
 
