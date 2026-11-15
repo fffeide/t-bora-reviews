@@ -609,6 +609,49 @@ app.post('/api/manufacturer/business-invitations', async (c) => {
   }, 201, { 'Cache-Control': 'no-store' });
 });
 
+
+app.post('/api/manufacturer/business-invitations/:token/accept', async (c) => {
+  const user = await businessOwnerIdentity(c);
+  if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Ingresá con la cuenta titular de tu comercio para vincular el cartel.' } }, 403);
+  const token = c.req.param('token') || '';
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return c.json({ error: { code: 'INVITATION_NOT_FOUND', message: 'El enlace no existe o venció.' } }, 404);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const invitation = await c.env.DB.prepare(`
+    SELECT i.id, i.tenant_id AS manufacturer_id, i.expires_at, i.used_at, i.revoked_at,
+           t.name AS manufacturer_name, t.status AS manufacturer_status, t.type AS manufacturer_type
+    FROM tenant_invitations i JOIN tenants t ON t.id = i.tenant_id
+    WHERE i.token_hash = ? AND i.role = 'business_owner'
+  `).bind(tokenHash).first<any>();
+  if (!invitation || invitation.used_at || invitation.revoked_at || invitation.manufacturer_status !== 'active' ||
+      invitation.manufacturer_type !== 'manufacturer' || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return c.json({ error: { code: 'INVITATION_NOT_FOUND', message: 'El enlace ya fue utilizado, venció o fue revocado.' } }, 404);
+  }
+  let shortCode = '';
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    let candidate = '';
+    for (const byte of bytes) { candidate += alphabet[byte % alphabet.length]; if (candidate.length === 7) break; }
+    const collision = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
+    if (!collision) { shortCode = candidate; break; }
+  }
+  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos preparar el nuevo cartel. Pedí otro enlace.' } }, 503);
+  const consumed = await c.env.DB.prepare(
+    "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now') RETURNING id"
+  ).bind(user.id, invitation.id).first();
+  if (!consumed) return c.json({ error: { code: 'INVITATION_USED', message: 'El enlace ya fue utilizado.' } }, 409);
+  const cartelId = crypto.randomUUID();
+  const business = await c.env.DB.prepare('SELECT review_url FROM tenants WHERE id = ? AND type = \'business\'').bind(user.tenant_id).first<any>();
+  const destination = business?.review_url || 'https://www.google.com/maps';
+  await c.env.DB.prepare(`
+    INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+    VALUES (?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?)
+  `).bind(cartelId, user.tenant_id, user.tenant_id, invitation.manufacturer_id, shortCode, destination, cartelId).run();
+  const row = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
+  return c.json({ success: true, manufacturerName: invitation.manufacturer_name, cartel: mapCartel(row) }, 201, { 'Cache-Control': 'no-store' });
+});
+
 app.post('/api/manufacturer/businesses', async (c) => {
   const user = await manufacturerWriteIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo un fabricante autenticado puede dar de alta comercios.' } }, 403);
