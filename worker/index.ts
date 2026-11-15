@@ -496,7 +496,7 @@ app.get('/api/manufacturer/users/invitations', async (c) => {
   const rows = await c.env.DB.prepare(`
     SELECT id, role, expires_at, created_at
     FROM tenant_invitations
-    WHERE tenant_id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
+    WHERE tenant_id = ? AND role IN ('manufacturer_staff','manufacturer_viewer') AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')
     ORDER BY created_at DESC
     LIMIT 50
   `).bind(user.tenant_id).all<any>();
