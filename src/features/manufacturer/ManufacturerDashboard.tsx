@@ -117,6 +117,15 @@ export const ManufacturerDashboard:React.FC=()=>{
     if(phone)window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`,'_blank','noopener,noreferrer');
     else void copyText(message);
   };
+  const handleBrandLogoFile=(file?:File)=>{
+    if(!file)return;
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)){toastError('Formato no compatible','Elegí una imagen PNG, JPG o WebP.');return;}
+    if(file.size>220*1024){toastError('La imagen es muy pesada','El logo debe pesar hasta 220 KB.');return;}
+    const reader=new FileReader();
+    reader.onload=()=>{if(typeof reader.result==='string')setBrandLogo(reader.result);};
+    reader.onerror=()=>toastError('No se pudo leer la imagen','Probá con otro archivo.');
+    reader.readAsDataURL(file);
+  };
   const saveBrand=async()=>{
     if(!tenant)return;setSavingBrand(true);
     try{
@@ -222,7 +231,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     {activeTab==='marca'&&<>
       <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2><span className="bd vi">Marca</span></div>
         <div className="g2"><div><label htmlFor="brand-name">Nombre comercial</label><input id="brand-name" value={brandName} onChange={e=>setBrandName(e.target.value)}/></div><div><label htmlFor="brand-color">Color principal</label><input id="brand-color" type="color" value={brandColorInput} onChange={e=>setBrandColorInput(e.target.value)}/></div></div>
-        <div className="field-spaced"><label htmlFor="brand-logo">URL del logo (opcional)</label><input id="brand-logo" value={brandLogo} onChange={e=>setBrandLogo(e.target.value)} placeholder="https://..."/></div>
+        <div className="field-spaced"><label htmlFor="brand-logo">Logo del taller</label><input id="brand-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>handleBrandLogoFile(e.target.files?.[0])}/><p className="hp">Subí una imagen desde tu dispositivo. PNG, JPG o WebP · hasta 220 KB.</p>{brandLogo&&<button type="button" className="btn s" onClick={()=>setBrandLogo('')}>Quitar logo</button>}</div>
         <div className="acts actions-spaced"><button className="btn p" disabled={!canManage||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
       </section>
       <section className="cd"><div className="hd"><h2>Vista previa de marca</h2><span className="bd vi">Marca blanca</span></div><div className="brand-preview">{brandLogo?<img className="brand-preview-logo" src={brandLogo} alt={brandName||'Logo del taller'}/>:<div className="brand-preview-mark">{(brandName||tenant?.name||'T').slice(0,1).toUpperCase()}</div>}<h3>{brandName||tenant?.name}</h3><p className="hp">{tenant?.slug||'slug'}.tabora.ar</p></div></section>
