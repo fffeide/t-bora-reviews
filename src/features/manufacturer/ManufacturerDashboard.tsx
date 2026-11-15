@@ -75,14 +75,6 @@ export const ManufacturerDashboard:React.FC=()=>{
     try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles');}
     catch{toastError('No se pudo copiar','Revisá los permisos del navegador.');}
   };
-  const inviteBusiness=async(business:Tenant)=>{
-    try{
-      if(!api.inviteBusiness)throw new Error('Las invitaciones a comercios no están disponibles.');
-      const invitation=await api.inviteBusiness(business.id);
-      if(!invitation?.inviteToken)throw new Error('El servidor no generó un enlace válido.');
-      await copyText(`${window.location.origin}/invitacion/${encodeURIComponent(invitation.inviteToken)}`);
-    }catch(err){toastError('No se pudo invitar al comercio',err instanceof Error?err.message:'Intentá nuevamente.');}
-  };
   const createMerchantInvite=async()=>{
     setCreatingInvite(true);
     try{
