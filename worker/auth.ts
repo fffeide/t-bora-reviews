@@ -461,23 +461,51 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         return jsonError(c, 400, 'INVITATION_EXPIRED', 'La invitación venció o ya fue utilizada. Pedí una nueva.');
       }
       if (invitation.tenant_type === 'manufacturer' && invitation.role === 'business_owner') {
-        const businessName = typeof consumed.invitation_business_name === 'string' ? consumed.invitation_business_name.trim() : '';
-        if (businessName.length < 2 || businessName.length > 120) {
+        const requestedBusinessName = typeof consumed.invitation_business_name === 'string' ? consumed.invitation_business_name.trim() : '';
+        const existingBusiness = await c.env.DB.prepare(`
+          SELECT t.id, t.name, t.slug, t.review_url
+          FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+          WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active'
+          ORDER BY m.created_at ASC LIMIT 1
+        `).bind(consumed.user_id).first() as { id: string; name: string; slug: string; review_url: string | null } | null;
+        if (!existingBusiness && (requestedBusinessName.length < 2 || requestedBusinessName.length > 120)) {
           return jsonError(c, 400, 'BUSINESS_NAME_REQUIRED', 'Ingresá el nombre del comercio para completar el alta.');
         }
-        const businessId = crypto.randomUUID();
+        const businessId = existingBusiness?.id || crypto.randomUUID();
+        const businessName = existingBusiness?.name || requestedBusinessName;
         const slugBase = businessName.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'comercio';
-        const slug = `${slugBase}-${businessId.slice(0, 8)}`;
-        const consumedInvite = await c.env.DB.prepare(
+        const slug = existingBusiness?.slug || `${slugBase}-${businessId.slice(0, 8)}`;
+        const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        let shortCode = '';
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const bytes = crypto.getRandomValues(new Uint8Array(16));
+          let candidate = '';
+          for (const byte of bytes) {
+            candidate += alphabet[byte % alphabet.length];
+            if (candidate.length === 7) break;
+          }
+          const collision = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
+          if (!collision) { shortCode = candidate; break; }
+        }
+        if (!shortCode) return jsonError(c, 503, 'CODE_GENERATION_FAILED', 'No pudimos preparar el nuevo cartel. Pedí otro enlace al fabricante.');
+        const invitationUsed = await c.env.DB.prepare(
           "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now') RETURNING id"
         ).bind(consumed.user_id, invitation.id).first();
-        if (!consumedInvite) return jsonError(c, 400, 'INVITATION_USED', 'El enlace ya fue utilizado o venció.');
-        await c.env.DB.batch([
-          c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, 'active', ?)")
-            .bind(businessId, businessName, slug, consumed.email, invitation.tenant_id),
-          c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
-            .bind(consumed.user_id, businessId),
-        ]);
+        if (!invitationUsed) return jsonError(c, 400, 'INVITATION_USED', 'El enlace ya fue utilizado o venció.');
+        const cartelId = crypto.randomUUID();
+        const destination = existingBusiness?.review_url || 'https://www.google.com/maps';
+        const statements = [];
+        if (!existingBusiness) {
+          statements.push(c.env.DB.prepare("INSERT INTO tenants (id, type, name, slug, contact_email, status, manufacturer_id) VALUES (?, 'business', ?, ?, ?, 'active', ?)")
+            .bind(businessId, businessName, slug, consumed.email, invitation.tenant_id));
+          statements.push(c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
+            .bind(consumed.user_id, businessId));
+        }
+        statements.push(c.env.DB.prepare(`
+          INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
+          VALUES (?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?)
+        `).bind(cartelId, businessId, businessId, invitation.tenant_id, shortCode, destination, cartelId));
+        await c.env.DB.batch(statements);
         const businessUser = await c.env.DB.prepare(`
           SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
                  m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
@@ -487,7 +515,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         `).bind(consumed.user_id, businessId).first() as AuthUserRow | null;
         if (!businessUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar el comercio. Pedí un nuevo enlace al fabricante.');
         await issueSession(c, businessUser.id, businessUser.tenant_id, businessUser.role);
-        return c.json(publicIdentity(businessUser), 200, { 'Cache-Control': 'no-store' });
+        return c.json({ ...publicIdentity(businessUser), cartel: { id: cartelId, shortCode } }, 200, { 'Cache-Control': 'no-store' });
       }
       const results = await c.env.DB.batch([
         c.env.DB.prepare(`
