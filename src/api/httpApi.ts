@@ -308,7 +308,7 @@ class HttpApiImpl implements ToqueApi {
   }
 
   async updateTenant(id: string, patch: Partial<Tenant>): Promise<Tenant> {
-    const res = await this.request<any>(`/business/${encodeURIComponent(id)}`, {
+    const res = await this.request<any>(`/business/profile/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
