@@ -125,7 +125,7 @@ export const BusinessDashboard: React.FC = () => {
       </div>
       <div className="bk">
         <section className="cd"><h2>Rendimiento por cartel</h2>{top.map(item=><div key={item.cartelId} className="spaced-list"><div className="row-between"><span>{item.name}</span><span className="m">{formatNumber(item.scans)} toques</span></div><div className="bar"><progress className="bar-progress" max={maxTop} value={item.scans}/></div></div>)}{!top.length&&<div className="empty">Todavía no hay actividad por cartel.</div>}</section>
-        <section className="cd"><div className="hd"><h2>Actividad reciente</h2><span className="lv">Registro</span></div>{scans.slice(0,6).map(scan=>{const cartel=carteles.find(c=>c.id===scan.cartelId);return <div className="fd" key={scan.id}><div><time>{new Date(scan.timestamp).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</time><span>{cartel?.name||'Cartel'} · {scan.channel==='nfc'?'NFC':'QR'}</span></div></div>})}{!scans.length&&<div className="empty">Todavía no hay actividad reciente.</div>}</section>
+        <section className="cd"><div className="hd"><h2>Actividad reciente</h2><span className="lv">Registro</span></div>{scans.slice(0,6).map(scan=>{const cartel=carteles.find(c=>c.id===scan.cartelId);return <div className="fd" key={scan.id}><div><time>{new Date(scan.timestamp).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</time><span>{cartel?.name||'Cartel'} · {scan.channel==='nfc'?'NFC':scan.channel==='qr'?'QR':'Canal no identificado'}</span></div></div>})}{!scans.length&&<div className="empty">Todavía no hay actividad reciente.</div>}</section>
       </div>
     </>}
     {tab==='resenas'&&<>
