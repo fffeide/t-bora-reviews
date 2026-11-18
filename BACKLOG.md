@@ -15,21 +15,21 @@
 - [ ] **B0.5 — Definir alcance de canales.** Confirmar QR, NFC o ambos y si existe alguna restricción por plan.
 - [ ] **B0.6 — Definir el alcance de una cuenta Google.** Confirmar si el MVP admite una sola ubicación de Google Business Profile por comercio.
 - [ ] **B0.7 — Recortar funciones secundarias del MVP.** Decidir si canales adicionales, QR individual de personal y reportes programados quedan fuera de la primera entrega.
-- [ ] **B0.8 — Definir los cuatro tipos de cuenta y sus recorridos.** Administración Tábora (solo asignación interna), fabricante, comercio vinculado por invitación y comercio independiente por registro directo. Definir cómo se identifica cada origen y qué ve cada uno al entrar.
+- [x] **B0.8 — Definir la clasificación interna y sus recorridos.** Administración Tábora (solo asignación interna), fabricante, comercio con fabricante asociado por invitación y comercio sin fabricante por registro directo. La clasificación se usa para permisos y lógica; no se muestra como etiqueta al usuario.
 
 ### 1. Base, autenticación y acceso
 
 - [ ] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Quedan pendientes vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
 - [ ] **B1.2 — Verificar inicio y cierre de sesión.** Probar sesiones, cookies, expiración, revocación y recuperación de acceso.
-- [ ] **B1.3 — Verificar espacios de trabajo, tipos de cuenta y roles.** Probar alta directa de fabricante, alta directa de comercio independiente, alta/reclamo desde invitación de fabricante y acceso administrativo asignado internamente. Confirmar que el sistema no presuponga fabricante para todo comercio.
-- [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** Adaptar acciones y mensajes al contexto real del comercio sin mostrar etiquetas internas; eliminar estados vacíos que ordenen pedir un enlace a un fabricante cuando no existe esa relación.
+
+
 - [ ] **B1.4 — Completar la matriz de permisos.** Probar endpoints de comercio, fabricante y administración, incluyendo intentos de acceso cruzado entre organizaciones.
 - [ ] **B1.5 — Corregir mensajes y estados de error.** Distinguir claramente entre falta de datos, módulo no disponible, error de conexión y falta de permisos.
 
 ### 2. Carteles, QR/NFC y redirección
 
-- [ ] **B2.1 — Validar creación de carteles propios.** Probar alta desde el panel del comercio independiente, validación del destino Google y generación de identificador/URL permanente.
-- [ ] **B2.9 — Generar recurso imprimible del cartel propio.** Permitir previsualizar y descargar el QR/cartel en un formato apto para impresión, con URL permanente y sin requerir intervención de un fabricante.
+
+
 - [ ] **B2.2 — Validar entrega y reclamo de carteles.** Probar el recorrido fabricante → comercio, incluyendo un cartel escaneado antes de ser reclamado.
 - [ ] **B2.3 — Unificar los estados del cartel.** Hacer coincidir interfaz, API y redirección para sin reclamar, activo, retirado, recuperado e inválido.
 - [ ] **B2.4 — Validar redirección QR.** Confirmar que el QR llega directamente a Google, registra el canal correcto y no muestra una pantalla intermedia.
