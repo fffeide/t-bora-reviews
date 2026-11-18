@@ -7,7 +7,6 @@ SET manufacturer_id = (
   FROM cartels c
   WHERE c.business_id = tenants.id
     AND c.manufacturer_id IS NOT NULL
-    AND c.status NOT IN ('trash', 'replaced')
 )
 WHERE tenants.type = 'business'
   AND tenants.manufacturer_id IS NULL
@@ -16,5 +15,4 @@ WHERE tenants.type = 'business'
     FROM cartels c
     WHERE c.business_id = tenants.id
       AND c.manufacturer_id IS NOT NULL
-      AND c.status NOT IN ('trash', 'replaced')
-  ) = 1;
+    ) = 1;
