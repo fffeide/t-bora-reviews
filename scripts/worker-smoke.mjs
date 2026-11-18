@@ -18,6 +18,7 @@ const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', im
 const workerSource = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
 const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
+const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
@@ -41,6 +42,13 @@ assert.ok(workerSource.includes("app.post('/api/manufacturer/business-invitation
 assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSource.includes('invitation_business_name'), 'Manufacturer onboarding invitations must create or reuse a merchant account, not an expiring magic login.');
 assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
 assert.ok(invitationSource.includes('AuthShell') && invitationSource.includes('acceptForCurrentBusiness'), 'Manufacturer cartel invitation must use the approved auth interface and support existing sessions.');
+assert.ok(businessDashboardSource.includes('Crear cartel') && businessDashboardSource.includes('QRPreview') && businessDashboardSource.includes('getQrUrl'), 'The active business panel must let independent merchants create a poster and download its QR.');
+assert.ok(workerSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && workerSource.includes('PLAN_LIMIT_REACHED'), 'The Worker must enforce manufacturer assignment and the free own-poster limit.');
+assert.ok(authSource.includes('manufacturerId: user.manufacturer_id') && authSource.includes('manufacturer.name AS manufacturer_name'), 'Authenticated commerce identity must expose its internal manufacturer relationship.');
+assert.ok(workerSource.includes('manufacturer_id != ?') && workerSource.includes('WHERE EXISTS (') && workerSource.includes('manufacturerLinked'), 'Authenticated manufacturer invitations must guard the business link and cartel creation against concurrent conflicting manufacturers.');
+assert.ok(authSource.includes('manufacturer_id != ?') && authSource.includes('invitationConsumed') && authSource.includes('cartelCreated'), 'Email-code manufacturer invitations must guard the business link and cartel creation against concurrent conflicting manufacturers.');
+assert.ok(authSource.includes('existing_tenant.type = \'business\'') && authSource.includes('existing_tenant.status = \'active\''), 'Concurrent first-time manufacturer invitations must not create duplicate business accounts for one user.');
+assert.ok(manufacturerLinkMigration.includes('COUNT(DISTINCT c.manufacturer_id)') && manufacturerLinkMigration.includes('UPDATE tenants'), 'Existing manufacturer relationships must be backfilled only when unambiguous.');
 assert.equal(businessDashboardSource.includes('Agregar cartel'), false, 'Merchants must not manually create manufacturer-owned cartels.');
 assert.equal(manufacturerDashboardSource.includes('Generar lote'), false, 'Manufacturer panel must not expose batch cartel generation.');
 assert.ok(appSource.includes('ConditionalSiteChrome'), 'Global legal chrome must be conditionally hidden from app workspaces.');
@@ -342,6 +350,19 @@ try {
   const secondTenantStands = await smokeFetch(baseUrl + '/api/business/stands', { headers: sessionHeaders(ownerToken) });
   assert.equal(secondTenantStands.status, 200);
   assert.equal((await secondTenantStands.json()).length, 0, 'The selected tenant must not see cartels from the previous tenant.');
+  const independentIdentity = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(ownerToken) });
+  assert.equal(independentIdentity.status, 200);
+  assert.equal((await independentIdentity.json()).tenant.manufacturerId, undefined, 'A direct business account must remain unassigned to a manufacturer.');
+  const independentPoster = await smokeFetch(baseUrl + '/api/business/stands', {
+    method: 'POST', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Independent poster', locationDescription: 'Counter', targetUrl }),
+  });
+  assert.equal(independentPoster.status, 201, 'A business without a manufacturer may create its own first poster.');
+  const secondIndependentPoster = await smokeFetch(baseUrl + '/api/business/stands', {
+    method: 'POST', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Second independent poster', locationDescription: 'Window', targetUrl }),
+  });
+  assert.equal(secondIndependentPoster.status, 409, 'The free plan must enforce one own poster.');
 
   const forbiddenTenantSwitch = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-other-tenant' }),
@@ -352,6 +373,8 @@ try {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-smoke-tenant' }),
   });
   assert.equal(switchBack.status, 200, 'The user may switch back to the original tenant.');
+  const linkedIdentity = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(ownerToken) });
+  assert.equal((await linkedIdentity.json()).tenant.manufacturerId, 'qa-manufacturer', 'A linked business must expose its manufacturer association to the app internally.');
 
   const createSecondSpace = await smokeFetch(baseUrl + '/api/auth/create-tenant', {
     method: 'POST',
@@ -797,7 +820,7 @@ try {
       qrEnabled: true,
     }),
   });
-  assert.equal(ownerCreate.status, 201, 'Business owner must be able to create a cartel.');
+  assert.equal(ownerCreate.status, 403, 'A business linked to a manufacturer must receive its new posters through that manufacturer.');
 
   const ownerEdit = await smokeFetch(baseUrl + '/api/business/stands/qa-smoke-cartel', {
     method: 'PATCH',

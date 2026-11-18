@@ -99,7 +99,7 @@ export const InvitationAcceptView: React.FC = () => {
       if (!api.acceptManufacturerBusinessInvite) throw new Error('La vinculación de carteles no está disponible.');
       const result = await api.acceptManufacturerBusinessInvite(token);
       success('Cartel vinculado', `El nuevo cartel de ${result.manufacturerName} ya está en tu comercio.`);
-      navigate('/carteles', { replace: true });
+      window.location.assign('/carteles');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Intentá nuevamente.';
       setError(message);

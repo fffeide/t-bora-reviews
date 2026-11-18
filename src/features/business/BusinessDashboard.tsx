@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
-import { getShortUrl } from '../../lib/urls';
+import { getQrUrl, getShortUrl } from '../../lib/urls';
+import { QRPreview } from '../../components/ui/QRPreview';
+import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 
 type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
 
@@ -24,6 +26,13 @@ export const BusinessDashboard: React.FC = () => {
   const [businessName,setBusinessName]=useState(tenant?.name||'');
   const [savingAccount,setSavingAccount]=useState(false);
   const [inviteBusy,setInviteBusy]=useState(false);
+  const [showCreateCartel,setShowCreateCartel]=useState(false);
+  const [newCartelName,setNewCartelName]=useState('');
+  const [newCartelLocation,setNewCartelLocation]=useState('');
+  const [newCartelUrl,setNewCartelUrl]=useState(tenant?.reviewUrl||'');
+  const [creatingCartel,setCreatingCartel]=useState(false);
+  const [cartelError,setCartelError]=useState('');
+  const [selectedQrCartel,setSelectedQrCartel]=useState<Cartel|null>(null);
 
   useEffect(()=>{setReviewUrl(tenant?.reviewUrl||'');setBusinessName(tenant?.name||'')},[tenant?.id,tenant?.reviewUrl,tenant?.name]);
 
@@ -39,6 +48,10 @@ export const BusinessDashboard: React.FC = () => {
   const stats=statsQuery.data;
   const carteles=cartelesQuery.data||[];
   const activeCarteles=carteles.filter(c=>c.status==='active');
+  const ownCarteles=carteles.filter(c=>!c.manufacturerId);
+  const isManufacturerAssociated=Boolean(tenant?.manufacturerId||carteles.some(c=>!!c.manufacturerId));
+  const canCreateOwnCartel=!isManufacturerAssociated&&(tenant?.plan==='pro'||ownCarteles.length<1);
+  const manufacturerDisplayName=tenant?.assignedManufacturerName||'tu fabricante';
   const top=stats?.topCarteles||[];
   const maxTop=Math.max(1,...top.map(c=>c.scans));
   const maxDay=Math.max(1,...(stats?.scansByDay||[]).map(d=>d.total));
@@ -82,6 +95,30 @@ export const BusinessDashboard: React.FC = () => {
     try{if(!api.revokeBusinessInvite)throw new Error('No se pueden revocar invitaciones en este entorno.');await api.revokeBusinessInvite(id);await invitesQuery.refetch();success('Invitación revocada');}
     catch(err){toastError('No se pudo revocar',err instanceof Error?err.message:'Error');}
   };
+  const createOwnCartel=async(event:React.FormEvent)=>{
+    event.preventDefault();
+    setCartelError('');
+    if(!tenant)return;
+    const validation=validateGoogleReviewUrl(newCartelUrl);
+    if(!validation.isValid){setCartelError(validation.error||'Pegá un enlace válido de Google Maps.');return;}
+    setCreatingCartel(true);
+    try{
+      const created=await api.createCartel({
+        businessId:tenant.id,
+        name:newCartelName.trim(),
+        locationDescription:newCartelLocation.trim(),
+        targetUrl:validation.sanitizedUrl||newCartelUrl.trim(),
+      });
+      await cartelesQuery.refetch();
+      setSelectedQrCartel(created);
+      setShowCreateCartel(false);
+      setNewCartelName('');
+      setNewCartelLocation('');
+      setNewCartelUrl(tenant.reviewUrl||'');
+      success('Cartel creado','Tu código QR ya está listo para descargar e imprimir.');
+    }catch(err){setCartelError(err instanceof Error?err.message:'No pudimos crear el cartel. Intentá nuevamente.');}
+    finally{setCreatingCartel(false);}
+  };
   const saveAccount=async()=>{
     if(!tenant||!businessName.trim())return;
     setSavingAccount(true);
@@ -91,7 +128,7 @@ export const BusinessDashboard: React.FC = () => {
   };
 
   const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
-  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}</div>;
+  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
 
   if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
   if(statsQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
@@ -125,8 +162,36 @@ export const BusinessDashboard: React.FC = () => {
       <section className="cd"><h2>Actividad de tus carteles</h2>{carteles.map(c=><div className="row" key={c.id}><div className="t"><b>{c.name}</b><small>{c.scansCount||0} toques registrados</small></div><span className="bd">{c.status}</span></div>)}</section>
     </>}
     {tab==='carteles'&&<>
-      <section className="cd section-top">{carteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.locationDescription||'Sin ubicación'} · <span className="m">{c.shortCode}</span> · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status==='active'?'Activo':'Pausado'}</span><div className="acts"><button className="btn s" onClick={()=>copy(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button><button className="btn s" onClick={()=>toggleCartel(c)}>{c.status==='active'?'Pausar':'Reactivar'}</button><button className="btn s dg" onClick={()=>removeCartel(c)}><Trash2 size={13}/></button></div></div>)}{!carteles.length&&<div className="empty">Todavía no tenés carteles. Creá el primero para empezar a medir los toques.</div>}</section>
-      <section className="cd section-tinted-cyan"><h2>¿Compraste otro cartel?</h2><p className="hp">El fabricante te va a compartir un enlace único. Abrilo para vincular el nuevo cartel a tu comercio; no necesitás ingresar códigos de activación.</p></section>
+      {selectedQrCartel&&<section className="cd qr-download-panel">
+        <div className="hd"><div><h2>QR listo para imprimir</h2><p className="hp">{selectedQrCartel.name} · {selectedQrCartel.shortCode}</p></div><button className="btn s" onClick={()=>setSelectedQrCartel(null)} aria-label="Cerrar vista del QR"><X size={15}/></button></div>
+        <QRPreview url={getQrUrl(selectedQrCartel.shortCode)} shortCode={selectedQrCartel.shortCode} cartelName={selectedQrCartel.name} size={220}/>
+        <p className="hp">Descargá el PNG en alta resolución y colocá el QR en tu cartel físico.</p>
+      </section>}
+      {showCreateCartel&&<section className="cd section-top">
+        <div className="hd"><div><h2>Crear un cartel</h2><p className="hp">Configurá el destino y generá un QR con enlace permanente.</p></div><button className="btn s" onClick={()=>setShowCreateCartel(false)} aria-label="Cerrar formulario"><X size={15}/></button></div>
+        <form className="field" onSubmit={createOwnCartel}>
+          <div className="auth-field"><label htmlFor="new-cartel-name">Nombre del cartel</label><input id="new-cartel-name" value={newCartelName} onChange={e=>setNewCartelName(e.target.value)} required maxLength={100} placeholder="Ej. Mostrador principal"/></div>
+          <div className="auth-field"><label htmlFor="new-cartel-location">Ubicación (opcional)</label><input id="new-cartel-location" value={newCartelLocation} onChange={e=>setNewCartelLocation(e.target.value)} maxLength={160} placeholder="Ej. Caja, mesa 1, recepción"/></div>
+          <div className="auth-field"><label htmlFor="new-cartel-url">Enlace de reseñas de Google</label><input id="new-cartel-url" type="url" value={newCartelUrl} onChange={e=>setNewCartelUrl(e.target.value)} required placeholder="https://maps.app.goo.gl/..."/></div>
+          {cartelError&&<div className="auth-error" role="alert">{cartelError}</div>}
+          <div className="acts actions-spaced"><button className="btn s" type="button" onClick={()=>setShowCreateCartel(false)}>Cancelar</button><button className="btn p" type="submit" disabled={creatingCartel||!newCartelName.trim()||!newCartelUrl.trim()}>{creatingCartel?'Creando...':'Crear y generar QR'} <ArrowRight size={14}/></button></div>
+        </form>
+      </section>}
+      <section className="cd section-top">
+        {carteles.map(c=><div className="row row-wrap" key={c.id}>
+          <div className="av avatar-lavender"><QrCode size={18}/></div>
+          <div className="t"><b>{c.name}</b><small>{c.locationDescription||'Sin ubicación'} · <span className="m">{c.shortCode}</span> · {formatNumber(c.scansCount||0)} toques</small></div>
+          <span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status==='active'?'Activo':'Pausado'}</span>
+          <div className="acts">
+            <button className="btn s" onClick={()=>copy(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button>
+            <button className="btn s" onClick={()=>setSelectedQrCartel(c)}><QrCode size={13}/> Descargar QR</button>
+            <button className="btn s" onClick={()=>toggleCartel(c)}>{c.status==='active'?'Pausar':'Reactivar'}</button>
+            <button className="btn s dg" onClick={()=>removeCartel(c)}><Trash2 size={13}/></button>
+          </div>
+        </div>)}
+        {!carteles.length&&<div className="empty">{isManufacturerAssociated?'Todavía no hay carteles vinculados. '+manufacturerDisplayName+' puede enviarte un enlace para agregar el primero.':'Todavía no tenés carteles. Creá el primero para empezar a recibir visitas.'}</div>}
+      </section>
+      {isManufacturerAssociated?<section className="cd section-tinted-cyan"><h2>¿Necesitás otro cartel?</h2><p className="hp">{manufacturerDisplayName} te va a compartir un enlace único para vincularlo a tu comercio.</p></section>:ownCarteles.length>0&&tenant?.plan!=='pro'?<section className="cd section-tinted-cyan"><h2>¿Necesitás más carteles?</h2><p className="hp">Tu plan actual incluye un cartel propio. Podés consultar las opciones para ampliar tu capacidad.</p><button className="btn s" onClick={()=>navigate('/precios')}>Ver opciones <ArrowRight size={14}/></button></section>:null}
     </>}
     {tab==='equipo'&&<section className="cd section-top">
       <div className="hd"><h2>Tu equipo</h2><span className="bd vi">Cuenta principal</span></div>
