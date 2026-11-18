@@ -569,7 +569,12 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
             INSERT INTO tenants (id, type, name, slug, contact_email, status, manufacturer_id)
             SELECT ?, 'business', ?, ?, ?, 'active', ?
             WHERE EXISTS (SELECT 1 FROM tenant_invitations WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL)
-          `).bind(businessId, businessName, slug, consumed.email, invitation.tenant_id, invitation.id, consumed.user_id));
+              AND NOT EXISTS (
+                SELECT 1 FROM memberships m JOIN tenants existing_tenant ON existing_tenant.id = m.tenant_id
+                WHERE m.user_id = ? AND m.role = 'business_owner'
+                  AND existing_tenant.type = 'business' AND existing_tenant.status = 'active'
+              )
+          `).bind(businessId, businessName, slug, consumed.email, invitation.tenant_id, invitation.id, consumed.user_id, consumed.user_id));
           statements.push(c.env.DB.prepare(`
             INSERT INTO memberships (user_id, tenant_id, role)
             SELECT ?, ?, 'business_owner'
