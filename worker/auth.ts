@@ -525,7 +525,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       if (invitation.tenant_type === 'manufacturer' && invitation.role === 'business_owner') {
         const requestedBusinessName = typeof consumed.invitation_business_name === 'string' ? consumed.invitation_business_name.trim() : '';
         const existingBusiness = await c.env.DB.prepare(`
-          SELECT t.id, t.name, t.slug, t.review_url
+          SELECT t.id, t.name, t.slug, t.review_url, t.manufacturer_id
           FROM memberships m JOIN tenants t ON t.id = m.tenant_id
     LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active'
