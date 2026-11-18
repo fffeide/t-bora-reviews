@@ -530,7 +530,10 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active'
           ORDER BY m.created_at ASC LIMIT 1
-        `).bind(consumed.user_id).first() as { id: string; name: string; slug: string; review_url: string | null } | null;
+        `).bind(consumed.user_id).first() as { id: string; name: string; slug: string; review_url: string | null; manufacturer_id: string | null } | null;
+        if (existingBusiness?.manufacturer_id && existingBusiness.manufacturer_id !== invitation.tenant_id) {
+          return jsonError(c, 409, 'BUSINESS_ALREADY_LINKED', 'Este comercio ya está vinculado a otro fabricante. Contactá a soporte para cambiar la vinculación.');
+        }
         if (!existingBusiness && (requestedBusinessName.length < 2 || requestedBusinessName.length > 120)) {
           return jsonError(c, 400, 'BUSINESS_NAME_REQUIRED', 'Ingresá el nombre del comercio para completar el alta.');
         }
@@ -564,6 +567,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
             .bind(businessId, businessName, slug, consumed.email, invitation.tenant_id));
           statements.push(c.env.DB.prepare("INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, 'business_owner')")
             .bind(consumed.user_id, businessId));
+        } else {
+          statements.push(c.env.DB.prepare("UPDATE tenants SET manufacturer_id = ? WHERE id = ? AND type = 'business' AND (manufacturer_id IS NULL OR manufacturer_id = ?)")
+            .bind(invitation.tenant_id, businessId, invitation.tenant_id));
         }
         statements.push(c.env.DB.prepare(`
           INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
