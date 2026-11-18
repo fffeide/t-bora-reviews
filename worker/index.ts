@@ -871,7 +871,7 @@ app.post('/api/business/stands', async (c) => {
   ).bind(user.tenant_id).first<{ manufacturer_id: string | null; plan: string | null }>();
   if (!business) return c.json({ error: { code: 'BUSINESS_NOT_FOUND', message: 'No encontramos el comercio activo.' } }, 404);
   const cartelManufacturer = business.manufacturer_id ? null : await c.env.DB.prepare(
-    "SELECT manufacturer_id FROM cartels WHERE business_id = ? AND manufacturer_id IS NOT NULL AND status NOT IN ('trash','replaced') ORDER BY created_at ASC LIMIT 1"
+    "SELECT manufacturer_id FROM cartels WHERE business_id = ? AND manufacturer_id IS NOT NULL ORDER BY created_at ASC LIMIT 1"
   ).bind(user.tenant_id).first<{ manufacturer_id: string }>();
   if (business.manufacturer_id || cartelManufacturer?.manufacturer_id) {
     return c.json({ error: { code: 'MANUFACTURER_SUPPLIED_CARTELS', message: 'Los nuevos carteles de tu comercio se gestionan con el fabricante que te los proporciona.' } }, 403);
