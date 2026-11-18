@@ -27,6 +27,8 @@ export interface AuthUserRow {
   review_url?: string | null;
   brand_color?: string | null;
   brand_logo?: string | null;
+  manufacturer_id?: string | null;
+  manufacturer_name?: string | null;
   tenant_status: string;
 }
 
@@ -193,10 +195,11 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
     FROM sessions s JOIN users u ON u.id = s.user_id
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
     WHERE s.id_hash = ? AND s.expires_at > datetime('now')
       AND s.active_tenant_id = m.tenant_id
       AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
@@ -209,10 +212,11 @@ async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserR
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
     FROM users u
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
     WHERE lower(u.email) = lower(?) AND u.status = 'active' AND t.status = 'active'
     ORDER BY
       CASE m.role WHEN 'platform_admin' THEN 0 WHEN 'manufacturer_admin' THEN 1 WHEN 'distributor_admin' THEN 2 WHEN 'seller_admin' THEN 3 WHEN 'business_owner' THEN 4 WHEN 'business_staff' THEN 5 ELSE 99 END,
@@ -240,6 +244,8 @@ function publicIdentity(user: AuthUserRow) {
       reviewUrl: user.review_url || undefined,
       brandColor: user.brand_color || undefined,
       brandLogo: user.brand_logo || undefined,
+      manufacturerId: user.manufacturer_id || undefined,
+      assignedManufacturerName: user.manufacturer_name || undefined,
       isDemo: false,
     },
   };
@@ -373,8 +379,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const invitedIdentity = await c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
     `).bind(user.id, invitation.tenant_id).first() as AuthUserRow | null;
     if (!invitedIdentity) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar el acceso. Pedí una nueva invitación.');
@@ -424,10 +431,12 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       if (manufacturerBusinessInvite && existing) {
         const staffMembership = await c.env.DB.prepare(`
           SELECT 1 AS found FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = ? AND m.role = 'business_staff' AND t.type = 'business' AND t.status = 'active' LIMIT 1
         `).bind(existing.id).first();
         const ownerMembership = await c.env.DB.prepare(`
           SELECT 1 AS found FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active' LIMIT 1
         `).bind(existing.id).first();
         if (staffMembership && !ownerMembership) {
@@ -518,6 +527,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         const existingBusiness = await c.env.DB.prepare(`
           SELECT t.id, t.name, t.slug, t.review_url
           FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = ? AND m.role = 'business_owner' AND t.type = 'business' AND t.status = 'active'
           ORDER BY m.created_at ASC LIMIT 1
         `).bind(consumed.user_id).first() as { id: string; name: string; slug: string; review_url: string | null } | null;
@@ -563,8 +573,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
         const businessUser = await c.env.DB.prepare(`
           SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
                  m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-                 t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.status AS tenant_status
+                 t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
           FROM users u JOIN memberships m ON m.user_id = u.id JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
         `).bind(consumed.user_id, businessId).first() as AuthUserRow | null;
         if (!businessUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar el comercio. Pedí un nuevo enlace al fabricante.');
@@ -591,6 +602,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
                t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
         FROM users u JOIN memberships m ON m.user_id = u.id
         JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
         WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active' AND t.status = 'active'
       `).bind(consumed.user_id, invitation.tenant_id).first() as AuthUserRow | null;
       if (!invitedUser) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
@@ -641,6 +653,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       FROM sessions s JOIN users u ON u.id = s.user_id
       JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE s.id_hash = ? AND s.expires_at > datetime('now')
         AND s.active_tenant_id = m.tenant_id
         AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
@@ -657,6 +670,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const rows = await c.env.DB.prepare(`
       SELECT t.id, t.type, t.name, t.slug, m.role
       FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE m.user_id = ? AND t.status = 'active'
       ORDER BY t.name COLLATE NOCASE ASC, t.id ASC
     `).bind(user.id).all();
@@ -703,6 +717,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
              t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
       FROM users u JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
     `).bind(current.id, tenantId).first() as AuthUserRow | null;
     if (!created) return jsonError(c, 500, 'TENANT_CREATION_FAILED', 'No pudimos abrir el nuevo espacio.');
@@ -721,6 +736,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
       WHERE id_hash = ? AND user_id = ? AND expires_at > datetime('now')
         AND EXISTS (
           SELECT 1 FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
           WHERE m.user_id = sessions.user_id AND m.tenant_id = ? AND t.status = 'active'
         )
       RETURNING user_id
@@ -732,6 +748,7 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
              t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
       FROM users u JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
+    LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE u.id = ? AND m.tenant_id = ? AND u.status = 'active'
         AND u.email_verified_at IS NOT NULL AND t.status = 'active'
     `).bind(result.user_id, tenantId).first() as AuthUserRow | null;
