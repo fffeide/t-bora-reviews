@@ -8,7 +8,7 @@
 
 ### 0. Preparación y decisiones que bloquean el MVP
 
-- [ ] **B0.1 — Confirmar el entorno de trabajo.** Identificar rama, commit, estado del PR y diferencias entre producción y preview. No desplegar ni tocar recursos de producción durante QA.
+- [x] **B0.1 — Confirmar el entorno de trabajo.** Identificar rama, commit, estado del PR y diferencias entre producción y preview. No desplegar ni tocar recursos de producción durante QA.
 - [ ] **B0.2 — Cerrar el alcance comercial mínimo.** Definir límites por cantidad de clientes para los planes de fabricantes y funciones incluidas en cada uno.
 - [ ] **B0.3 — Cerrar el plan gratuito y Premium de comercios.** Definir qué funciones son gratuitas y cuáles requieren Premium; no activar cobros hasta tenerlo definido.
 - [ ] **B0.4 — Definir reglas de carteles y retención.** Resolver duración de recuperación, papelera, reemplazos y qué ve el cliente cuando el cartel está sin reclamar, retirado o recuperado.
@@ -19,7 +19,7 @@
 
 ### 1. Base, autenticación y acceso
 
-- [ ] **B1.1 — Verificar registro y verificación de correo.** Probar entrega real, código correcto, vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
+- [ ] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Quedan pendientes vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
 - [ ] **B1.2 — Verificar inicio y cierre de sesión.** Probar sesiones, cookies, expiración, revocación y recuperación de acceso.
 - [ ] **B1.3 — Verificar espacios de trabajo, tipos de cuenta y roles.** Probar alta directa de fabricante, alta directa de comercio independiente, alta/reclamo desde invitación de fabricante y acceso administrativo asignado internamente. Confirmar que el sistema no presuponga fabricante para todo comercio.
 - [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** Adaptar acciones y mensajes al contexto real del comercio sin mostrar etiquetas internas; eliminar estados vacíos que ordenen pedir un enlace a un fabricante cuando no existe esa relación.
@@ -58,7 +58,7 @@
 - [ ] **B5.1 — Completar pruebas de aislamiento multi-tenant.** Cubrir carteles, fabricantes, personal, reportes, alertas, integraciones y administración.
 - [ ] **B5.2 — Endurecer accesos sensibles.** Resolver MFA para administración, rate limiting de borde/anti-bot y política CSP compatible con los recursos reales.
 - [ ] **B5.3 — Completar auditoría y privacidad.** Registrar acciones sensibles y verificar exportación/eliminación, retención y minimización de datos.
-- [ ] **B5.4 — Ejecutar controles automáticos.** Pasar lint, typecheck, build, CodeQL y pruebas disponibles; corregir todos los bloqueantes.
+- [x] **B5.4 — Ejecutar controles automáticos.** Pasar lint, typecheck, build, CodeQL y pruebas disponibles; corregir todos los bloqueantes.
 - [ ] **B5.5 — Ejecutar QA E2E en staging.** Completar los recorridos del PRD con cuentas y datos de prueba reales, sin marcar como aprobada una prueba no ejecutada.
 - [ ] **B5.6 — Preparar producción con rollback.** Configurar D1, KV, Assets, secretos, correo y migraciones; hacer backup y plan de reversión antes de cualquier despliegue.
 - [ ] **B5.7 — Revisar documentación legal y textos comerciales.** Corregir promesas de precios, cobros, SLA y funciones que todavía no estén operativas.
@@ -73,15 +73,25 @@
 
 ## En curso
 
-- Ninguna tarea. La clasificación interna de cuentas y sus recorridos quedó documentada y aprobada; no se inicia implementación hasta aprobar el sprint correspondiente.
+**Sprint 2 — Alta independiente y creación de carteles**
+- [ ] **B1.3 — Verificar espacios de trabajo, tipos de cuenta y roles.** Confirmar el origen de la cuenta y la relación con fabricante desde datos confiables del backend.
+- [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** El panel debe mostrar acciones útiles según exista o no fabricante asociado, sin exponer etiquetas internas ni asumir que todos los comercios esperan una invitación.
+- [ ] **B2.1 — Validar creación de carteles propios.** Habilitar y validar la creación desde el panel real para comercios sin fabricante asociado.
+- [ ] **B2.9 — Generar recurso imprimible del cartel propio.** Previsualizar y descargar el QR del cartel propio en formato apto para impresión.
 
 ## Terminado
 
 - [x] **D0 — PRD aprobado.** Alcance, usuarios, reglas principales, exclusiones y criterios de aceptación documentados en `PRD.md`.
 - [x] **D1 — Revisión inicial del repositorio.** Identificada la arquitectura React/Vite + Cloudflare Worker + D1/KV, las migraciones y las áreas principales de producto.
 - [x] **D2 — Inventario inicial de implementación y riesgos.** Revisados el documento de auditoría, el checklist QA, el plan de Reviews, tipos de frontend y rutas principales del Worker. Este inventario no equivale a QA aprobado.
+- [x] **D3 — Actualización de alcance aprobada.** Documentados los cuatro tipos internos de cuenta, los recorridos de invitación y alta directa, y la creación de carteles propios imprimibles.
 
 ---
+
+### Sprint 1 — Cierre
+- [x] **B0.1 — Entorno de trabajo diagnosticado.** Rama, commit, PR abierto y automatización de despliegue identificados; no se confirmó un staging aislado.
+- [x] **B5.4 — Controles automáticos disponibles.** Build/typecheck/smoke tests y CodeQL finalizaron correctamente en el último commit verificado. El script `lint` del proyecto ejecuta TypeScript; no hay un ESLint separado.
+- [ ] **B1.1 — Casos límite de OTP.** El recorrido principal fue probado por el usuario; los casos de vencimiento, reutilización y agotamiento de intentos siguen pendientes.
 
 ## Límite del MVP
 
