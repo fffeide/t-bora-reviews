@@ -1,6 +1,6 @@
 # Backlog — Tábora Reviews
 
-**Estado:** aprobado — actualización de alcance pendiente de aprobación  
+**Estado:** aprobado  
 **Fuente de producto:** `PRD.md` aprobado  
 **Regla:** este backlog ordena el MVP. Que una función exista parcialmente en el código no significa que esté terminada: debe superar sus pruebas en staging.
 
@@ -22,7 +22,7 @@
 - [ ] **B1.1 — Verificar registro y verificación de correo.** Probar entrega real, código correcto, vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
 - [ ] **B1.2 — Verificar inicio y cierre de sesión.** Probar sesiones, cookies, expiración, revocación y recuperación de acceso.
 - [ ] **B1.3 — Verificar espacios de trabajo, tipos de cuenta y roles.** Probar alta directa de fabricante, alta directa de comercio independiente, alta/reclamo desde invitación de fabricante y acceso administrativo asignado internamente. Confirmar que el sistema no presuponga fabricante para todo comercio.
-- [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** Mostrar acciones y mensajes adecuados al comercio independiente o vinculado; eliminar estados vacíos que ordenen pedir un enlace a un fabricante cuando no existe esa relación.
+- [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** Adaptar acciones y mensajes al contexto real del comercio sin mostrar etiquetas internas; eliminar estados vacíos que ordenen pedir un enlace a un fabricante cuando no existe esa relación.
 - [ ] **B1.4 — Completar la matriz de permisos.** Probar endpoints de comercio, fabricante y administración, incluyendo intentos de acceso cruzado entre organizaciones.
 - [ ] **B1.5 — Corregir mensajes y estados de error.** Distinguir claramente entre falta de datos, módulo no disponible, error de conexión y falta de permisos.
 
@@ -73,7 +73,7 @@
 
 ## En curso
 
-- Ninguna tarea. La actualización de alcance de cuatro tipos de cuenta está documentada en esta rama y queda pendiente de revisión/aprobación; no se inicia implementación hasta aprobarla.
+- Ninguna tarea. La clasificación interna de cuentas y sus recorridos quedó documentada y aprobada; no se inicia implementación hasta aprobar el sprint correspondiente.
 
 ## Terminado
 
