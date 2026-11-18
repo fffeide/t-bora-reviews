@@ -655,11 +655,11 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     const row = await (c.env.DB.prepare(`
       SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
       FROM sessions s JOIN users u ON u.id = s.user_id
       JOIN memberships m ON m.user_id = u.id
       JOIN tenants t ON t.id = m.tenant_id
-
+      LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE s.id_hash = ? AND s.expires_at > datetime('now')
         AND s.active_tenant_id = m.tenant_id
         AND u.status = 'active' AND u.email_verified_at IS NOT NULL AND t.status = 'active'
