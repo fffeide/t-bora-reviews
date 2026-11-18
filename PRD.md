@@ -1,5 +1,5 @@
 # PRD — Tábora Reviews
-**Estado:** aprobado — actualización de alcance pendiente de aprobación  
+**Estado:** aprobado  
 **Repositorio:** `fffeide/t-bora-reviews`
 
 ## 1. Producto y objetivo
@@ -26,7 +26,7 @@ Tábora Reviews se limita a reputación y captación de reseñas. No incluye el 
 - Puede recuperar carteles retirados. La recuperación conserva el identificador y la URL originales.
 
 ### Comercio
-Hay dos modalidades de comercio, con el mismo núcleo de funciones y permisos comerciales, pero con distinto origen y administración de carteles:
+Internamente, un comercio puede tener o no una relación con un fabricante. Esta distinción es de sistema y no debe presentarse como una categoría o etiqueta al usuario. Ambos tienen el mismo núcleo de funciones y permisos comerciales, con distinto origen y administración de carteles:
 
 - **Comercio vinculado a fabricante:** llega mediante una invitación/enlace de un fabricante, reclama el cartel que le fue asignado y queda asociado a ese fabricante. Puede administrar el destino de Google, sus carteles, estadísticas de escaneos, reportes, alertas y equipo. El fabricante solo ve información operativa de sus propios carteles/clientes, nunca la analítica privada del comercio.
 - **Comercio independiente:** se registra directamente en Tábora, sin necesitar invitación ni fabricante. Puede crear su propio cartel desde el panel, generar/descargar el recurso QR listo para imprimir y administrar el destino de Google, estadísticas, reportes, alertas y equipo. No debe aparecer como pendiente de vinculación ni recibir mensajes que le indiquen que un fabricante debe enviarle un enlace.
@@ -54,9 +54,11 @@ Tábora Reviews distingue cuatro tipos de cuenta/experiencia:
 3. **Comercio vinculado a fabricante:** se registra o inicia sesión desde una invitación/enlace válido y, tras aceptar y reclamar el cartel, queda vinculado al fabricante correspondiente.
 4. **Comercio independiente:** se registra directamente como comercio, sin fabricante. Puede crear su propio cartel desde el panel.
 
-El registro debe identificar el recorrido de origen sin adivinar ni forzar una relación comercial. Una invitación válida aporta el contexto del fabricante y del cartel; un registro directo ofrece la opción de comercio independiente o fabricante. La cuenta de administración no aparece como opción pública.
+Estas cuatro categorías son una clasificación **interna del sistema**, utilizada para permisos, relaciones, facturación y lógica de negocio. No son etiquetas que deban mostrarse al usuario ni nombres de planes o niveles visibles.
 
-La modalidad de comercio (independiente o vinculado) debe quedar explícita en los datos de la cuenta y reflejarse en el panel, permisos, textos y acciones disponibles. No debe inferirse únicamente por la existencia de un cartel.
+El registro debe identificar el recorrido de origen sin adivinar ni forzar una relación comercial. Una invitación válida aporta internamente el contexto del fabricante y del cartel; un registro directo crea un comercio sin fabricante asociado. Quien se registra como fabricante inicia el alta de su organización. La cuenta de administración no aparece como opción pública.
+
+La interfaz debe hablar naturalmente de las tareas que la persona puede realizar (por ejemplo, crear un cartel, administrar un comercio o gestionar clientes), sin mostrarle rótulos como «comercio independiente» o «comercio vinculado». La relación con un fabricante se muestra solo cuando sea relevante para una acción concreta, como aceptar una invitación o consultar quién suministró un cartel. La ausencia de fabricante no debe presentarse como un problema.
 
 ## 4. Reglas centrales y casos límite
 
