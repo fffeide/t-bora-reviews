@@ -119,7 +119,7 @@ export const CartelesView: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await api.createCartel({
+      const createdCartel = await api.createCartel({
         businessId,
         name: newName,
         locationDescription: newLocation,
@@ -128,6 +128,7 @@ export const CartelesView: React.FC = () => {
 
       success('Cartel creado con éxito', `El cartel "${newName}" ya está listo para imprimir y usar.`);
       setIsCreateSheetOpen(false);
+      setQuickQrCartel(createdCartel);
       setNewName('');
       setNewLocation('');
       refetch();
@@ -380,8 +381,8 @@ export const CartelesView: React.FC = () => {
               ? 'Los carteles eliminados permanecen aquí por 30 días.'
               : 'Creá tu primer cartel para empezar a recibir reseñas de tus clientes.'
           }
-          actionLabel={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : 'Crear cartel ahora'}
-          onAction={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : () => setIsCreateSheetOpen(true)}
+          actionLabel={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : isAssociatedWithManufacturer ? 'Solicitar cartel' : 'Crear cartel ahora'}
+          onAction={!canManageCartels || searchQuery || selectedFilter === 'trash' ? undefined : () => isAssociatedWithManufacturer ? setIsRequestModalOpen(true) : setIsCreateSheetOpen(true)}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -512,7 +513,7 @@ export const CartelesView: React.FC = () => {
         >
           <div className="space-y-4 text-center py-2">
             <div className="p-4 bg-white rounded-xl shadow-xs border border-slate-200 inline-block">
-              <QRPreview url={getQrUrl(quickQrCartel.shortCode)} size={160} />
+              <QRPreview url={getQrUrl(quickQrCartel.shortCode)} size={220} shortCode={quickQrCartel.shortCode} cartelName={quickQrCartel.name} />
             </div>
 
             <div className="text-micro text-[var(--text-muted)] space-y-1">
@@ -521,21 +522,6 @@ export const CartelesView: React.FC = () => {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const targetShort = getShortUrl(quickQrCartel.shortCode);
-                  const link = document.createElement('a');
-                  link.download = `QR-${quickQrCartel.shortCode}.png`;
-                  link.href = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(targetShort)}`;
-                  link.click();
-                  success('Descarga lista', 'QR en alta resolución descargado.');
-                }}
-                icon={<Download className="w-3.5 h-3.5" />}
-              >
-                Descargar PNG
-              </Button>
               <Button variant="ghost" size="sm" onClick={() => setQuickQrCartel(null)}>
                 Cerrar
               </Button>
