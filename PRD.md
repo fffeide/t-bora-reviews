@@ -1,5 +1,5 @@
 # PRD — Tábora Reviews
-**Estado:** borrador para aprobación  
+**Estado:** aprobado — actualización de alcance pendiente de aprobación  
 **Repositorio:** `fffeide/t-bora-reviews`
 
 ## 1. Producto y objetivo
@@ -26,8 +26,14 @@ Tábora Reviews se limita a reputación y captación de reseñas. No incluye el 
 - Puede recuperar carteles retirados. La recuperación conserva el identificador y la URL originales.
 
 ### Comercio
-- Puede reclamar un cartel recibido de un fabricante o crear sus propios carteles si es independiente.
-- Administra el destino de Google, carteles, estadísticas de escaneos, reportes, alertas y equipo.
+Hay dos modalidades de comercio, con el mismo núcleo de funciones y permisos comerciales, pero con distinto origen y administración de carteles:
+
+- **Comercio vinculado a fabricante:** llega mediante una invitación/enlace de un fabricante, reclama el cartel que le fue asignado y queda asociado a ese fabricante. Puede administrar el destino de Google, sus carteles, estadísticas de escaneos, reportes, alertas y equipo. El fabricante solo ve información operativa de sus propios carteles/clientes, nunca la analítica privada del comercio.
+- **Comercio independiente:** se registra directamente en Tábora, sin necesitar invitación ni fabricante. Puede crear su propio cartel desde el panel, generar/descargar el recurso QR listo para imprimir y administrar el destino de Google, estadísticas, reportes, alertas y equipo. No debe aparecer como pendiente de vinculación ni recibir mensajes que le indiquen que un fabricante debe enviarle un enlace.
+
+Ambas modalidades pueden coexistir en la plataforma. La ausencia de fabricante es un estado válido, no un error ni una cuenta incompleta.
+
+Todos los comercios administran el destino de Google, carteles, estadísticas de escaneos, reportes, alertas y equipo.
 - Puede conectar Google Business Profile para consultar datos disponibles de la ficha y sus reseñas.
 - Puede pausar, retirar, recuperar o reemplazar carteles conforme a las reglas del producto.
 - Tiene propietario principal y equipo con roles predefinidos; el propietario puede invitar, quitar integrantes y transferir la propiedad.
@@ -39,7 +45,20 @@ Tábora Reviews se limita a reputación y captación de reseñas. No incluye el 
 - Puede suspender cuentas, usuarios o carteles por abuso, fraude o incumplimiento. Las suspensiones deben poder apelarse.
 - Toda acción administrativa relevante queda registrada con actor, acción, entidad y fecha/hora.
 
-## 3. Reglas centrales y casos límite
+## 3. Tipos de cuenta y alta
+
+Tábora Reviews distingue cuatro tipos de cuenta/experiencia:
+
+1. **Administración de Tábora:** rol interno de plataforma, asignado únicamente por un mecanismo administrativo seguro; nunca se obtiene por el registro público.
+2. **Fabricante:** se registra como fabricante y crea su organización/espacio de trabajo.
+3. **Comercio vinculado a fabricante:** se registra o inicia sesión desde una invitación/enlace válido y, tras aceptar y reclamar el cartel, queda vinculado al fabricante correspondiente.
+4. **Comercio independiente:** se registra directamente como comercio, sin fabricante. Puede crear su propio cartel desde el panel.
+
+El registro debe identificar el recorrido de origen sin adivinar ni forzar una relación comercial. Una invitación válida aporta el contexto del fabricante y del cartel; un registro directo ofrece la opción de comercio independiente o fabricante. La cuenta de administración no aparece como opción pública.
+
+La modalidad de comercio (independiente o vinculado) debe quedar explícita en los datos de la cuenta y reflejarse en el panel, permisos, textos y acciones disponibles. No debe inferirse únicamente por la existencia de un cartel.
+
+## 4. Reglas centrales y casos límite
 
 - **URL permanente:** cada cartel tiene una URL/identificador estable. Cambiar el destino de Google no cambia el QR/NFC.
 - **Estados:** sin reclamar, reclamado/configurado, activo, retirado y recuperado deben tener comportamientos claros. Un cartel retirado muestra un estado desactivado; al recuperarlo vuelve a funcionar con su configuración previa.
@@ -55,7 +74,7 @@ Tábora Reviews se limita a reputación y captación de reseñas. No incluye el 
 - **Sin review gating:** no se filtra quién puede publicar reseñas en Google según su satisfacción. Tábora no debe bloquear ni desalentar reseñas negativas.
 - **Suscripciones:** Mercado Pago es la pasarela prevista. Cancelaciones y bajas se aplican al final del período contratado. Los cambios de plan, cobros fallidos, renovaciones y comprobantes deben reflejar únicamente estados confirmados por la integración real.
 
-## 4. Planes y modelo comercial
+## 5. Planes y modelo comercial
 
 ### Fabricantes
 Se prevén tres niveles con precios de referencia:
@@ -71,7 +90,7 @@ Los planes inferiores se limitarán por cantidad de **clientes**, no por cantida
 
 Los beneficios exactos para comercios independientes y asociados a fabricantes, así como cualquier reparto de ingresos entre fabricante y Tábora, quedan pendientes. La referencia previa de $2.000 para fabricante y $999 para Tábora no se considera aprobada.
 
-## 5. Por ahora no
+## 6. Por ahora no
 
 - Sistema propio de reseñas dentro de Tábora.
 - Responder reseñas de Google desde Tábora.
@@ -82,23 +101,24 @@ Los beneficios exactos para comercios independientes y asociados a fabricantes, 
 - Automatización de dominios propios de fabricantes y escritura NFC directa desde navegador, salvo que se prioricen expresamente después del MVP.
 - Mercado Tábora / marketplace mayorista: fuera del producto Tábora Reviews.
 
-## 6. Cómo sé que está lista
+## 7. Cómo sé que está lista
 
 El MVP se considerará listo cuando se puedan probar, como mínimo, estos recorridos de punta a punta:
 
 1. Un fabricante se registra, crea su organización, invita a un integrante y administra clientes y carteles.
-2. Un fabricante entrega un cartel; el comercio lo reclama y lo ve en su panel.
-3. Un comercio independiente crea su cartel propio dentro del límite de su plan.
-4. Un QR y un NFC válidos redirigen directamente a Google; cambiar el destino no cambia la URL corta.
-5. Los escaneos QR/NFC se registran y se reflejan en estadísticas sin presentarse como reseñas confirmadas.
-6. Retirar, recuperar y reemplazar carteles respeta identidad, historial, permisos y reglas de retención.
-7. Un comercio conecta y desconecta Google Business Profile, selecciona una ubicación y ve solo datos disponibles y autorizados.
-8. Un usuario de un comercio no puede consultar datos de otro comercio; un fabricante no puede consultar analítica privada.
-9. Administración puede consultar, suspender y restaurar sin actuar como el usuario; las acciones quedan auditadas.
-10. Una baja de plan no borra datos ni interrumpe carteles y los cambios se aplican en la fecha acordada.
-11. Los errores de red, permisos, Google, pagos y sesiones muestran estados comprensibles y no exponen credenciales ni datos privados.
+2. Un comercio vinculado llega mediante una invitación válida, reclama el cartel y queda asociado al fabricante correcto.
+3. Un comercio independiente se registra directamente, sin fabricante, y no recibe mensajes ni bloqueos que presupongan una invitación.
+4. Un comercio independiente crea un cartel propio, genera su QR y descarga un archivo listo para imprimir dentro del límite de su plan.
+5. Un QR y un NFC válidos redirigen directamente a Google; cambiar el destino no cambia la URL corta.
+6. Los escaneos QR/NFC se registran y se reflejan en estadísticas sin presentarse como reseñas confirmadas.
+7. Retirar, recuperar y reemplazar carteles respeta identidad, historial, permisos y reglas de retención.
+8. Un comercio conecta y desconecta Google Business Profile, selecciona una ubicación y ve solo datos disponibles y autorizados.
+9. Un usuario de un comercio no puede consultar datos de otro comercio; un fabricante no puede consultar analítica privada.
+10. Administración puede consultar, suspender y restaurar sin actuar como el usuario; las acciones quedan auditadas.
+11. Una baja de plan no borra datos ni interrumpe carteles y los cambios se aplican en la fecha acordada.
+12. Los errores de red, permisos, Google, pagos y sesiones muestran estados comprensibles y no exponen credenciales ni datos privados.
 
-## 7. Decisiones abiertas que bloquean el cierre del alcance
+## 8. Decisiones abiertas que bloquean el cierre del alcance
 
 - Límites y funciones de los planes de fabricantes de $14.999 y $24.999; resolver la contradicción con el cupo de carteles que hoy aparece en el código.
 - Beneficios finales del premium de comercios y diferencias entre comercios independientes y asociados a fabricantes.
