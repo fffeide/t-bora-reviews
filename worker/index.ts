@@ -644,24 +644,60 @@ app.post('/api/manufacturer/business-invitations/:token/accept', async (c) => {
   if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos preparar el nuevo cartel. Pedí otro enlace.' } }, 503);
   const business = await c.env.DB.prepare('SELECT review_url, manufacturer_id FROM tenants WHERE id = ? AND type = \'business\'').bind(user.tenant_id).first<any>();
   if (!business) return c.json({ error: { code: 'BUSINESS_NOT_FOUND', message: 'No encontramos el comercio asociado a esta cuenta.' } }, 404);
-  if (business.manufacturer_id && business.manufacturer_id !== invitation.manufacturer_id) {
+  const conflictingCartel = await c.env.DB.prepare(
+    "SELECT 1 AS found FROM cartels WHERE business_id = ? AND manufacturer_id IS NOT NULL AND manufacturer_id != ? LIMIT 1"
+  ).bind(user.tenant_id, invitation.manufacturer_id).first();
+  if ((business.manufacturer_id && business.manufacturer_id !== invitation.manufacturer_id) || conflictingCartel) {
     return c.json({ error: { code: 'BUSINESS_ALREADY_LINKED', message: 'Este comercio ya está vinculado a otro fabricante. Contactá a soporte para cambiar la vinculación.' } }, 409);
   }
-  const consumed = await c.env.DB.prepare(
-    "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now') RETURNING id"
-  ).bind(user.id, invitation.id).first();
-  if (!consumed) return c.json({ error: { code: 'INVITATION_USED', message: 'El enlace ya fue utilizado.' } }, 409);
   const cartelId = crypto.randomUUID();
   const previousDestination = await c.env.DB.prepare("SELECT target_url FROM cartels WHERE business_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").bind(user.tenant_id).first<any>();
   const destination = business.review_url || previousDestination?.target_url || 'https://www.google.com/maps';
-  await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE tenants SET manufacturer_id = ? WHERE id = ? AND type = 'business' AND (manufacturer_id IS NULL OR manufacturer_id = ?)")
-      .bind(invitation.manufacturer_id, user.tenant_id, invitation.manufacturer_id),
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(
+      "UPDATE tenant_invitations SET used_at = datetime('now'), used_by_user_id = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > datetime('now')"
+    ).bind(user.id, invitation.id),
+    c.env.DB.prepare(`
+      UPDATE tenants
+      SET manufacturer_id = ?
+      WHERE id = ? AND type = 'business'
+        AND (manufacturer_id IS NULL OR manufacturer_id = ?)
+        AND NOT EXISTS (
+          SELECT 1 FROM cartels
+          WHERE business_id = tenants.id
+            AND manufacturer_id IS NOT NULL
+            AND manufacturer_id != ?
+        )
+        AND EXISTS (
+          SELECT 1 FROM tenant_invitations
+          WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL
+        )
+    `).bind(invitation.manufacturer_id, user.tenant_id, invitation.manufacturer_id, invitation.manufacturer_id, invitation.id, user.id),
     c.env.DB.prepare(`
       INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id)
-      VALUES (?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?)
-    `).bind(cartelId, user.tenant_id, user.tenant_id, invitation.manufacturer_id, shortCode, destination, cartelId),
+      SELECT ?, ?, ?, ?, ?, 'Cartel nuevo', '', ?, 'active', 1, 1, ?
+      WHERE EXISTS (
+        SELECT 1 FROM tenants
+        WHERE id = ? AND manufacturer_id = ?
+      )
+      AND EXISTS (
+        SELECT 1 FROM tenant_invitations
+        WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL
+      )
+    `).bind(cartelId, user.tenant_id, user.tenant_id, invitation.manufacturer_id, shortCode, destination, cartelId, user.tenant_id, invitation.manufacturer_id, invitation.id, user.id),
   ]);
+  const invitationConsumed = Number((results[0] as any)?.meta?.changes || 0) === 1;
+  const manufacturerLinked = Number((results[1] as any)?.meta?.changes || 0) === 1;
+  const cartelCreated = Number((results[2] as any)?.meta?.changes || 0) === 1;
+  if (!invitationConsumed) {
+    return c.json({ error: { code: 'INVITATION_USED', message: 'El enlace ya fue utilizado.' } }, 409);
+  }
+  if (!manufacturerLinked || !cartelCreated) {
+    await c.env.DB.prepare(
+      "UPDATE tenant_invitations SET used_at = NULL, used_by_user_id = NULL WHERE id = ? AND used_by_user_id = ? AND used_at IS NOT NULL"
+    ).bind(invitation.id, user.id).run();
+    return c.json({ error: { code: 'BUSINESS_ALREADY_LINKED', message: 'El comercio quedó vinculado a otro fabricante antes de aceptar esta invitación. No se aplicaron cambios.' } }, 409);
+  }
   const row = await c.env.DB.prepare('SELECT * FROM cartels WHERE id = ?').bind(cartelId).first<any>();
   return c.json({ success: true, manufacturerName: invitation.manufacturer_name, cartel: mapCartel(row) }, 201, { 'Cache-Control': 'no-store' });
 });
