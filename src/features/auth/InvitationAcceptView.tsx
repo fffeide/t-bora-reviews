@@ -53,7 +53,7 @@ export const InvitationAcceptView: React.FC = () => {
     event.preventDefault();
     setError('');
     const cleanEmail = email.trim().toLowerCase();
-    if (name.trim().length < 2 || (isManufacturerCartelInvite && businessName.trim().length < 2) || !/^\\S+@\\S+\\.\\S+$/.test(cleanEmail)) {
+    if (name.trim().length < 2 || (isManufacturerCartelInvite && businessName.trim().length < 2) || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       setError('Revisá tu nombre, el nombre del comercio y el correo.');
       return;
     }
@@ -112,7 +112,7 @@ export const InvitationAcceptView: React.FC = () => {
   const acceptInvitation = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    if (!/^\\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(code)) {
       setError('Ingresá los seis números que recibiste.');
       return;
     }
@@ -153,8 +153,8 @@ export const InvitationAcceptView: React.FC = () => {
     <AuthShell>
       <section className="bx" aria-labelledby="invitation-title">
         <div>
-          <h1 id="invitation-title">Vinculá tu nuevo cartel</h1>
-          <p className="sb">Un enlace único conecta el cartel con tu comercio y con el fabricante que te lo entregó.</p>
+          <h1 id="invitation-title">Activá tu comercio</h1>
+          <p className="sb">Completá tus datos y verificá tu correo para crear tu cuenta y vincular tu comercio con este fabricante.</p>
         </div>
         {loadingInvitation ? <p className="hp">Verificando enlace…</p> : invitation ? <>
           <div className="auth-notice">
@@ -192,7 +192,7 @@ export const InvitationAcceptView: React.FC = () => {
             </form>
           ) : (
             <form onSubmit={acceptInvitation} className="field">
-              <div><label htmlFor="invite-code">Código de 6 dígitos</label><input id="invite-code" className="m otp-input" value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required placeholder="000000"/><p className="hp">Código enviado a {email}. Vence en 10 minutos.</p></div>
+              <div><label htmlFor="invite-code">Código de 6 dígitos</label><input id="invite-code" className="m otp-input" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required placeholder="000000"/><p className="hp">Código enviado a {email}. Vence en 10 minutos.</p></div>
               <button className="btn p" type="submit" disabled={submitting || code.length!==6}>{submitting ? 'Verificando…' : <>Verificar y vincular <ArrowRight size={17}/></>}</button>
               <div className="acts auth-actions-between">
                 <button className="btn s" type="button" disabled={submitting} onClick={()=>{setCodeSent(false);setCode('');}}>Cambiar datos</button>
