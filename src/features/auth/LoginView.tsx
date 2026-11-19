@@ -10,6 +10,7 @@ export const LoginView: React.FC = () => {
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const magicLinkToken = params.get('token');
   const [step, setStep] = useState<'email' | 'code'>(params.get('registered') === '1' ? 'code' : 'email');
   const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState('');
