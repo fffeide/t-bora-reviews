@@ -6,22 +6,46 @@ import { useToast } from '../../components/ui/Toast';
 import { AuthShell } from '../../components/layout/AuthShell';
 
 export const LoginView: React.FC = () => {
-  const { user, isAuthenticated, requestEmailCode, verifyEmailCode } = useAuth();
+  const { user, isAuthenticated, requestEmailCode, verifyEmailCode, verifyMagicLink } = useAuth();
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [step, setStep] = useState<'email' | 'code'>(params.get('registered') === '1' ? 'code' : 'email');
   const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(magicLinkToken));
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isAuthenticated || !user || loading) return;
+    if (magicLinkToken || !isAuthenticated || !user || loading) return;
     if (user.role === 'platform_admin') navigate('/admin', { replace: true });
     else if (['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user.role)) navigate('/fabricante', { replace: true });
     else navigate('/resumen', { replace: true });
-  }, [isAuthenticated, user, loading, navigate]);
+  }, [isAuthenticated, user, loading, navigate, magicLinkToken]);
+
+  useEffect(() => {
+    if (!magicLinkToken) return;
+    let active = true;
+    const activateAccount = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        await verifyMagicLink(magicLinkToken);
+        if (!active) return;
+        success('Cuenta activada', 'Tu correo quedó verificado y ya podés entrar al panel del comercio.');
+        navigate('/panel', { replace: true });
+      } catch (err) {
+        if (!active) return;
+        const message = err instanceof Error ? err.message : 'El enlace de acceso venció o ya fue utilizado.';
+        setError(message);
+        toastError('No pudimos activar tu cuenta', message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void activateAccount();
+    return () => { active = false; };
+  }, [magicLinkToken]);
 
   const handleSendCode = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
@@ -68,14 +92,14 @@ export const LoginView: React.FC = () => {
     <AuthShell>
       <section className="bx" aria-labelledby="login-title">
         <div>
-          <h1 id="login-title">{step === 'email' ? 'Ingresá a tu panel' : 'Revisá tu correo'}</h1>
-          <p className="sb">{step === 'email' ? 'Sin contraseñas. Te mandamos un código único de 6 dígitos por correo.' : <>Te mandamos un código de 6 números a <b>{email}</b>. Vence en 10 minutos.</>}</p>
+          <h1 id="login-title">{magicLinkToken && loading ? 'Activando tu cuenta…' : step === 'email' ? 'Ingresá a tu panel' : 'Revisá tu correo'}</h1>
+          <p className="sb">{magicLinkToken && loading ? 'Estamos verificando tu enlace seguro. No cierres esta ventana.' : step === 'email' ? 'Sin contraseñas. Te mandamos un código único de 6 dígitos por correo.' : <>Te mandamos un código de 6 números a <b>{email}</b>. Vence en 10 minutos.</>}</p>
         </div>
         <div className="form">
           {params.get('existing') === '1' && <div className="auth-notice" role="status">Ya existe una cuenta con este correo. Ingresá desde acá para continuar.</div>}
           {params.get('registered') === '1' && <div className="auth-success" role="status">Tu cuenta fue creada. Verificá el correo para activar el acceso.</div>}
           {error && <div className="auth-error" role="alert">{error}</div>}
-          {step === 'email' ? (
+          {magicLinkToken && loading ? <p className="hp" role="status">Validando el enlace de invitación…</p> : step === 'email' ? (
             <form className="field" onSubmit={handleSendCode}>
               <div><label htmlFor="le1">Tu correo electrónico</label><input id="le1" type="email" autoComplete="email" required placeholder="nombre@comercio.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
               <button className="btn p" type="submit" disabled={loading}>{loading ? 'Enviando código...' : <>Recibir código de 6 dígitos <ArrowRight size={17}/></>}</button>
