@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
@@ -16,6 +16,7 @@ export const LoginView: React.FC = () => {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(Boolean(magicLinkToken));
   const [error, setError] = useState('');
+  const magicLinkAttempted = useRef<string | null>(null);
 
   useEffect(() => {
     if (magicLinkToken || !isAuthenticated || !user || loading) return;
@@ -25,28 +26,28 @@ export const LoginView: React.FC = () => {
   }, [isAuthenticated, user, loading, navigate, magicLinkToken]);
 
   useEffect(() => {
-    if (!magicLinkToken) return;
-    let active = true;
+    if (!magicLinkToken || magicLinkAttempted.current === magicLinkToken) return;
+    // El token es de un solo uso. El ref evita consumirlo dos veces cuando
+    // React StrictMode repite los efectos durante el montaje en desarrollo.
+    magicLinkAttempted.current = magicLinkToken;
+
     const activateAccount = async () => {
       setLoading(true);
       setError('');
       try {
         await verifyMagicLink(magicLinkToken);
-        if (!active) return;
         success('Cuenta activada', 'Tu correo quedó verificado y ya podés entrar al panel del comercio.');
         navigate('/panel', { replace: true });
       } catch (err) {
-        if (!active) return;
         const message = err instanceof Error ? err.message : 'El enlace de acceso venció o ya fue utilizado.';
         setError(message);
         toastError('No pudimos activar tu cuenta', message);
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
       }
     };
     void activateAccount();
-    return () => { active = false; };
-  }, [magicLinkToken]);
+  }, [magicLinkToken, verifyMagicLink, success, navigate, toastError]);
 
   const handleSendCode = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
