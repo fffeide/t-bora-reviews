@@ -85,7 +85,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const requestEmailCode = async (email: string, options?: { invitationToken?: string; name?: string }) => {
+  const requestEmailCode = async (email: string, options?: { invitationToken?: string; name?: string; businessName?: string }) => {
     const res = await api.requestEmailCode(email, options);
     return { message: res.message };
   };
