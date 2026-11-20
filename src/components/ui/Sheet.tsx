@@ -121,8 +121,8 @@ export const Sheet: React.FC<SheetProps> = ({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.7, 0, 0.84, 0] } }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={onClose}
             className="fixed inset-0 aurora-modal-scrim"
           />
@@ -135,8 +135,8 @@ export const Sheet: React.FC<SheetProps> = ({
               y: dragY > 0 ? dragY : dragY,
               opacity: 1,
             }}
-            exit={{ y: '100%', opacity: 0 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+            exit={{ y: '100%', opacity: 0, transition: { duration: 0.16, ease: [0.7, 0, 0.84, 0] } }}
+            transition={{ type: 'spring', stiffness: 420, damping: 38, mass: 0.8 }}
             className={`relative w-full ${sizeClasses} max-h-[90vh] aurora-sheet-surface rounded-t-3xl sm:rounded-[var(--radius-lg,24px)] flex flex-col z-10 overflow-hidden text-white`}
           >
             {/* Manija táctil arrastrable (Drag Handle) */}

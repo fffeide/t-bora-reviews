@@ -36,7 +36,7 @@ export const StepperWizard: React.FC<StepperWizardProps> = ({
             >
               <div className="flex flex-col items-center">
                 <div
-                  className={`flex items-center justify-center w-9 h-9 rounded-full text-small font-semibold border-2 transition ${
+                  className={`flex items-center justify-center w-9 h-9 rounded-full text-small font-semibold border-2 transition-colors duration-200 ${
                     isCompleted
                       ? 'bg-[var(--menta)] border-[var(--menta)] text-white'
                       : isCurrent
@@ -52,7 +52,7 @@ export const StepperWizard: React.FC<StepperWizardProps> = ({
               </div>
               {idx < steps.length - 1 && (
                 <div
-                  className={`flex-1 h-0.5 mx-3 transition ${
+                  className={`flex-1 h-0.5 mx-3 transition-colors duration-200 ${
                     idx < currentStepIndex ? 'bg-[var(--menta)]' : 'bg-[var(--border-subtle)]'
                   }`}
                 />
