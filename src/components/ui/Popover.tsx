@@ -37,7 +37,7 @@ export const Popover: React.FC<PopoverProps> = ({
 
   return (
     <div ref={containerRef} className="relative inline-block text-left">
-      <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => setIsOpen(value => !value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsOpen(value => !value); } }} className="cursor-pointer">
+      <div onClick={() => setIsOpen(value => !value)} className="cursor-pointer">
         {trigger}
       </div>
 
