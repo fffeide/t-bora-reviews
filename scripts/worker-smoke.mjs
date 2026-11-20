@@ -12,6 +12,7 @@ const manufacturerStaffSource = readFileSync(new URL('../src/features/manufactur
 const landingSource = readFileSync(new URL('../src/features/public/LandingView.tsx', import.meta.url), 'utf8');
 const landingStyles = readFileSync(new URL('../src/styles/landing-tabora.css', import.meta.url), 'utf8');
 const businessDashboardSource = readFileSync(new URL('../src/features/business/BusinessDashboard.tsx', import.meta.url), 'utf8');
+const qrPreviewSource = readFileSync(new URL('../src/components/ui/QRPreview.tsx', import.meta.url), 'utf8');
 const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
 const mockApiSource = readFileSync(new URL('../src/api/mockApi.ts', import.meta.url), 'utf8');
 const firestoreApiSource = readFileSync(new URL('../src/api/firestoreApi.ts', import.meta.url), 'utf8');
@@ -43,6 +44,7 @@ assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSou
 assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
 assert.ok(invitationSource.includes('AuthShell') && invitationSource.includes('acceptForCurrentBusiness'), 'Manufacturer cartel invitation must use the approved auth interface and support existing sessions.');
 assert.ok(businessDashboardSource.includes('Crear cartel') && businessDashboardSource.includes('QRPreview') && businessDashboardSource.includes('getQrUrl'), 'The active business panel must let independent merchants create a poster and download its QR.');
+assert.ok(qrPreviewSource.includes('width: 1200') && qrPreviewSource.includes("errorCorrectionLevel: 'Q'") && qrPreviewSource.includes('tabora-qr-') && qrPreviewSource.includes('disabled={isLoading || !dataUrl}'), 'The printable QR export must be high-resolution, branded, and prevent no-op downloads while generating.');
 assert.ok(workerSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && workerSource.includes('PLAN_LIMIT_REACHED'), 'The Worker must enforce manufacturer assignment and the free own-poster limit.');
 assert.ok(authSource.includes('manufacturerId: user.manufacturer_id') && authSource.includes('manufacturer.name AS manufacturer_name'), 'Authenticated commerce identity must expose its internal manufacturer relationship.');
 assert.ok(workerSource.includes('manufacturer_id != ?') && workerSource.includes('WHERE EXISTS (') && workerSource.includes('manufacturerLinked'), 'Authenticated manufacturer invitations must guard the business link and cartel creation against concurrent conflicting manufacturers.');

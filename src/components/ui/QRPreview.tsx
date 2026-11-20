@@ -1,9 +1,8 @@
 /**
- * Toque — Vista Previa de Código QR (QRPreview)
- * Renderizado de alta resolución para imprimir o probar en pantalla.
+ * Tábora Reviews — Vista previa y exportación imprimible de QR.
  */
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 import { Button } from './Button';
@@ -22,31 +21,50 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
   size = 200,
 }) => {
   const [dataUrl, setDataUrl] = useState<string>('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [generationError, setGenerationError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    setDataUrl('');
+    setIsLoading(true);
+    setGenerationError('');
+
     QRCode.toDataURL(url, {
-      width: size * 2,
-      margin: 2,
+      type: 'image/png',
+      width: 1200,
+      margin: 4,
+      errorCorrectionLevel: 'Q',
       color: {
         dark: '#0B1030',
         light: '#FFFFFF',
       },
     })
-      .then(setDataUrl)
-      .catch(() => setDataUrl(''));
-  }, [url, size]);
+      .then((generatedUrl) => {
+        if (!active) return;
+        setDataUrl(generatedUrl);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setGenerationError('No pudimos generar el QR. Volvé a intentarlo.');
+        setIsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [url, retryKey]);
 
   const handleDownload = () => {
     if (!dataUrl) return;
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `toque-qr-${shortCode}.png`;
+    a.download = `tabora-qr-${shortCode || 'cartel'}.png`;
     a.click();
   };
 
   return (
-    <div className="flex flex-col items-center p-4 bg-white rounded-2xl border border-[var(--border-subtle)] shadow-xs text-center text-slate-900">
+    <div className="flex flex-col items-center p-4 bg-white rounded-2xl border border-[var(--border-subtle)] shadow-xs text-center text-slate-900" aria-busy={isLoading}>
       <div className="relative p-2 bg-white rounded-xl">
         {dataUrl ? (
           <img
@@ -82,17 +100,26 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
       </div>
 
       <div className="mt-3 w-full">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleDownload}
-          leftIcon={<Download className="w-3.5 h-3.5" />}
-          className="w-full text-xs"
-        >
-          Descargar QR en PNG
-        </Button>
+        {generationError ? (
+          <div className="space-y-2">
+            <p className="text-xs text-red-700" role="alert">{generationError}</p>
+            <Button variant="secondary" size="sm" onClick={() => setRetryKey((value) => value + 1)} className="w-full text-xs">
+              Reintentar generación
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleDownload}
+            disabled={isLoading || !dataUrl}
+            leftIcon={<Download className="w-3.5 h-3.5" />}
+            className="w-full text-xs"
+          >
+            {isLoading ? 'Preparando QR…' : 'Descargar PNG para imprimir'}
+          </Button>
+        )}
       </div>
-      <canvas ref={canvasRef} className="hidden" />
     </div>
   );
 };
