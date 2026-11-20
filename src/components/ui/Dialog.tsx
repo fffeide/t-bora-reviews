@@ -38,17 +38,17 @@ export const Dialog: React.FC<DialogProps> = ({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.7, 0, 0.84, 0] } }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={onClose}
             className="fixed inset-0 aurora-modal-scrim"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+            exit={{ opacity: 0, scale: 0.985, y: 3, transition: { duration: 0.12, ease: [0.7, 0, 0.84, 0] } }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             className={`relative w-full ${sizeClasses} aurora-modal-surface rounded-[var(--radius-lg,24px)] p-6 z-10 text-white`}
           >
             <div className="flex items-start justify-between gap-4 mb-4">

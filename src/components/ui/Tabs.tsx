@@ -30,7 +30,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeId, onChange, className 
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(t.id)}
-            className={`flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-small whitespace-nowrap cursor-pointer transition select-none ${
+            className={`flex items-center gap-2 py-3 px-4 min-h-[44px] border-b-2 font-medium text-small whitespace-nowrap cursor-pointer transition-colors duration-150 select-none ${
               isActive
                 ? 'border-[var(--brand)] text-[var(--brand)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'

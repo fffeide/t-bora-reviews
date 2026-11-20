@@ -1,4 +1,5 @@
 import React, { lazy, Suspense } from 'react';
+import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { ThemeProvider } from './lib/themeContext';
@@ -52,6 +53,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
+          <MotionConfig reducedMotion="user">
           <BrowserRouter>
             <Suspense fallback={<div role="status" className="min-h-screen grid place-items-center text-sm text-white/70">Cargando Tábora Reviews...</div>}>
             <Routes>
@@ -140,6 +142,7 @@ export default function App() {
             </Suspense>
             <ConditionalSiteChrome />
           </BrowserRouter>
+          </MotionConfig>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>
