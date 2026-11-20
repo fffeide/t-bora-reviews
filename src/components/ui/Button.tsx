@@ -43,10 +43,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
 
   const variantClasses = {
     primary: 'bg-white text-slate-950 font-semibold hover:bg-white/90 shadow-md border border-white',
-    secondary: 'aurora-tool-btn px-4 py-2 text-white hover:bg-white/20 active:scale-[0.98] border border-white/20',
-    outline: 'bg-transparent text-white border border-white/30 hover:bg-white/10 active:scale-[0.98]',
-    ghost: 'bg-transparent text-white/80 hover:text-white hover:bg-white/10 active:scale-[0.98] border border-transparent',
-    danger: 'bg-rose-500/80 hover:bg-rose-500 text-white shadow-sm border border-rose-400/30 active:scale-[0.98]',
+    secondary: 'aurora-tool-btn px-4 py-2 text-white hover:bg-white/20 border border-white/20',
+    outline: 'bg-transparent text-white border border-white/30 hover:bg-white/10 ',
+    ghost: 'bg-transparent text-white/80 hover:text-white hover:bg-white/10 border border-transparent',
+    danger: 'bg-rose-500/80 hover:bg-rose-500 text-white shadow-sm border border-rose-400/30 ',
   }[variant];
 
   return (
