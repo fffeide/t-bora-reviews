@@ -3,18 +3,35 @@
   "name": "taborareviews",
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-13",
-  "triggers": { "crons": ["0 4 * * *"] },
-  "compatibility_flags": ["nodejs_compat"],
+  "triggers": {
+    "crons": [
+      "0 4 * * *"
+    ]
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "routes": [
-    { "pattern": "reviews.tabora.ar", "custom_domain": true },
-    { "pattern": "mercado.tabora.ar", "custom_domain": true },
-    { "pattern": "r.tabora.ar", "custom_domain": true }
+    {
+      "pattern": "reviews.tabora.ar",
+      "custom_domain": true
+    },
+    {
+      "pattern": "mercado.tabora.ar",
+      "custom_domain": true
+    },
+    {
+      "pattern": "r.tabora.ar",
+      "custom_domain": true
+    }
   ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/*"]
+    "run_worker_first": [
+      "/*"
+    ]
   },
   "d1_databases": [
     {
@@ -37,7 +54,7 @@
   },
   "previews": {
     "vars": {
-      "APP_BASE_URL": "https://preview.invalid",
+      "APP_BASE_URL": "https://staging-taborareviews.fedeeeloiss.workers.dev",
       "MAIL_FROM_REVIEWS": "Tábora Reviews Preview <reviews@tabora.ar>",
       "MAIL_FROM_SECURITY": "Tábora Seguridad Preview <acceso@tabora.ar>"
     },
@@ -66,5 +83,6 @@
     "traces": {
       "enabled": false
     }
-  }
+  },
+  "preview_urls": true
 }
