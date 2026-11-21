@@ -1,6 +1,6 @@
 # Backlog — Tábora Reviews
 
-**Estado:** propuesta para aprobación  
+**Estado:** aprobado  
 **Fuente de producto:** `PRD.md` aprobado  
 **Regla:** este backlog ordena el MVP. Que una función exista parcialmente en el código no significa que esté terminada: debe superar sus pruebas en staging.
 
@@ -8,25 +8,28 @@
 
 ### 0. Preparación y decisiones que bloquean el MVP
 
-- [ ] **B0.1 — Confirmar el entorno de trabajo.** Identificar rama, commit, estado del PR y diferencias entre producción y preview. No desplegar ni tocar recursos de producción durante QA.
+- [x] **B0.1 — Confirmar el entorno de trabajo.** Identificar rama, commit, estado del PR y diferencias entre producción y preview. No desplegar ni tocar recursos de producción durante QA.
 - [ ] **B0.2 — Cerrar el alcance comercial mínimo.** Definir límites por cantidad de clientes para los planes de fabricantes y funciones incluidas en cada uno.
 - [ ] **B0.3 — Cerrar el plan gratuito y Premium de comercios.** Definir qué funciones son gratuitas y cuáles requieren Premium; no activar cobros hasta tenerlo definido.
 - [ ] **B0.4 — Definir reglas de carteles y retención.** Resolver duración de recuperación, papelera, reemplazos y qué ve el cliente cuando el cartel está sin reclamar, retirado o recuperado.
 - [ ] **B0.5 — Definir alcance de canales.** Confirmar QR, NFC o ambos y si existe alguna restricción por plan.
 - [ ] **B0.6 — Definir el alcance de una cuenta Google.** Confirmar si el MVP admite una sola ubicación de Google Business Profile por comercio.
 - [ ] **B0.7 — Recortar funciones secundarias del MVP.** Decidir si canales adicionales, QR individual de personal y reportes programados quedan fuera de la primera entrega.
+- [x] **B0.8 — Definir la clasificación interna y sus recorridos.** Administración Tábora (solo asignación interna), fabricante, comercio con fabricante asociado por invitación y comercio sin fabricante por registro directo. La clasificación se usa para permisos y lógica; no se muestra como etiqueta al usuario.
 
 ### 1. Base, autenticación y acceso
 
-- [ ] **B1.1 — Verificar registro y verificación de correo.** Probar entrega real, código correcto, vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
+- [ ] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Quedan pendientes vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
 - [ ] **B1.2 — Verificar inicio y cierre de sesión.** Probar sesiones, cookies, expiración, revocación y recuperación de acceso.
-- [ ] **B1.3 — Verificar espacios de trabajo y roles.** Probar que una identidad pueda pertenecer a los espacios autorizados y que cada rol vea solo lo que le corresponde.
+
+
 - [ ] **B1.4 — Completar la matriz de permisos.** Probar endpoints de comercio, fabricante y administración, incluyendo intentos de acceso cruzado entre organizaciones.
 - [ ] **B1.5 — Corregir mensajes y estados de error.** Distinguir claramente entre falta de datos, módulo no disponible, error de conexión y falta de permisos.
 
 ### 2. Carteles, QR/NFC y redirección
 
-- [ ] **B2.1 — Validar creación de carteles propios.** Probar alta, validación del destino Google y generación de identificador/URL permanente.
+
+
 - [ ] **B2.2 — Validar entrega y reclamo de carteles.** Probar el recorrido fabricante → comercio, incluyendo un cartel escaneado antes de ser reclamado.
 - [ ] **B2.3 — Unificar los estados del cartel.** Hacer coincidir interfaz, API y redirección para sin reclamar, activo, retirado, recuperado e inválido.
 - [ ] **B2.4 — Validar redirección QR.** Confirmar que el QR llega directamente a Google, registra el canal correcto y no muestra una pantalla intermedia.
@@ -37,8 +40,8 @@
 
 ### 3. Paneles y operaciones
 
-- [ ] **B3.1 — Validar panel del comercio.** Revisar carteles, destino Google, escaneos reales, desglose QR/NFC e historial.
-- [ ] **B3.2 — Validar panel del fabricante.** Revisar clientes y carteles asignados, estados y enlaces; asegurar que no pueda ver métricas privadas ni reseñas del comercio.
+- [ ] **B3.1 — Validar panel del comercio.** Revisar carteles, destino Google, escaneos reales, desglose QR/NFC e historial, diferenciando correctamente comercio independiente y comercio vinculado.
+- [ ] **B3.2 — Validar panel del fabricante.** Revisar clientes y carteles asignados, estados y enlaces; asegurar que no pueda ver métricas privadas ni reseñas del comercio y que no se apropie de comercios independientes.
 - [ ] **B3.3 — Validar invitaciones y equipo.** Probar invitaciones, vencimiento, revocación, roles y transferencia de propiedad donde esté implementada.
 - [ ] **B3.4 — Validar administración de plataforma.** Probar consulta, suspensión, restauración, apelación y registro de auditoría, sin impersonar usuarios.
 - [ ] **B3.5 — Eliminar o desactivar datos de demostración.** Asegurar que ningún panel muestre clientes, reseñas, cobros, actividad o métricas inventadas.
@@ -55,7 +58,7 @@
 - [ ] **B5.1 — Completar pruebas de aislamiento multi-tenant.** Cubrir carteles, fabricantes, personal, reportes, alertas, integraciones y administración.
 - [ ] **B5.2 — Endurecer accesos sensibles.** Resolver MFA para administración, rate limiting de borde/anti-bot y política CSP compatible con los recursos reales.
 - [ ] **B5.3 — Completar auditoría y privacidad.** Registrar acciones sensibles y verificar exportación/eliminación, retención y minimización de datos.
-- [ ] **B5.4 — Ejecutar controles automáticos.** Pasar lint, typecheck, build, CodeQL y pruebas disponibles; corregir todos los bloqueantes.
+- [x] **B5.4 — Ejecutar controles automáticos.** Pasar lint, typecheck, build, CodeQL y pruebas disponibles; corregir todos los bloqueantes.
 - [ ] **B5.5 — Ejecutar QA E2E en staging.** Completar los recorridos del PRD con cuentas y datos de prueba reales, sin marcar como aprobada una prueba no ejecutada.
 - [ ] **B5.6 — Preparar producción con rollback.** Configurar D1, KV, Assets, secretos, correo y migraciones; hacer backup y plan de reversión antes de cualquier despliegue.
 - [ ] **B5.7 — Revisar documentación legal y textos comerciales.** Corregir promesas de precios, cobros, SLA y funciones que todavía no estén operativas.
@@ -70,15 +73,25 @@
 
 ## En curso
 
-- Ninguna tarea. No se inicia implementación hasta aprobar este backlog.
+**Sprint 2 — Alta independiente y creación de carteles**
+- [ ] **B1.3 — Verificar espacios de trabajo, tipos de cuenta y roles.** Confirmar el origen de la cuenta y la relación con fabricante desde datos confiables del backend.
+- [ ] **B1.6 — Corregir la experiencia inicial según modalidad.** El panel debe mostrar acciones útiles según exista o no fabricante asociado, sin exponer etiquetas internas ni asumir que todos los comercios esperan una invitación.
+- [ ] **B2.1 — Validar creación de carteles propios.** Habilitar y validar la creación desde el panel real para comercios sin fabricante asociado.
+- [ ] **B2.9 — Generar recurso imprimible del cartel propio.** Previsualizar y descargar el QR del cartel propio en formato apto para impresión.
 
 ## Terminado
 
 - [x] **D0 — PRD aprobado.** Alcance, usuarios, reglas principales, exclusiones y criterios de aceptación documentados en `PRD.md`.
 - [x] **D1 — Revisión inicial del repositorio.** Identificada la arquitectura React/Vite + Cloudflare Worker + D1/KV, las migraciones y las áreas principales de producto.
 - [x] **D2 — Inventario inicial de implementación y riesgos.** Revisados el documento de auditoría, el checklist QA, el plan de Reviews, tipos de frontend y rutas principales del Worker. Este inventario no equivale a QA aprobado.
+- [x] **D3 — Actualización de alcance aprobada.** Documentados los cuatro tipos internos de cuenta, los recorridos de invitación y alta directa, y la creación de carteles propios imprimibles.
 
 ---
+
+### Sprint 1 — Cierre
+- [x] **B0.1 — Entorno de trabajo diagnosticado.** Rama, commit, PR abierto y automatización de despliegue identificados; no se confirmó un staging aislado.
+- [x] **B5.4 — Controles automáticos disponibles.** Build/typecheck/smoke tests y CodeQL finalizaron correctamente en el último commit verificado. El script `lint` del proyecto ejecuta TypeScript; no hay un ESLint separado.
+- [ ] **B1.1 — Casos límite de OTP.** El recorrido principal fue probado por el usuario; los casos de vencimiento, reutilización y agotamiento de intentos siguen pendientes.
 
 ## Límite del MVP
 
