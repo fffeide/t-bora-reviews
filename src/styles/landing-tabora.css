@@ -283,3 +283,30 @@
   [data-js] .tb-rv { opacity: 1; transform: none; }
   .tb-bar-14 i { width: 14%; } .tb-bar-82 i { width: 82%; }
 }
+
+
+/* Ajustes de interacción solicitados */
+@keyframes tb-sign-drift {
+  0%,100% { transform: perspective(900px) rotateX(-1.2deg) rotateY(-1.8deg) translate3d(0,0,0); }
+  50% { transform: perspective(900px) rotateX(1.2deg) rotateY(1.8deg) translate3d(0,-5px,0); }
+}
+.tb-sign-mobile-drift { animation: tb-sign-drift 7s ease-in-out infinite; }
+.tb-benefit:nth-child(1) { --benefit-accent:#42bfd1; --benefit-wash:rgb(66 191 209 / .10); }
+.tb-benefit:nth-child(2) { --benefit-accent:#ed9b48; --benefit-wash:rgb(237 155 72 / .10); }
+.tb-benefit:nth-child(3) { --benefit-accent:#79b879; --benefit-wash:rgb(121 184 121 / .10); }
+.tb-benefit:nth-child(4) { --benefit-accent:#df7777; --benefit-wash:rgb(223 119 119 / .10); }
+.tb-benefit-grid .tb-benefit { border-color:color-mix(in srgb,var(--benefit-accent) 34%,var(--line)); background:linear-gradient(145deg,var(--benefit-wash),transparent 72%),var(--surface); }
+.tb-benefit-grid .tb-benefit .tb-benefit-icon { color:var(--benefit-accent); border-color:color-mix(in srgb,var(--benefit-accent) 45%,var(--line)); }
+.tb-benefit-grid .tb-benefit:hover { border-color:var(--benefit-accent); }
+.tb-steps article > span { transition:color .25s ease, text-shadow .25s ease, transform .25s ease; }
+.tb-steps article:hover > span, .tb-steps article:focus-within > span, .tb-steps article:active > span { color:var(--star); text-shadow:0 0 24px rgb(var(--star-rgb) / .24); transform:translateY(-3px); }
+.tb-final-stars { justify-content:center; }
+.tb-final-stars button svg { width:20px; height:20px; }
+.tb-final-stars button:not(.is-selected) svg { animation:tb-star 4.5s infinite; }
+.tb-final-stars button:nth-child(1) svg { animation-delay:0s; }
+.tb-final-stars button:nth-child(2) svg { animation-delay:.12s; }
+.tb-final-stars button:nth-child(3) svg { animation-delay:.24s; }
+.tb-final-stars button:nth-child(4) svg { animation-delay:.36s; }
+.tb-final-stars button:nth-child(5) svg { animation-delay:.48s; }
+@media (max-width:760px) { .tb-nav-links a:not(:nth-last-child(-n+2)) { display:none; } }
+@media (prefers-reduced-motion:reduce) { .tb-sign-mobile-drift { animation:none; } }
