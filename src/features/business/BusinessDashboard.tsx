@@ -143,7 +143,7 @@ export const BusinessDashboard: React.FC = () => {
         <div className="k tint-cyan"><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b></div>
         <div className="k tint-amber"><div className="ki"><Star size={18}/></div><span>Días con actividad</span><b>{stats.scansByDay.filter(day=>day.total>0).length}</b></div>
         <div className="k tint-green"><div className="ki"><ScanLine size={18}/></div><span>Promedio diario</span><b>{formatNumber(Math.round(stats.totalScans/range))}</b></div>
-        <div className="k tint-cyan"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b></div>
+        <div className="k tint-lavender"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b></div>
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Toques por día</h2><span className="lv">Datos reales</span></div><div className="ch">{stats.scansByDay.slice(-range).map((day,i)=>{const height=Math.max(2,Math.round(day.total/maxDay*100));return <div className="chart-col" key={day.date+'-'+i} data-v={day.total+' toques'}><svg className="chart-svg" viewBox="0 0 24 100" preserveAspectRatio="none"><rect className="chart-bar" x="2" y={100-height} width="20" height={height} rx="4"/></svg><small>{day.date}</small></div>})}</div></section>
