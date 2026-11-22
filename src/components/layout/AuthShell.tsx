@@ -31,7 +31,7 @@ export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children })
           <h2>Tus clientes salen contentos. <em>Que lo cuenten en Google.</em></h2>
           <p>Un cartel en tu mostrador, un toque, y tu cliente cae directo a tu ficha de reseñas. Vos ves los números en vivo.</p>
         </div>
-        <small className="brand-footer">Hecho en Argentina · Ingreso sin contraseñas</small>
+        <small className="brand-footer">Hecho en Argentina</small>
         <i className="wv" aria-hidden="true" />
       </aside>
       <main className="fm">{children}</main>
