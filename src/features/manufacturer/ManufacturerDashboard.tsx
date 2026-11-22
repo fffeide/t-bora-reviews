@@ -157,10 +157,10 @@ export const ManufacturerDashboard:React.FC=()=>{
     {riskDetail&&<section className="cd"><div className="hd"><h2>{riskDetail.business.name}</h2><button className="btn s" onClick={()=>setRiskDetail(null)}><X size={14}/> Cerrar</button></div><p className="hp">{riskDetail.daysWithoutScans===null?'No hay actividad registrada.':riskDetail.daysWithoutScans+' días sin toques.'}</p><div className="row"><div className="t"><b>{riskDetail.business.contactEmail}</b><small>{riskDetail.business.phone||'Sin WhatsApp registrado'}</small></div><button className="btn p" onClick={()=>contactRisk(riskDetail)}><MessageCircle size={14}/> Contactar comercio</button></div></section>}
     {activeTab==='resumen'&&<>
       <div className="kp">
-        <div className="k tint-lavender"><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b><small>En tu red de trabajo</small></div>
-        <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b><small>Carteles registrados en tu red</small></div>
-        <div className="k tint-cyan"><div className="ki"><Activity size={18}/></div><span>Escaneos · 30 días</span><b>{summary?formatNumber(summary.scans30d):'—'}</b><small>{summary?'Escaneos QR y NFC registrados':'Métrica no disponible'}</small></div>
-        <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b><small>Sin interacciones durante 14 días o más</small></div>
+        <div className="k tint-lavender"><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b></div>
+        <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b></div>
+        <div className="k tint-cyan"><div className="ki"><Activity size={18}/></div><span>Escaneos · 30 días</span><b>{summary?formatNumber(summary.scans30d):'—'}</b></div>
+        <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b></div>
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Actividad de la red</h2><span className="lv">Últimos 30 días</span></div>
