@@ -79,7 +79,7 @@
 .approved-auth .auth-field label{margin:0}
 .approved-auth .auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .approved-auth .auth-choice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:104px;padding:13px;border:1px solid var(--line-2);border-radius:16px;background:var(--surface-2);text-align:left;transition:border-color .2s,background .2s}
-.approved-auth .auth-choice:hover{border-color:var(--faint)}
+.approved-auth .auth-choice:hover{border-color:var(--faint)}.approved-auth .auth-choice:disabled{opacity:.55;cursor:not-allowed}.approved-auth .auth-choice:disabled:hover{border-color:var(--line-2)}
 .approved-auth .auth-choice.selected{border-color:var(--star);background:rgb(var(--star-rgb) / .07)}
 .approved-auth .auth-choice strong{font:600 14px var(--font-ui)}
 .approved-auth .auth-choice small{color:var(--muted);font-size:11.5px;line-height:1.45}
