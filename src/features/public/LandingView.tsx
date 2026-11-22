@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, BarChart3, Check, ExternalLink, LockKeyhole, MapPin, Plus, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Star, Store } from 'lucide-react';
 import { RedirectExperience } from '../../components/public/RedirectExperience';
+import { useAuth } from '../../lib/authContext';
+import { RatingStars } from '../../components/layout/AuthShell';
 import '../../styles/landing-tabora.css';
 
 const FAQ = [
@@ -20,6 +22,8 @@ const BENEFITS = [
 ];
 
 export const LandingView: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
+  const dashboardPath = user?.role === 'platform_admin' ? '/admin' : ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '') ? '/fabricante' : '/resumen';
   const [demoStep, setDemoStep] = useState<'camera' | 'redirect' | 'google'>('camera');
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [scans, setScans] = useState(0);
@@ -44,7 +48,12 @@ export const LandingView: React.FC = () => {
   useEffect(() => {
     const el = sign.current;
     if (!el) return;
-    if (window.matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+    if (window.matchMedia('(hover: none)').matches) {
+      el.classList.add('tb-sign-mobile-drift');
+      return () => el.classList.remove('tb-sign-mobile-drift');
+    }
     let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
     const loop = () => {
       cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
@@ -69,8 +78,8 @@ export const LandingView: React.FC = () => {
     <main className="tb" ref={root} data-js={ready ? 'on' : undefined}>
       <nav className="tb-nav"><div className="tb-nav-inner">
         <Link className="tb-brand" to="/" aria-label="Tábora Reviews, inicio"><span className="tb-brand-mark"><Star size={16} fill="currentColor"/></span><span className="tb-brand-word">tábora<i> reviews</i></span></Link>
-        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link to="/ingresar">Ingresar</Link></div>
-        <Link className="tb-button tb-button-primary tb-nav-cta" to="/registro">Crear cuenta <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
+        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link to="/precios">Precios</Link><Link to="/ingresar">Ingresar</Link></div>
+        <Link className="tb-button tb-button-primary tb-nav-cta" to={isAuthenticated ? dashboardPath : "/registro"}>{isAuthenticated ? "Dashboard" : "Crear cuenta"} <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
       </div></nav>
 
       <header className="tb-hero">
@@ -115,14 +124,14 @@ export const LandingView: React.FC = () => {
         <div className="tb-vs">
           <article className="tb-stat tb-rv"><small>HOY</small><strong>Buscar, encontrar, escribir…</strong><p>Para opinar tienen que encontrar tu perfil y adivinar dónde. Muchos lo dejan para después, y ese después no llega.</p><div className="tb-bar tb-bar-14"><i/></div></article>
           <article className="tb-stat tb-stat-hi tb-rv"><small>CON TÁBORA</small><strong>Un toque y estás en tu ficha</strong><p>El cartel está justo donde pagan. Sin buscar nada y sin instalar apps: el camino ya está servido.</p><div className="tb-bar tb-bar-82"><i/></div></article>
-        </div><p className="tb-ilus">Gráfico ilustrativo. No son datos de clientes reales.</p>
+        </div>
       </div></section>
 
       <section className="tb-section tb-demo-section" id="demo"><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">PROBALO VOS</span><h2>Así funciona cuando escanean tu cartel.</h2><p>La pantalla del teléfono replica el flujo actual de Tábora Reviews. El comercio es un ejemplo ilustrativo, no un cliente real.</p></div>
         <div className="tb-demo-grid">
           <div className="tb-demo-phone-wrap">
-            <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA · NO REGISTRA ESCANEOS REALES</div>
+            <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA</div>
             <div className="tb-phone">
               <div className="tb-phone-status"><span>9:41</span><span>●●●　▰</span></div>
               {demoStep === 'camera' ? <div className="tb-camera-screen">
@@ -150,8 +159,7 @@ export const LandingView: React.FC = () => {
                 <button className="tb-google-retry" onClick={()=>setDemoStep('camera')} type="button">Volver a probar</button>
               </div>}
             </div>
-            <p className="tb-phone-caption">Tocá el botón para recorrer el escaneo, la redirección y el destino.</p>
-            <p className="tb-real-business-note">Ejemplo con un comercio real. Tábora no está afiliada a Café Tortoni.</p>
+
           </div>
           <div className="tb-demo-explain">
             <div className="tb-demo-step"><span>01</span><div><b>Escaneás el QR</b><p>La cámara detecta el enlace único del cartel. Con NFC, el celular abre ese enlace directamente.</p></div></div>
@@ -160,7 +168,7 @@ export const LandingView: React.FC = () => {
             <div className="tb-live" aria-live="polite"><div className="tb-live-head"><b>Así lo ve el dueño</b><span><i/> en vivo · ejemplo</span></div>
               <div className="tb-live-grid"><div key={`s${scans}`} className="tb-bump"><small>Toques al cartel</small><strong>{scans}</strong></div><div key={`o${opens}`} className="tb-bump"><small>Fueron a reseñar</small><strong>{opens}</strong></div><div><small>Conversión</small><strong>{conv}%</strong></div></div>
               <p>Recorré la demo del celu y mirá cómo se mueven los números.</p></div>
-            <div className="tb-demo-disclaimer"><LockKeyhole size={17}/><span>Esta demo es ilustrativa: no consulta la base de datos ni suma escaneos reales.</span></div>
+
           </div>
         </div>
       </div></section>
@@ -180,7 +188,7 @@ export const LandingView: React.FC = () => {
         <div className="tb-faq-list">{FAQ.map(([q,a],i)=><div className="tb-faq-item" key={q}><button type="button" aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}><span>{q}</span><Plus size={18}/></button>{faqOpen===i&&<p>{a}</p>}</div>)}</div>
       </div></section>
 
-      <section className="tb-final-section"><div className="tb-wrap tb-final-card"><div className="tb-final-stars" aria-hidden="true">{[0,1,2,3,4].map((i)=><Star key={i} size={20} fill="currentColor" strokeWidth={0}/>)}</div><span className="tb-kicker">TÁBORA REVIEWS</span><h2>Hacé que sea fácil dejar una reseña.</h2><p>Creá tu cuenta y empezá a conectar tus carteles con tu comercio.</p><Link className="tb-button tb-button-primary tb-button-lg" to="/registro">Crear mi cuenta <span className="tb-arrow"><ArrowRight size={16}/></span></Link></div></section>
+      <section className="tb-final-section"><div className="tb-wrap tb-final-card"><RatingStars className="tb-final-stars" label="Elegí una calificación de ejemplo"/><span className="tb-kicker">TÁBORA REVIEWS</span><h2>Hacé que sea fácil dejar una reseña.</h2><p>Creá tu cuenta y empezá a conectar tus carteles con tu comercio.</p><Link className="tb-button tb-button-primary tb-button-lg" to="/registro">Crear mi cuenta <span className="tb-arrow"><ArrowRight size={16}/></span></Link></div></section>
 
     </main>
   );
