@@ -5,17 +5,25 @@ import '../../styles/auth-shell.css';
 
 export const RatingStars: React.FC<{ className?: string; label?: string }> = ({ className = '', label = 'Calificación' }) => {
   const [selected, setSelected] = useState(0);
+  const [hovered, setHovered] = useState(0);
+  const [confetti, setConfetti] = useState(false);
+  const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); }, []);
+  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); if (confettiTimer.current) clearTimeout(confettiTimer.current); }, []);
   const choose = (rating: number) => {
     setSelected(rating);
+    setConfetti(true);
+    if (confettiTimer.current) clearTimeout(confettiTimer.current);
+    confettiTimer.current = setTimeout(() => setConfetti(false), 850);
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setSelected(0), 2800);
   };
-  return <div className={`st tb-rating-stars ${className}`} role="group" aria-label={label}>
-    {[1,2,3,4,5].map(rating => <button key={rating} type="button" aria-label={`${rating} de 5 estrellas`} aria-pressed={selected === rating} className={selected >= rating ? 'is-selected' : ''} onClick={() => choose(rating)}>
+  const activeRating = hovered || selected;
+  return <div className={`st tb-rating-stars ${className}`} role="group" aria-label={label} onMouseLeave={() => setHovered(0)}>
+    {[1,2,3,4,5].map(rating => <button key={rating} type="button" aria-label={`${rating} de 5 estrellas`} aria-pressed={selected === rating} className={activeRating >= rating ? 'is-selected' : ''} onMouseEnter={() => setHovered(rating)} onFocus={() => setHovered(rating)} onBlur={() => setHovered(0)} onClick={() => choose(rating)}>
       <Star strokeWidth={0} />
     </button>)}
+    {confetti&&<span className="tb-rating-confetti" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i}/>)}</span>}
   </div>;
 };
 
