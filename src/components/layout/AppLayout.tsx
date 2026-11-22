@@ -72,7 +72,6 @@ export const AppLayout: React.FC = () => {
             {items.map(item=>{const Icon=item.icon;return <Link key={item.id} to={item.to} className={active(item)?'on':''} aria-current={active(item)?'page':undefined}><Icon size={18}/>{item.label}</Link>})}
           </nav>
           <div className="asf">
-            <Link to="/privacy"><Shield size={16}/>Privacidad</Link>
             <button type="button" onClick={handleLogout}><LogOut size={16}/>Cerrar sesión</button>
           </div>
         </aside>
