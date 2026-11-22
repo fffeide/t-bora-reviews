@@ -96,7 +96,6 @@ export const RegisterView:React.FC=()=>{
     <section className="bx" aria-labelledby="register-title">
       <div>
         <div className="steps">{[1,2,3].map(n=><i key={n} className={step>=n?'on':''}/>)}</div>
-        <p className="hp auth-step-count">Paso {step} de 3</p>
         <h1 id="register-title">{verificationSent&&step===1?'Verificá tu correo':stepTitles[step-1]}</h1>
         <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'.':'Creá tu acceso y empezá a configurar tu espacio.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
       </div>
