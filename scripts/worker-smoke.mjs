@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -68,6 +69,8 @@ for (const file of listFiles('src').filter((path) => path.endsWith('.tsx'))) {
 }
 
 const baseUrl = 'http://127.0.0.1:8787';
+// Keep smoke-test D1 state isolated so repeated runs never collide with old QA fixtures.
+const persistDir = mkdtempSync(join(tmpdir(), 'tabora-worker-smoke-'));
 async function smokeFetch(url, options = {}) {
   const method = options.method || 'GET';
   const controller = new AbortController();
@@ -102,7 +105,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 function wrangler(args) {
   console.log(`[smoke] wrangler ${args.join(' ')}`);
   try {
-    const result = execFileSync('npx', ['wrangler', ...args], {
+    const result = execFileSync('npx', ['wrangler', ...args, '--persist-to', persistDir], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 30000,
@@ -219,7 +222,7 @@ wrangler([
 
 const worker = spawn(process.execPath, [
   'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
-  '--ip', '127.0.0.1', '--port', '8787',
+  '--ip', '127.0.0.1', '--port', '8787', '--persist-to', persistDir,
 ], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 
 try {
@@ -1043,4 +1046,5 @@ try {
     worker.kill('SIGTERM');
   }
   await delay(300);
+  rmSync(persistDir, { recursive: true, force: true });
 }
