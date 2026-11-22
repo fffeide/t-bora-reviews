@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, BarChart3, Check, ExternalLink, MapPin, Plus, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Star, Store } from 'lucide-react';
 import { RedirectExperience } from '../../components/public/RedirectExperience';
 import { useAuth } from '../../lib/authContext';
+import { useTilt } from '../../lib/useTilt';
 import { RatingStars } from '../../components/layout/AuthShell';
 import '../../styles/landing-tabora.css';
 
@@ -29,7 +30,9 @@ export const LandingView: React.FC = () => {
   const [scans, setScans] = useState(0);
   const [opens, setOpens] = useState(0);
   const root = useRef<HTMLElement>(null);
-  const sign = useRef<HTMLDivElement>(null);
+  const sign = useTilt<HTMLDivElement>(8, { global: true, ease: 0.12 });
+  const ctaNav = useTilt<HTMLAnchorElement>(12);
+  const ctaHero = useTilt<HTMLAnchorElement>(8);
   const [ready, setReady] = useState(false);
   const [taps, setTaps] = useState(128);
   const [pulse, setPulse] = useState(0);
@@ -44,33 +47,6 @@ export const LandingView: React.FC = () => {
     return () => io.disconnect();
   }, []);
 
-  // Inclinación del cartel con el puntero (lerp 0.12). Se apaga en touch y con movimiento reducido.
-  useEffect(() => {
-    const el = sign.current;
-    if (!el) return;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) return;
-    if (window.matchMedia('(hover: none)').matches) {
-      el.classList.add('tb-sign-mobile-drift');
-      return () => el.classList.remove('tb-sign-mobile-drift');
-    }
-    let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
-    const loop = () => {
-      cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
-      el.style.setProperty('--rx', cy.toFixed(2) + 'deg');
-      el.style.setProperty('--ry', cx.toFixed(2) + 'deg');
-      raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.02 ? requestAnimationFrame(loop) : 0;
-    };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
-    const move = (e: PointerEvent) => {
-      tx = (e.clientX / window.innerWidth - 0.5) * 16;
-      ty = -(e.clientY / window.innerHeight - 0.5) * 12;
-      kick();
-    };
-    window.addEventListener('pointermove', move);
-    return () => { window.removeEventListener('pointermove', move); cancelAnimationFrame(raf); };
-  }, []);
-
   const tapSign = () => { setTaps((n) => n + 1); setPulse((n) => n + 1); };
   const conv = scans ? Math.round((opens / scans) * 100) : 0;
 
@@ -79,7 +55,7 @@ export const LandingView: React.FC = () => {
       <nav className="tb-nav"><div className="tb-nav-inner">
         <Link className="tb-brand" to="/" aria-label="Tábora Reviews, inicio"><span className="tb-brand-mark"><Star size={16} fill="currentColor"/></span><span className="tb-brand-word">tábora<i> reviews</i></span></Link>
         <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link to="/precios">Precios</Link><Link to="/ingresar">Ingresar</Link></div>
-        <Link className="tb-button tb-button-primary tb-nav-cta" to={isAuthenticated ? dashboardPath : "/registro"}>{isAuthenticated ? "Dashboard" : "Crear cuenta"} <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
+        <Link ref={ctaNav} className="tb-button tb-button-primary tb-nav-cta tb-tilt" to={isAuthenticated ? dashboardPath : "/registro"}>{isAuthenticated ? "Dashboard" : "Crear cuenta"} <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
       </div></nav>
 
       <header className="tb-hero">
@@ -93,7 +69,7 @@ export const LandingView: React.FC = () => {
               <span className="tb-line tb-muted"><span className="tb-l4"><em>en Google.</em></span></span>
             </h1>
             <p className="tb-lead tb-e2">Un cartel en tu mostrador: apoyan el celu o escanean el QR y caen directo a tu ficha de reseñas. Vos ves cuántos lo usan, en un panel clarito.</p>
-            <div className="tb-hero-actions tb-e3"><Link className="tb-button tb-button-primary" to="/registro">Empezar con Tábora <span className="tb-arrow"><ArrowRight size={15}/></span></Link><a className="tb-button tb-button-ghost" href="#demo"><ScanLine size={16}/> Probar la demo</a></div>
+            <div className="tb-hero-actions tb-e3"><Link ref={ctaHero} className="tb-button tb-button-primary tb-tilt" to="/registro">Empezar con Tábora <span className="tb-arrow"><ArrowRight size={15}/></span></Link><a className="tb-button tb-button-ghost" href="#demo"><ScanLine size={16}/> Probar la demo</a></div>
             <div className="tb-trust-row tb-e4"><span><Check size={14}/> Sin bajar nada</span><span><Check size={14}/> QR + NFC</span><span><Check size={14}/> Datos claros</span></div>
           </div>
 
