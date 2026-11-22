@@ -155,7 +155,7 @@ En la medida permitida por la legislación aplicable, la Responsable no será re
 ## 13. Modificaciones
 Estos Términos podrán actualizarse para reflejar cambios del Servicio, legales o técnicos. La versión vigente indicará su fecha de actualización. Cuando un cambio afecte de manera sustancial el uso del Servicio, se procurará comunicarlo por medios razonables.
 
-## 12. Ley aplicable y contacto
+## 14. Ley aplicable y contacto
 Estos Términos se interpretan conforme a las leyes de la República Argentina. Cualquier controversia será sometida a las autoridades y tribunales que resulten competentes conforme a la normativa aplicable, sin limitar derechos de consumidores o usuarios que sean irrenunciables.
 
 Para consultas, ejercicio de derechos o solicitudes relacionadas con el Servicio, contactar por WhatsApp: **[WHATSAPP]**.
