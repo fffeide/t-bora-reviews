@@ -155,10 +155,10 @@
 }
 .approved-panel .k small { order: 3; font: 400 11px/1.4 var(--font-ui); color: var(--faint); margin-top: 2px; }
 .approved-panel .k.tint-lavender { --c: var(--star); }
-.approved-panel .k.tint-amber { --c: var(--warn); }
-.approved-panel .k.tint-green { --c: var(--ok); }
-.approved-panel .k.tint-cyan { --c: #d9d2c0; }
-.approved-panel .k.tint-coral { --c: var(--bad); }
+.approved-panel .k.tint-amber { --c: var(--accent-orange); }
+.approved-panel .k.tint-green { --c: var(--accent-green); }
+.approved-panel .k.tint-cyan { --c: var(--accent-cyan); }
+.approved-panel .k.tint-coral { --c: var(--accent-coral); }
 
 /* ── Tarjetas ────────────────────────────────────────────── */
 .approved-panel .bk { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; margin-top: 12px; }
