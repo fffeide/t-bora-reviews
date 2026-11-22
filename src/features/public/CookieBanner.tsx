@@ -55,7 +55,7 @@ export const CookieBanner: React.FC = () => {
             <p className="font-semibold text-sm mb-1">Preferencias de privacidad</p>
             <p className="text-micro text-[var(--text-muted)]">
               Usamos almacenamiento técnico imprescindible para iniciar sesión y proteger tu cuenta.
-              Actualmente no activamos analítica ni publicidad. Esta elección se guarda en este dispositivo para respetar tu preferencia si incorporamos herramientas opcionales en el futuro.
+              Actualmente no hay analítica, publicidad ni cookies opcionales. Aceptar o rechazar guarda tu preferencia en este dispositivo; ninguna de las dos opciones activa seguimiento en esta versión.
             </p>
             <p className="mt-2 text-micro">
               <Link to="/privacy" className="text-[var(--brand)] underline">Política de Privacidad</Link>
@@ -64,10 +64,10 @@ export const CookieBanner: React.FC = () => {
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <button type="button" onClick={() => saveChoice('accepted')} className="rounded-full bg-[var(--star)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--star-ink)]">
-                Aceptar opcionales
+                Aceptar
               </button>
               <button type="button" onClick={() => saveChoice('rejected')} className="rounded-full border border-[var(--line-2)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--fg)]">
-                Rechazar opcionales
+                Rechazar
               </button>
             </div>
           </div>
