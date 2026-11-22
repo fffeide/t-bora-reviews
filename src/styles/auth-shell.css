@@ -123,3 +123,26 @@
 .approved-auth .st button.is-selected svg, .tb-rating-stars button.is-selected svg { fill:var(--star); animation:none; transform:scale(1.16); }
 .approved-auth .st button:focus-visible, .tb-rating-stars button:focus-visible { outline:2px solid var(--star); outline-offset:3px; }
 @media (prefers-reduced-motion: reduce) { .approved-auth .st button svg, .tb-rating-stars button svg { animation:none; } }
+
+
+/* Interacción de las estrellas: hover/foco y pequeña celebración al seleccionar */
+.tb-rating-stars{position:relative}
+.tb-rating-stars .tb-rating-confetti{position:absolute;inset:50% auto auto 50%;width:1px;height:1px;pointer-events:none;z-index:2}
+.tb-rating-stars .tb-rating-confetti i{position:absolute;width:5px;height:8px;border-radius:2px;background:var(--star);animation:tb-rating-confetti .8s var(--ease-out) both}
+.tb-rating-stars .tb-rating-confetti i:nth-child(2n){background:var(--ok)}
+.tb-rating-stars .tb-rating-confetti i:nth-child(3n){background:var(--info)}
+.tb-rating-stars .tb-rating-confetti i:nth-child(4n){background:var(--warn)}
+.tb-rating-stars .tb-rating-confetti i:nth-child(1){--x:-38px;--y:-28px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(2){--x:-24px;--y:-42px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(3){--x:-8px;--y:-34px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(4){--x:10px;--y:-44px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(5){--x:28px;--y:-32px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(6){--x:42px;--y:-15px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(7){--x:-42px;--y:5px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(8){--x:-27px;--y:24px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(9){--x:-8px;--y:34px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(10){--x:12px;--y:28px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(11){--x:30px;--y:18px}
+.tb-rating-stars .tb-rating-confetti i:nth-child(12){--x:44px;--y:0px}
+@keyframes tb-rating-confetti{from{opacity:1;transform:translate(0,0) rotate(0) scale(1)}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(190deg) scale(.55)}}
+@media(prefers-reduced-motion:reduce){.tb-rating-stars .tb-rating-confetti i{animation:none;opacity:0}}
