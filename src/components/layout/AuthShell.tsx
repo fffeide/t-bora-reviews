@@ -11,6 +11,7 @@ export const RatingStars: React.FC<{ className?: string; label?: string }> = ({ 
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); if (confettiTimer.current) clearTimeout(confettiTimer.current); }, []);
   const choose = (rating: number) => {
+    setHovered(0);
     setSelected(rating);
     setConfetti(true);
     if (confettiTimer.current) clearTimeout(confettiTimer.current);
