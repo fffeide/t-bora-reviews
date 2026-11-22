@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Activity, Check, Copy, Layers, MessageCircle, Plus, QrCode, RefreshCw, Search, Store, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
-import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerPlan, ManufacturerStaffUser, InvoiceItem, ReplacementOrder } from '../../api';
+import { api, Tenant, Cartel, BusinessAtRisk, ManufacturerStaffUser, ReplacementOrder } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
 import { useToast } from '../../components/ui/Toast';
 import { formatNumber } from '../../lib/formatters';
@@ -11,7 +11,6 @@ import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 
 type Tab='resumen'|'clientes'|'lotes'|'planes'|'cobros'|'marca';
 type ManufacturerSummary={businessesCount:number;activeCartelesCount:number;atRiskCount:number;scans30d:number;qrScans30d:number;nfcScans30d:number;scansByDay:Array<{day:string;scans:number}>;topCartel:{id:string;name:string;scans:number}|null;mrr:number|null};
-const money=(value:number,currency='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency,maximumFractionDigits:0}).format(value);
 const dateLabel=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});};
 
 export const ManufacturerDashboard:React.FC=()=>{
@@ -36,7 +35,6 @@ export const ManufacturerDashboard:React.FC=()=>{
   const [replaceName,setReplaceName]=useState('');
   const [replaceLocation,setReplaceLocation]=useState('');
   const [replacing,setReplacing]=useState(false);
-  const [addingPack,setAddingPack]=useState(false);
 
   const [brandName,setBrandName]=useState(tenant?.name||'');
   const [brandColorInput,setBrandColorInput]=useState(brandColor||tenant?.brandColor||'#ffbf1f');
@@ -54,24 +52,18 @@ export const ManufacturerDashboard:React.FC=()=>{
   const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listManufacturerCarteles?api.listManufacturerCarteles():Promise.reject(new Error('El servicio de carteles del fabricante no está disponible.'))});
   const riskQuery=useDataQuery<BusinessAtRisk[]>({queryFn:()=>api.getBusinessesAtRisk(manufacturerId)});
   const summaryQuery=useDataQuery<ManufacturerSummary|null>({queryFn:()=>api.getManufacturerSummary?api.getManufacturerSummary():Promise.resolve(null as ManufacturerSummary|null)});
-  const planQuery=useDataQuery<ManufacturerPlan>({queryFn:()=>api.getManufacturerPlan(manufacturerId)});
-  const invoicesQuery=useDataQuery<InvoiceItem[]>({queryFn:()=>api.listInvoices(manufacturerId)});
   const staffQuery=useDataQuery<ManufacturerStaffUser[]>({queryFn:()=>canManageTeam?api.listManufacturerStaff(manufacturerId):Promise.resolve([])});
 
   const businesses=businessesQuery.data||[];
   const carteles=useMemo(()=>(cartelesQuery.data||[]).filter(c=>c.manufacturerId===manufacturerId&&c.status!=='trash'),[cartelesQuery.data,manufacturerId]);
   const risks=riskQuery.data||[];
   const summary=summaryQuery.data;
-  const plan=planQuery.data;
-  const invoices=invoicesQuery.data||[];
   const staff=staffQuery.data||[];
   const filteredBusinesses=useMemo(()=>businesses.filter(b=>{
     const matchesSearch=!search||b.name.toLowerCase().includes(search.toLowerCase())||b.contactEmail.toLowerCase().includes(search.toLowerCase());
     const matchesStatus=statusFilter==='todos'||risks.some(r=>r.business.id===b.id);
     return matchesSearch&&matchesStatus;
   }),[businesses,search,statusFilter,risks]);
-  const paid=invoices.filter(i=>i.status==='paid').reduce((sum,i)=>sum+i.amount,0);
-  const pending=invoices.filter(i=>i.status==='pending').reduce((sum,i)=>sum+i.amount,0);
   const series=summary?.scansByDay||[];
   const maxSeries=Math.max(1,...series.map(item=>item.scans));
   const chartPoints=series.map((item,index)=>`${series.length<=1?150:10+(index/(series.length-1))*280},${90-(item.scans/maxSeries)*70}`).join(' ');
@@ -100,12 +92,6 @@ export const ManufacturerDashboard:React.FC=()=>{
       setReplaceTarget(null);success('Reemplazo creado',`El nuevo cartel ${result.newCartel.shortCode} conserva el historial.`);
     }catch(err){toastError('No se pudo reemplazar el cartel',err instanceof Error?err.message:'Error');}
     finally{setReplacing(false);}
-  };
-  const addPack=async(packSize:number)=>{
-    setAddingPack(true);
-    try{await api.addCartelesPack(manufacturerId,packSize);await planQuery.refetch();success('Cupo ampliado',`Se agregaron ${packSize} carteles al cupo.`);}
-    catch(err){toastError('No se pudo ampliar el cupo',err instanceof Error?err.message:'Error');}
-    finally{setAddingPack(false);}
   };
   const contactRisk=(risk:BusinessAtRisk)=>{
     const message=`Hola ${risk.business.name}, ¿cómo estás? Vimos que hace un tiempo no registrás actividad en tus carteles. Si necesitás ayuda, estamos para darte una mano.`;
@@ -203,22 +189,13 @@ export const ManufacturerDashboard:React.FC=()=>{
       </section>
     </>}
     {activeTab==='planes'&&<section className="cd section-top">
-      <div className="hd"><h2>Plan del taller</h2>{plan&&<span className={'bd '+(plan.status==='active'?'ok':'am')}>{plan.status==='active'?'Activo':plan.status==='past_due'?'Pago pendiente':'Período de gracia'}</span>}</div>
-      {plan?<><div className="kp kp-three">
-        <div className="k tint-lavender"><span>Plan</span><b className="metric-large">{plan.planName}</b><small>Suscripción actual</small></div>
-        <div className="k tint-cyan"><span>Cupo utilizado</span><b>{plan.cartelesUsed}/{plan.cartelesLimit}</b><small>Carteles incluidos</small></div>
-        <div className="k tint-green"><span>Precio mensual</span><b className="metric-large">{money(plan.pricePerMonth,plan.currency||'ARS')}</b><small>Según tu plan vigente</small></div>
-      </div><div className="usage-block"><div className="row-between"><span className="hp">Uso del cupo</span><b className="m">{Math.min(100,Math.round(plan.cartelesUsed/Math.max(1,plan.cartelesLimit)*100))}%</b></div><div className="bar"><progress className="bar-progress" max={Math.max(1,plan.cartelesLimit)} value={plan.cartelesUsed}/></div></div>
-      <div className="row"><div className="t"><b>Próxima facturación</b><small>{dateLabel(plan.nextBillingDate)}</small></div><span className="bd">{plan.paymentMethod.brand} ···· {plan.paymentMethod.last4}</span></div>
-      {plan.status==='grace_period'&&<p className="hp">Te quedan {plan.graceDaysRemaining} días del período de gracia.</p>}
-      <div className="cd"><div className="hd"><h2>Ampliar capacidad</h2><span className="lv">Packs adicionales</span></div><p className="hp">Sumá carteles al cupo de tu plan sin cambiar de suscripción.</p><div className="acts"><button className="btn" disabled={addingPack} onClick={()=>addPack(10)}>+10 carteles</button><button className="btn" disabled={addingPack} onClick={()=>addPack(25)}>+25 carteles</button><button className="btn p" disabled={addingPack} onClick={()=>addPack(50)}>+50 carteles</button></div></div>
-      </>:<div className="empty">No hay información de plan disponible para esta cuenta.</div>}
+      <div className="hd"><h2>Planes del taller</h2><span className="bd vi">En preparación</span></div>
+      <p className="hp">Estamos definiendo los planes, sus límites y sus precios antes de habilitar contrataciones.</p>
+      <div className="empty">Tu espacio sigue disponible. Por ahora no hay suscripciones, ampliaciones de cupo ni cobros activos desde Tábora.</div>
     </section>}
     {activeTab==='cobros'&&<section className="cd section-top">
-      <div className="hd"><h2>Facturación</h2><span className="bd vi">Movimientos reales</span></div>
-      <div className="kp kp-two"><div className="k tint-green"><span>Facturado y pagado</span><b className="metric-large-xl">{money(paid)}</b><small>Facturas pagadas</small></div><div className="k tint-amber"><span>Pendiente</span><b className="metric-large-xl">{money(pending)}</b><small>Facturas pendientes</small></div></div>
-      {invoices.map(invoice=><div className="row" key={invoice.id}><div className="t"><b>{invoice.number}</b><small>{dateLabel(invoice.date)}</small></div><strong className="m">{money(invoice.amount,invoice.currency||'ARS')}</strong><span className={'bd '+(invoice.status==='paid'?'ok':'am')}>{invoice.status==='paid'?'Pagado':'Pendiente'}</span></div>)}
-      {!invoices.length&&<div className="empty">Todavía no hay facturas para mostrar.</div>}
+      <div className="hd"><h2>Facturación</h2><span className="bd vi">No habilitada</span></div>
+      <div className="empty">Todavía no procesamos pagos ni emitimos facturas desde este panel. Cuando la integración esté lista, acá vas a poder consultar tus movimientos reales.</div>
     </section>}
     {activeTab==='marca'&&<>
       <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2><span className="bd vi">Marca</span></div>
