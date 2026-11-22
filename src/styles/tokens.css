@@ -30,6 +30,12 @@
   --bad: #f2705f;
   --info: #9ec1ff;
 
+  /* Acentos informativos compartidos entre landing y paneles */
+  --accent-cyan: #42bfd1;
+  --accent-orange: #ed9b48;
+  --accent-green: #79b879;
+  --accent-coral: #df7777;
+
   /* Tipografía */
   --font-display: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
