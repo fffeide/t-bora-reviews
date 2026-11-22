@@ -96,7 +96,7 @@ Este EULA se rige por las leyes de la República Argentina, respetando las norma
 **Última actualización: [FECHA]**
 
 ## 1. Identificación y aceptación
-Tábora Reviews (en adelante, el “Servicio”) es una plataforma digital operada por **[TITULAR]**, con domicilio en **[DOMICILIO]** (en adelante, la “Responsable”). Al marcar la casilla correspondiente y pulsar el botón de creación de cuenta, la persona usuaria presta su aceptación expresa de estos Términos y de la Política de Privacidad. Sin esa aceptación no se habilita el alta. El uso posterior del Servicio queda sujeto a la versión vigente.
+Tábora Reviews (en adelante, el “Servicio”) es una plataforma digital administrada bajo ese nombre comercial desde la República Argentina. Al marcar la casilla correspondiente y pulsar el botón de creación de cuenta, la persona usuaria presta su aceptación expresa de estos Términos y de la Política de Privacidad. Sin esa aceptación no se habilita el alta. El uso posterior del Servicio queda sujeto a la versión vigente.
 
 Si una persona utiliza el Servicio en nombre de un comercio o empresa, declara contar con autorización suficiente para hacerlo y para vincular los recursos digitales de ese negocio.
 
