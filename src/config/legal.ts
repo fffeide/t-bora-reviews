@@ -79,7 +79,7 @@ El Software y sus componentes son propiedad de Tábora o de sus licenciantes. To
 ## 11. Garantías y responsabilidad
 El Software se ofrece con las funciones y disponibilidad vigentes al momento del uso. En la medida permitida por la ley, Tábora no garantiza que los servicios de terceros permanezcan disponibles o sin cambios. Nada de este EULA limita derechos irrenunciables de consumidores ni responsabilidades que no puedan excluirse legalmente.
 
-## 14. Ley aplicable y contacto
+## 12. Ley aplicable y contacto
 Este EULA se rige por las leyes de la República Argentina, respetando las normas imperativas y de protección al consumidor que correspondan. Para consultas o reclamos, contactar exclusivamente por WhatsApp: **[WHATSAPP]**.
     `,
   },
