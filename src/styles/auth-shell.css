@@ -109,3 +109,17 @@
 @media(max-width:900px){.approved-auth .au{grid-template-columns:1fr}.approved-auth .brand{display:none}}
 @media(max-width:520px){.approved-auth .fm{padding:24px 14px}.approved-auth .form{padding:20px}.approved-auth .auth-grid{grid-template-columns:1fr}.approved-auth .auth-choice{min-height:100px}}
 @media(prefers-reduced-motion:reduce){.approved-auth *{animation:none!important;transition:none!important}}
+
+
+/* Estrellas compartidas: login, registro y CTA de la landing */
+.approved-auth .st, .tb-rating-stars { display:flex; align-items:center; gap:8px; }
+.approved-auth .st button, .tb-rating-stars button { display:grid; place-items:center; padding:2px; border:0; background:transparent; color:var(--line-2); cursor:pointer; border-radius:8px; }
+.approved-auth .st button svg, .tb-rating-stars button svg { width:30px; height:30px; fill:var(--line-2); animation:tb-star 4.5s infinite; transition:fill .2s, transform .2s; }
+.approved-auth .st button:nth-child(1) svg, .tb-rating-stars button:nth-child(1) svg { animation-delay:0s; }
+.approved-auth .st button:nth-child(2) svg, .tb-rating-stars button:nth-child(2) svg { animation-delay:.12s; }
+.approved-auth .st button:nth-child(3) svg, .tb-rating-stars button:nth-child(3) svg { animation-delay:.24s; }
+.approved-auth .st button:nth-child(4) svg, .tb-rating-stars button:nth-child(4) svg { animation-delay:.36s; }
+.approved-auth .st button:nth-child(5) svg, .tb-rating-stars button:nth-child(5) svg { animation-delay:.48s; }
+.approved-auth .st button.is-selected svg, .tb-rating-stars button.is-selected svg { fill:var(--star); animation:none; transform:scale(1.16); }
+.approved-auth .st button:focus-visible, .tb-rating-stars button:focus-visible { outline:2px solid var(--star); outline-offset:3px; }
+@media (prefers-reduced-motion: reduce) { .approved-auth .st button svg, .tb-rating-stars button svg { animation:none; } }
