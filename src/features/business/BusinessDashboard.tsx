@@ -140,7 +140,7 @@ export const BusinessDashboard: React.FC = () => {
       {prominentAlert&&<div className="cd warning-card"><div className="hd"><h2>{prominentAlert.title}</h2><span className="bd am">Aviso</span></div><p className="hp">{prominentAlert.message}</p></div>}
       <div className="tabs tabs-spaced">{([7,30] as const).map(n=><button key={n} className={range===n?'on':''} onClick={()=>setRange(n)}>Últimos {n} días</button>)}</div>
       <div className="kp">
-        <div className="k tint-lavender"><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b></div>
+        <div className="k tint-cyan"><div className="ki"><ScanLine size={18}/></div><span>Toques al cartel</span><b>{formatNumber(stats.totalScans)}</b></div>
         <div className="k tint-amber"><div className="ki"><Star size={18}/></div><span>Días con actividad</span><b>{stats.scansByDay.filter(day=>day.total>0).length}</b></div>
         <div className="k tint-green"><div className="ki"><ScanLine size={18}/></div><span>Promedio diario</span><b>{formatNumber(Math.round(stats.totalScans/range))}</b></div>
         <div className="k tint-cyan"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b></div>
