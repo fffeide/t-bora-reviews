@@ -27,31 +27,22 @@ export const PricingView: React.FC = () => {
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
 
   return (
-    <div className="min-h-screen bg-[#070d18] text-white flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)] flex flex-col relative overflow-x-hidden selection:bg-white/20 selection:text-white">
       {/* Luces y Resplandores Atmosféricos de Fondo */}
       <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[900px] h-[550px] bg-gradient-to-b from-blue-600/20 via-cyan-500/10 to-transparent blur-3xl opacity-70" />
-        <div className="absolute top-[35%] right-[-10%] w-[600px] h-[450px] bg-gradient-to-l from-indigo-600/15 to-transparent blur-3xl opacity-50" />
-        <div className="absolute bottom-[-5%] left-[-10%] w-[600px] h-[450px] bg-gradient-to-r from-blue-700/15 to-transparent blur-3xl opacity-40" />
+        <div className="absolute top-[-12%] left-1/2 -translate-x-1/2 w-[900px] h-[480px] bg-gradient-to-b from-cyan-400/[0.07] to-transparent blur-3xl" />
       </div>
 
       {/* Navegación Superior */}
       <header className="relative z-10 w-full border-b border-white/10 bg-black/30 backdrop-blur-xl sticky top-0">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/20 group-hover:bg-white/20 transition shadow-inner">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-white">
-                <path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7.5 0" />
-                <path d="M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7.5 0" opacity="0.6" />
-              </svg>
-            </div>
-            <div>
-              <span className="font-display font-bold text-white text-base tracking-tight block">
-                Toque
-              </span>
-              <span className="text-[10px] text-white/60 block -mt-0.5">
-                Planes y Tarifas
-              </span>
+            <span className="w-8 h-8 rounded-full bg-[var(--star)] text-[var(--star-ink)] flex items-center justify-center">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 7 7.5.6-5.7 4.9 1.8 7.4L12 18l-6.6 3.9 1.8-7.4L1.5 9.6 9 9z"/></svg>
+            </span>
+            <div className="leading-none">
+              <span className="font-display text-[26px] tracking-tight text-[var(--fg)] block">tábora <em className="text-[var(--muted)]">reviews</em></span>
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[var(--faint)] font-mono block mt-1">Planes y tarifas</span>
             </div>
           </Link>
 
@@ -70,7 +61,7 @@ export const PricingView: React.FC = () => {
             </Link>
             <Link
               to="/registro"
-              className="text-xs font-semibold bg-white text-slate-950 px-4 py-2 rounded-full hover:bg-slate-100 transition shadow-sm"
+              className="text-xs font-semibold bg-[var(--star)] text-[var(--star-ink)] px-4 py-2 rounded-full hover:bg-[var(--star-hi)] transition"
             >
               Probar 30 días gratis
             </Link>
@@ -103,7 +94,7 @@ export const PricingView: React.FC = () => {
                 onClick={() => setPricingTarget('business')}
                 className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer flex items-center justify-center gap-2 ${
                   pricingTarget === 'business'
-                    ? 'bg-white text-slate-950 shadow-lg scale-[1.02]'
+                    ? 'bg-[var(--fg)] text-[var(--bg)]'
                     : 'text-white/70 hover:text-white'
                 }`}
               >
@@ -116,7 +107,7 @@ export const PricingView: React.FC = () => {
                 onClick={() => setPricingTarget('manufacturer')}
                 className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all duration-300 cursor-pointer flex items-center justify-center gap-2 ${
                   pricingTarget === 'manufacturer'
-                    ? 'bg-white text-slate-950 shadow-lg scale-[1.02]'
+                    ? 'bg-[var(--fg)] text-[var(--bg)]'
                     : 'text-white/70 hover:text-white'
                 }`}
               >
@@ -133,7 +124,7 @@ export const PricingView: React.FC = () => {
               onClick={() => setBillingPeriod('monthly')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 cursor-pointer ${
                 billingPeriod === 'monthly'
-                  ? 'bg-white text-slate-950 shadow-md scale-[1.02]'
+                  ? 'bg-[var(--fg)] text-[var(--bg)]'
                   : 'text-white/70 hover:text-white'
               }`}
             >
@@ -144,7 +135,7 @@ export const PricingView: React.FC = () => {
               onClick={() => setBillingPeriod('yearly')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 flex items-center gap-1.5 cursor-pointer ${
                 billingPeriod === 'yearly'
-                  ? 'bg-white text-slate-950 shadow-md scale-[1.02]'
+                  ? 'bg-[var(--fg)] text-[var(--bg)]'
                   : 'text-white/70 hover:text-white'
               }`}
             >
@@ -225,7 +216,7 @@ export const PricingView: React.FC = () => {
               <div className="p-7 sm:p-8 rounded-3xl bg-gradient-to-b from-blue-950/60 to-slate-900/80 border-2 border-cyan-400/50 backdrop-blur-2xl relative flex flex-col justify-between shadow-2xl hover:border-cyan-400/80 transition-all duration-300 group">
                 {/* Badge Destacado */}
                 <div className="absolute -top-3.5 right-6">
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 px-3 py-1 rounded-full shadow-md flex items-center gap-1 font-sans">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-[var(--star)] text-[var(--star-ink)] px-3 py-1 rounded-full shadow-md flex items-center gap-1 font-sans">
                     <Zap className="w-3 h-3 fill-current" />
                     Recomendado
                   </span>
@@ -297,7 +288,7 @@ export const PricingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/registro?plan=comercio_pro&tipo=negocio')}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 transition-all duration-200 cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-[var(--star)] hover:bg-[var(--star-hi)] text-[var(--star-ink)] text-xs font-bold transition-all duration-200 cursor-pointer"
                 >
                   Comenzar 30 días de prueba gratis
                 </button>
@@ -472,7 +463,7 @@ export const PricingView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/registro?tipo=negocio')}
-            className="px-5 py-3 rounded-full bg-white text-slate-950 font-bold text-xs hover:bg-slate-100 transition shadow-md shrink-0 cursor-pointer"
+            className="px-5 py-3 rounded-full bg-[var(--star)] text-[var(--star-ink)] font-bold text-xs hover:bg-[var(--star-hi)] transition shrink-0 cursor-pointer"
           >
             Comenzar prueba
           </button>
@@ -526,7 +517,7 @@ export const PricingView: React.FC = () => {
       <footer className="relative z-10 border-t border-white/10 bg-black/40 backdrop-blur-md py-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/60">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-white">Toque</span>
+            <span className="font-display text-xl text-[var(--fg)]">tábora <em className="text-[var(--muted)]">reviews</em></span>
             <span>· Plataforma SaaS de cartelería inteligente</span>
           </div>
 

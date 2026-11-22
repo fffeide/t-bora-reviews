@@ -83,7 +83,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return (localStorage.getItem('toque_density') as DensityMode) || 'comfortable';
   });
 
-  const [brandColor, setBrandColorState] = useState<string>('#3A3FE0');
+  const [brandColor, setBrandColorState] = useState<string>('#ffbf1f');
 
   // Resolver sistema
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {

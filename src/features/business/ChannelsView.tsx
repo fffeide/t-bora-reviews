@@ -235,7 +235,7 @@ export const ChannelsView: React.FC = () => {
                       </div>
                       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-2.5 w-full rounded-full overflow-hidden" aria-label={`${Math.round(pct)} por ciento de interacciones`}>
                         <rect width="100" height="10" rx="5" fill="rgba(255,255,255,0.1)" />
-                        <rect width={Math.max(4, pct)} height="10" rx="5" fill="#3b82f6" />
+                        <rect width={Math.max(4, pct)} height="10" rx="5" fill="var(--star)" />
                       </svg>
                     </div>
                   );

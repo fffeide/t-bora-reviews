@@ -39,13 +39,13 @@ export const ManufacturerDashboard:React.FC=()=>{
   const [addingPack,setAddingPack]=useState(false);
 
   const [brandName,setBrandName]=useState(tenant?.name||'');
-  const [brandColorInput,setBrandColorInput]=useState(brandColor||tenant?.brandColor||'#bec8ff');
+  const [brandColorInput,setBrandColorInput]=useState(brandColor||tenant?.brandColor||'#ffbf1f');
   const [brandLogo,setBrandLogo]=useState(tenant?.brandLogo||'');
   const [savingBrand,setSavingBrand]=useState(false);
   useEffect(()=>{
     if(!tenant)return;
     setBrandName(tenant.name||'');
-    setBrandColorInput(tenant.brandColor||'#bec8ff');
+    setBrandColorInput(tenant.brandColor||'#ffbf1f');
     setBrandLogo(tenant.brandLogo||'');
     if(tenant.brandColor)setBrandColor(tenant.brandColor);
   },[tenant?.id,tenant?.name,tenant?.brandColor,tenant?.brandLogo,setBrandColor]);
@@ -149,7 +149,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   }[activeTab]||['Resumen',''];
   const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>void createMerchantInvite()} disabled={creatingInvite}><Plus size={16}/> {creatingInvite?'Creando enlace...':'Invitar comercio'}</button>}</div>;
 
-  if(businessesQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[#111113] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
+  if(businessesQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if(businessesQuery.isError||cartelesQuery.isError)return <div className="cd"><h2>No pudimos cargar los datos del taller</h2><p className="hp">{businessesQuery.error?.message||cartelesQuery.error?.message}</p><button className="btn p" onClick={()=>{void businessesQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></div>;
 
   return <div className="approved-panel-content">
@@ -164,7 +164,7 @@ export const ManufacturerDashboard:React.FC=()=>{
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Actividad de la red</h2><span className="lv">Últimos 30 días</span></div>
-          {series.length?<div className="network-chart-wrap"><svg className="network-line-chart" viewBox="0 0 300 110" role="img" aria-label="Interacciones diarias de los últimos 30 días" preserveAspectRatio="none"><line x1="10" y1="90" x2="290" y2="90" stroke="rgba(255,255,255,.12)" strokeWidth="1"/><line x1="10" y1="55" x2="290" y2="55" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><line x1="10" y1="20" x2="290" y2="20" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><polyline points={chartPoints} fill="none" stroke="#bec8ff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg><div className="row-between hp"><span>{dateLabel(series[0].day)}</span><span>{dateLabel(series[series.length-1].day)}</span></div></div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
+          {series.length?<div className="network-chart-wrap"><svg className="network-line-chart" viewBox="0 0 300 110" role="img" aria-label="Interacciones diarias de los últimos 30 días" preserveAspectRatio="none"><line x1="10" y1="90" x2="290" y2="90" stroke="rgba(255,255,255,.12)" strokeWidth="1"/><line x1="10" y1="55" x2="290" y2="55" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><line x1="10" y1="20" x2="290" y2="20" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><polyline points={chartPoints} fill="none" stroke="var(--star)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg><div className="row-between hp"><span>{dateLabel(series[0].day)}</span><span>{dateLabel(series[series.length-1].day)}</span></div></div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
         </section>
         <section className="cd"><div className="hd"><h2>Actividad destacada</h2><span className="bd vi">Datos reales</span></div>
           {summary?.topCartel?<div className="row"><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}

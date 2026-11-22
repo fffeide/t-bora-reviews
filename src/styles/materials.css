@@ -1,247 +1,154 @@
 /**
- * Toque — Sistema de Materiales Liquid Glass (Aurora Weather Aesthetic)
- * Estética fiel de vidrio líquido sobre fondo de tormenta atmosférico.
+ * Tábora Reviews — Materiales compartidos
+ * Mantiene los NOMBRES de clase "aurora-*" y "material-*" (los usan Card, Dialog, Sheet,
+ * Legal, Estado, Arrepentimiento, Galería UI…) pero con el material nuevo: superficie mate
+ * cálida + borde de 1px. Un solo material, reutilizado en todo.
  */
-
 :root {
   --u: min(100vw / 1357, 100dvh / 871);
-  --ink: #ffffff;
-  --glass: rgba(255, 255, 255, 0.22);
-  --glass-line: rgba(255, 255, 255, 0.22);
-  --glass-rail: linear-gradient(180deg,
-    rgba(34, 48, 70, 0.72) 0%,
-    rgba(26, 38, 56, 0.80) 50%,
-    rgba(20, 29, 44, 0.86) 100%);
-  --glass-sidebar: linear-gradient(180deg,
-    rgba(18, 20, 26, 0.95) 0%,
-    rgba(13, 15, 20, 0.97) 50%,
-    rgba(9, 10, 14, 0.98) 100%);
-  --e-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --e-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --glass: var(--surface);
+  --glass-line: var(--line);
+  --ink: var(--fg);
+  --e-out: var(--ease-out);
+  --e-soft: var(--ease-soft);
   --e-pen: cubic-bezier(0.37, 0.01, 0.2, 1);
 }
 
-@supports not (height: 100dvh) {
-  :root {
-    --u: min(100vw / 1357, 100vh / 871);
-  }
-}
-
-/* Nivel 1: Fondo de Escenario Atmosférico Líquido (Fondo más claro Liquid Glass) */
-.aurora-stage {
-  background-color: #2b3547;
-  background-image:
-    radial-gradient(ellipse 95% 65% at 50% -10%, rgba(95, 140, 220, 0.42) 0%, transparent 75%),
-    radial-gradient(ellipse 80% 55% at 85% 45%, rgba(70, 170, 215, 0.32) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 60% at 15% 75%, rgba(90, 130, 210, 0.38) 0%, transparent 65%),
-    linear-gradient(180deg, #2b3547 0%, #202938 100%);
-  background-attachment: fixed;
-  color: var(--ink);
+/* Fondo de página para vistas Tailwind */
+.aurora-stage,
+.material-page-bg {
   position: relative;
   min-height: 100vh;
-  transition: background 0.4s ease;
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 80% 40% at 50% -8%, rgb(var(--star-rgb) / 0.055), transparent 70%);
+  color: var(--fg);
 }
+.aurora-stage.aurora-bg-navy,
+.aurora-stage.aurora-bg-obsidian,
+.aurora-stage.aurora-bg-teal { background-color: var(--bg); }
+.aurora-stage::after { content: none; }
 
-.aurora-stage.aurora-bg-navy {
-  background-color: #2b3547;
-  background-image:
-    radial-gradient(ellipse 95% 65% at 50% -10%, rgba(95, 140, 220, 0.42) 0%, transparent 75%),
-    radial-gradient(ellipse 80% 55% at 85% 45%, rgba(70, 170, 215, 0.32) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 60% at 15% 75%, rgba(90, 130, 210, 0.38) 0%, transparent 65%),
-    linear-gradient(180deg, #2b3547 0%, #202938 100%);
-  background-attachment: fixed;
-}
-
-.aurora-stage.aurora-bg-obsidian {
-  background-color: #2a2e38;
-  background-image:
-    radial-gradient(ellipse 85% 50% at 50% -10%, rgba(90, 98, 122, 0.42) 0%, transparent 75%),
-    radial-gradient(ellipse 65% 45% at 80% 50%, rgba(70, 78, 100, 0.32) 0%, transparent 65%),
-    linear-gradient(180deg, #2a2e38 0%, #1c1f26 100%);
-  background-attachment: fixed;
-}
-
-.aurora-stage.aurora-bg-teal {
-  background-color: #1e333a;
-  background-image:
-    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(30, 170, 160, 0.38) 0%, transparent 75%),
-    radial-gradient(ellipse 65% 45% at 85% 60%, rgba(20, 125, 105, 0.32) 0%, transparent 65%),
-    linear-gradient(180deg, #1e333a 0%, #142227 100%);
-  background-attachment: fixed;
-}
-
-.aurora-stage::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(105deg, rgba(4, 16, 24, 0.28) 0%, rgba(4, 16, 24, 0.16) 40%, rgba(4, 16, 24, 0.05) 78%, transparent 100%),
-    linear-gradient(180deg, rgba(4, 16, 24, 0.10) 0%, transparent 22%),
-    linear-gradient(0deg, rgba(4, 16, 24, 0.05), rgba(4, 16, 24, 0.05));
-  z-index: 1;
-}
-
-/* Nivel 2: Barra Lateral Liquid Glass */
+/* Barra lateral (legado) */
 .aurora-sidebar-glass {
-  background: var(--glass-sidebar);
-  backdrop-filter: blur(18px) saturate(115%);
-  -webkit-backdrop-filter: blur(18px) saturate(115%);
-  border: 1px solid var(--glass-line);
-  border-radius: 26px;
-  box-shadow: 0 16px 40px -10px rgba(4, 16, 24, 0.45);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
 }
 
-/* Nivel 3: Tarjetas Liquid Glass (Rail Cards) */
-.aurora-card-glass {
+/* Tarjeta: el material base */
+.aurora-card-glass,
+.material-card {
   position: relative;
   overflow: hidden;
-  background: var(--glass-rail);
-  backdrop-filter: blur(26px) saturate(118%);
-  -webkit-backdrop-filter: blur(26px) saturate(118%);
-  border: 1px solid var(--glass-line);
-  border-radius: 24px;
-  box-shadow: 0 12px 32px -8px rgba(4, 16, 24, 0.35);
-  color: var(--ink);
-  transition: transform 0.25s var(--e-out), border-color 0.25s ease, box-shadow 0.25s ease;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--fg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  transition: border-color 0.25s var(--ease-soft), transform 0.25s var(--ease-out);
 }
+.aurora-card-glass:hover { border-color: var(--line-2); }
 
-.aurora-card-glass:hover {
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 16px 44px -8px rgba(4, 16, 24, 0.45);
-}
-
-/* Especular Sheen Coda */
+/* Brillo especular (una sola pasada) */
 .aurora-sheen::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  top: 0; bottom: 0; left: 0;
   width: 38%;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.17) 50%, transparent 100%);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.07) 50%, transparent);
   transform: skewX(-18deg);
   pointer-events: none;
-  animation: sheen 1.15s var(--e-soft) 2.55s 1 both;
+  animation: tb-sheen 1.15s var(--ease-soft) 1.4s 1 both;
+}
+@keyframes tb-sheen {
+  from { transform: translate3d(-150%, 0, 0) skewX(-18deg); }
+  to   { transform: translate3d(260%, 0, 0) skewX(-18deg); }
 }
 
-@keyframes sheen {
-  from {
-    transform: translate3d(-150%, 0, 0) skewX(-18deg);
-  }
-  to {
-    transform: translate3d(260%, 0, 0) skewX(-18deg);
-  }
-}
-
-/* Nivel 4: Botones y Chips de Vidrio */
+/* Botones y chips */
 .aurora-tool-btn {
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(16px) saturate(115%);
-  -webkit-backdrop-filter: blur(16px) saturate(115%);
-  border: 1px solid var(--glass-line);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
   border-radius: 9999px;
-  color: var(--ink);
-  transition: background 0.2s ease, transform 0.2s var(--e-out);
+  color: var(--fg);
+  transition: background 0.2s var(--ease-soft), border-color 0.2s var(--ease-soft);
 }
-
-.aurora-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
-  transform: translateY(-1px);
-}
-
+.aurora-tool-btn:hover { background: var(--surface-3); border-color: var(--faint); }
 .aurora-chip-glass {
-  background: rgba(255, 255, 255, 0.175);
-  backdrop-filter: blur(16px) saturate(115%);
-  -webkit-backdrop-filter: blur(16px) saturate(115%);
-  border: 1px solid var(--glass-line);
-  border-radius: 18px;
-  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--fg);
 }
 
-/* Nivel 5: Ventanas Emergentes, Pop-ups, Modales y Hojas Arrastrables (Reemplazo del antiguo 2B) */
-/* Fondo oscuro de alto contraste y opacidad 98%, desenfoque profundo y borde nítido para evitar mezclas con el fondo */
+/* Modales y hojas */
 .aurora-modal-surface,
 .aurora-sheet-surface {
-  background: rgba(10, 20, 36, 0.98);
-  backdrop-filter: blur(28px) saturate(140%);
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85);
-  color: #ffffff;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9);
+  color: var(--fg);
 }
-
 .aurora-modal-scrim {
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(8, 7, 5, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-
-/* Pip activo luminoso */
 .aurora-pip {
   position: absolute;
-  width: 5px;
-  height: 29px;
+  width: 4px; height: 26px;
   border-radius: 3px;
-  background: #ffffff;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+  background: var(--star);
 }
-
-/* Retrocompatibilidad con selectores de panel existentes */
-.material-page-bg {
-  background-color: #08121e;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(30, 64, 120, 0.45) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 40% at 85% 55%, rgba(14, 116, 144, 0.22) 0%, transparent 60%),
-    linear-gradient(180deg, #08121e 0%, #040911 100%);
-  background-attachment: fixed;
-  color: #ffffff;
-}
-
-.material-card {
-  background: var(--glass-rail);
-  backdrop-filter: blur(26px) saturate(118%);
-  -webkit-backdrop-filter: blur(26px) saturate(118%);
-  border: 1px solid var(--glass-line);
-  border-radius: 24px;
-  color: #ffffff;
-}
-
 .material-glass-bar {
-  background: rgba(4, 16, 24, 0.45);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  border-bottom: 1px solid var(--glass-line);
-  color: #ffffff;
+  background: rgba(13, 12, 10, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
 }
-
 .material-glass-dock {
-  background: var(--glass-rail);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  border: 1px solid var(--glass-line);
-  color: #ffffff;
+  background: rgba(21, 19, 15, 0.9);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--line);
+  color: var(--fg);
 }
 
-/* Animaciones del Gráfico SVG */
-@keyframes drawLine {
-  to {
-    stroke-dashoffset: 0;
-  }
+/* Vistas Tailwind dentro de .aurora-stage: formularios y CTA con el sistema nuevo */
+.aurora-stage input:not([type="checkbox"]):not([type="radio"]),
+.aurora-stage select,
+.aurora-stage textarea {
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  color: var(--fg);
+}
+.aurora-stage input::placeholder,
+.aurora-stage textarea::placeholder { color: var(--faint); }
+.aurora-stage input:focus,
+.aurora-stage select:focus,
+.aurora-stage textarea:focus {
+  outline: none;
+  border-color: var(--star);
+  box-shadow: 0 0 0 3px rgb(var(--star-rgb) / 0.18);
+}
+.aurora-stage .bg-white.text-slate-900,
+.aurora-stage button.bg-white,
+.aurora-stage a.bg-white {
+  background: var(--star);
+  color: var(--star-ink);
+  border-color: var(--star);
 }
 
+/* Gráfico SVG de línea */
+@keyframes drawLine { to { stroke-dashoffset: 0; } }
 .wline {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: drawLine 1.60s var(--e-pen) 1.50s forwards;
+  animation: drawLine 1.6s var(--e-pen) 0.6s forwards;
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .wline {
-    stroke-dashoffset: 0;
-    animation: none;
-  }
-  .aurora-sheen::after {
-    display: none;
-  }
+  .wline { stroke-dashoffset: 0; animation: none; }
+  .aurora-sheen::after { display: none; }
 }

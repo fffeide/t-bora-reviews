@@ -1,11 +1,10 @@
-:root{--motion-fast:120ms;--motion-base:220ms;--motion-panel:320ms;--ease-enter:cubic-bezier(.16,1,.3,1);--ease-exit:cubic-bezier(.7,0,.84,0);--ease-move:cubic-bezier(.65,0,.35,1)}
+:root{--motion-fast:140ms;--motion-base:240ms;--motion-panel:340ms;--ease-enter:cubic-bezier(.22,1,.36,1);--ease-exit:cubic-bezier(.7,0,.84,0);--ease-move:cubic-bezier(.65,0,.35,1)}
 button,[role="button"],.interactive-tap{-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
 button:not(:disabled),[role="button"]:not([aria-disabled="true"]),.interactive-tap{transition:color var(--motion-fast) var(--ease-enter),background-color var(--motion-fast) var(--ease-enter),border-color var(--motion-fast) var(--ease-enter),box-shadow var(--motion-fast) var(--ease-enter),transform var(--motion-fast) var(--ease-enter)}
-button:active:not(:disabled),[role="button"]:active:not([aria-disabled="true"]),.interactive-tap:active{transform:scale(.985);transition-duration:90ms}
-:focus-visible{outline:2px solid var(--ultramar,#5278ff);outline-offset:2px}
-[data-theme="dark"] :focus-visible{outline-color:var(--ultramar-hi,#8ba4ff)}
+button:active:not(:disabled),[role="button"]:active:not([aria-disabled="true"]),.interactive-tap:active{transform:scale(.97);transition-duration:90ms}
+:focus-visible{outline:2px solid var(--star);outline-offset:3px}
 .min-touch{min-width:44px;min-height:44px}
-.motion-enter{animation:tabora-enter 220ms var(--ease-enter) both}
+.motion-enter{animation:tabora-enter 240ms var(--ease-enter) both}
 @keyframes tabora-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 .motion-spinner{animation:tabora-spin 900ms linear infinite}
 @keyframes tabora-spin{to{transform:rotate(360deg)}}
