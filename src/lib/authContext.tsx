@@ -59,6 +59,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setTenant(current.tenant);
         await refreshTenantOptions();
       } else {
+        // Una respuesta 401 significa que no hay sesión: nunca conservar identidad previa.
+        setUser(null);
+        setTenant(null);
         setTenantOptions([]);
       }
     } catch {
@@ -123,12 +126,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const logout = async () => {
+    // Cerrar la sesión visual local incluso si el servidor no responde.
+    // La cookie se revoca en el backend; si falla, la próxima carga vuelve a validar /me.
+    setUser(null);
+    setTenant(null);
+    setTenantOptions([]);
     setIsLoading(true);
     try {
       await api.logout();
-      setUser(null);
-      setTenant(null);
-      setTenantOptions([]);
     } finally {
       setIsLoading(false);
     }
