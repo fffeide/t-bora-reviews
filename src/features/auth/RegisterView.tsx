@@ -103,7 +103,7 @@ export const RegisterView:React.FC=()=>{
       <div>
         <div className="steps">{[1,2,3].map(n=><i key={n} className={step>=n?'on':''}/>)}</div>
         <h1 id="register-title">{verificationSent&&step===1?'Verificá tu cuenta':stepTitles[step-1]}</h1>
-        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'.':'Creá tu cuenta y entrá al panel.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
+        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'. Vence en 10 minutos.':'Creá tu cuenta y entrá al panel.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
       </div>
       <div className="form">
         {fieldError&&<div className="auth-error" role="alert">{fieldError}</div>}
