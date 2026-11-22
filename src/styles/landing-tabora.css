@@ -74,7 +74,7 @@
 
 /* El cartel (signature) */
 .tb-hero-art { display: grid; justify-items: center; gap: 20px; perspective: 1200px; }
-.tb-sign { --rx: 0deg; --ry: 0deg; width: min(100%, 350px); transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d; will-change: transform; }
+.tb-sign { --rx: 0deg; --ry: 0deg; --s: 1; width: min(100%, 350px); transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s)); transform-style: preserve-3d; will-change: transform; touch-action: manipulation; }
 .tb-sign-body {
   position: relative; overflow: hidden; display: flex; flex-direction: column; aspect-ratio: 350 / 440; padding: 26px 26px 24px;
   border-radius: 30px;
@@ -277,7 +277,7 @@
   .tb-hero-actions .tb-button-ghost { justify-content: center; }
   .tb-footer-inner { flex-direction: column; align-items: flex-start; }
 }
-@media (hover: none) { .tb-sign { transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .tb *, .tb *::before, .tb *::after { animation: none !important; transition: none !important; }
   [data-js] .tb-rv { opacity: 1; transform: none; }
@@ -310,3 +310,23 @@
 .tb-final-stars button:nth-child(5) svg { animation-delay:.48s; }
 @media (max-width:760px) { .tb-nav-links a:not(:nth-last-child(-n+2)) { display:none; } }
 @media (prefers-reduced-motion:reduce) { .tb-sign-mobile-drift { animation:none; } }
+
+
+/* Botones con inclinación 3D y presión (hook useTilt). El transform lo anima el JS: acá NO hay transition de transform. */
+.tb-button.tb-tilt,
+.tb-button.tb-tilt:active {
+  --rx: 0deg; --ry: 0deg; --s: 1; --px: 50%; --py: 50%;
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s));
+  transform-style: preserve-3d;
+  will-change: transform;
+  touch-action: manipulation;
+  transition: background .25s var(--ease-soft), box-shadow .25s var(--ease-soft);
+}
+/* Luz que sigue al puntero (solo dispositivos con mouse, para que no quede "pegada" en el celular) */
+.tb-button.tb-tilt { position: relative; overflow: hidden; }
+.tb-button.tb-tilt::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--px) var(--py), color-mix(in srgb, var(--fg) 35%, transparent), transparent 55%);
+  opacity: 0; transition: opacity .25s var(--ease-soft);
+}
+@media (hover: hover) { .tb-button.tb-tilt:hover::after { opacity: 1; } }
