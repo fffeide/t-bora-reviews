@@ -104,7 +104,7 @@ export const LoginView: React.FC = () => {
       <section className="bx" aria-labelledby="login-title">
         <div>
           <h1 id="login-title">{magicLinkToken && loading ? 'Activando tu cuenta…' : step === 'email' ? 'Ingresá a tu panel' : 'Revisá tu correo'}</h1>
-          <p className="sb">{magicLinkToken && loading ? 'Estamos verificando tu enlace seguro. No cierres esta ventana.' : step === 'email' ? 'Sin contraseñas. Te mandamos un código único de 6 dígitos por correo.' : <>Te mandamos un código de 6 números a <b>{email}</b>. .</>}</p>
+          <p className="sb">{magicLinkToken && loading ? 'Estamos verificando tu enlace seguro. No cierres esta ventana.' : step === 'email' ? 'Sin contraseñas. Te mandamos un código único de 6 dígitos por correo.' : <>Te mandamos un código de 6 números a <b>{email}</b>. Vence en 10 minutos.</>}</p>
         </div>
         <div className="form">
           {params.get('existing') === '1' && <div className="auth-notice" role="status">Ya existe una cuenta con este correo. Ingresá desde acá para continuar.</div>}
