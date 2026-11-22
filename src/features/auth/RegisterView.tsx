@@ -82,24 +82,19 @@ export const RegisterView:React.FC=()=>{
   };
 
   const finish=async()=>{
+    if((activity==='negocio'&&plan!=='free')||(activity==='fabricante'&&plan!=='taller')){
+      setFieldError('Ese plan todavía no está disponible para contratar. Elegí la opción inicial por ahora.');
+      return;
+    }
     setLoading(true);
     try{
-      if(tenant){
-        if(activity==='negocio'&&plan==='pro'){
-          if(!api.upgradeBusinessPlan)throw new Error('La contratación del plan Pro no está disponible desde este entorno.');
-          const updated=await api.upgradeBusinessPlan(tenant.id,'pro');updateTenantState({plan:updated.plan});
-        }else if(activity==='fabricante'&&plan==='fabrica'){
-          if(!api.subscribeManufacturer)throw new Error('La contratación del plan Fábrica no está disponible desde este entorno.');
-          const result=await api.subscribeManufacturer('fabrica');window.location.assign(result.checkoutUrl);return;
-        }
-      }
       success('¡Todo listo!','Tu espacio ya está preparado.');
       navigate(activity==='fabricante'?'/fabricante?tab=resumen':'/resumen?welcome=1',{replace:true});
     }catch(err){toastError('No pudimos completar la configuración',err instanceof Error?err.message:'Error');}
     finally{setLoading(false);}
   };
 
-  const stepTitles=['Tu cuenta','Conocé tu actividad','Elegí cómo empezar'];
+  const stepTitles=['Tu cuenta','Conocé tu actividad','Elegí tu plan'];
   const isManufacturer=activity==='fabricante';
   const selectedPlan=plan==='free'?'Inicial':plan==='pro'?'Pro':plan==='fabrica'?'Fábrica':'Taller';
 
@@ -108,7 +103,7 @@ export const RegisterView:React.FC=()=>{
       <div>
         <div className="steps">{[1,2,3].map(n=><i key={n} className={step>=n?'on':''}/>)}</div>
         <h1 id="register-title">{verificationSent&&step===1?'Verificá tu cuenta':stepTitles[step-1]}</h1>
-        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'.':'Creá tu cuenta y entra panel.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
+        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'.':'Creá tu cuenta y entrá al panel.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
       </div>
       <div className="form">
         {fieldError&&<div className="auth-error" role="alert">{fieldError}</div>}
@@ -140,10 +135,10 @@ export const RegisterView:React.FC=()=>{
           <div className="auth-grid">
             {isManufacturer?<>
               <button type="button" className={'auth-choice'+(plan==='taller'?' selected':'')} onClick={()=>setPlan('taller')}><span className="auth-choice-icon"><Factory size={22}/></span><strong>Taller</strong><small>Para producción y gestión de comercios.</small></button>
-              <button type="button" className={'auth-choice'+(plan==='fabrica'?' selected':'')} onClick={()=>setPlan('fabrica')}><span className="auth-choice-icon"><Layers size={22}/></span><strong>Fábrica</strong><small>Para una operación de mayor escala.</small></button>
+              <button type="button" className="auth-choice" disabled aria-disabled="true"><span className="auth-choice-icon"><Layers size={22}/></span><strong>Fábrica</strong><small>Próximamente. La contratación todavía no está habilitada.</small></button>
             </>:<>
               <button type="button" className={'auth-choice'+(plan==='free'?' selected':'')} onClick={()=>setPlan('free')}><span className="auth-choice-icon"><Store size={22}/></span><strong>Inicial</strong><small>Empezá a gestionar tus carteles y estadísticas.</small></button>
-              <button type="button" className={'auth-choice'+(plan==='pro'?' selected':'')} onClick={()=>setPlan('pro')}><span className="auth-choice-icon"><Sparkles size={22}/></span><strong>Pro</strong><small>Herramientas avanzadas para tu comercio.</small></button>
+              <button type="button" className="auth-choice" disabled aria-disabled="true"><span className="auth-choice-icon"><Sparkles size={22}/></span><strong>Pro</strong><small>Próximamente. La contratación todavía no está habilitada.</small></button>
             </>}
           </div>
           <div className="auth-summary"><div><span>Tu nombre</span><strong>{name}</strong></div><div><span>Espacio</span><strong>{businessName}</strong></div><div><span>Correo</span><strong>{email}</strong></div><div><span>Rol</span><strong>{businessRole}</strong></div><div><span>Equipo</span><strong>{teamSize}</strong></div><div><span>Plan elegido</span><strong>{selectedPlan}</strong></div></div>
