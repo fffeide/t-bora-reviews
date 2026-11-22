@@ -127,7 +127,7 @@ export const LandingView: React.FC = () => {
         </div>
       </div></section>
 
-      <section className="tb-section tb-demo-section" id="demo"><div className="tb-wrap">
+      <section className="tb-section tb-demo-section" id="demo" aria-label="Ejemplo de Gran Café Tortoni. Tábora no está afiliada a este comercio."><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">PROBALO VOS</span><h2>Así funciona cuando escanean tu cartel.</h2><p>La pantalla del teléfono replica el flujo actual de Tábora Reviews. El comercio es un ejemplo ilustrativo, no un cliente real.</p></div>
         <div className="tb-demo-grid">
           <div className="tb-demo-phone-wrap">
