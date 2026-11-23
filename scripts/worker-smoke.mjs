@@ -261,6 +261,40 @@ try {
   }
   assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval') && !csp.includes('*'), 'CSP must not contain unsafe directives or wildcard sources.');
 
+  const savedBusinessProfile = await smokeFetch(baseUrl + '/api/business/profile/qa-other-tenant', {
+    method: 'PATCH',
+    headers: sessionHeaders(otherToken, true),
+    body: JSON.stringify({
+      name: 'QA Other Updated',
+      phone: '+5491122334455',
+      address: 'Av. Corrientes 1234',
+      category: 'Cafetería',
+      city: 'CABA',
+      website: 'https://example.test',
+      reviewUrl: targetUrl,
+    }),
+  });
+  assert.equal(savedBusinessProfile.status, 200, 'Business owner may save the complete commercial profile.');
+  const savedBusinessProfileBody = await savedBusinessProfile.json();
+  assert.equal(savedBusinessProfileBody.address, 'Av. Corrientes 1234');
+  assert.equal(savedBusinessProfileBody.category, 'Cafetería');
+  assert.equal(savedBusinessProfileBody.city, 'CABA');
+  assert.equal(savedBusinessProfileBody.website, 'https://example.test');
+  assert.equal(savedBusinessProfileBody.phone, '+5491122334455');
+  const reloadedBusinessIdentity = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(otherToken) });
+  assert.equal(reloadedBusinessIdentity.status, 200, 'Business profile fields must be returned on the authenticated tenant identity.');
+  const reloadedBusinessTenant = (await reloadedBusinessIdentity.json()).tenant;
+  assert.equal(reloadedBusinessTenant.address, 'Av. Corrientes 1234');
+  assert.equal(reloadedBusinessTenant.category, 'Cafetería');
+  assert.equal(reloadedBusinessTenant.city, 'CABA');
+  assert.equal(reloadedBusinessTenant.website, 'https://example.test');
+  const insecureBusinessWebsite = await smokeFetch(baseUrl + '/api/business/profile/qa-other-tenant', {
+    method: 'PATCH',
+    headers: sessionHeaders(otherToken, true),
+    body: JSON.stringify({ website: 'http://insecure.example.test' }),
+  });
+  assert.equal(insecureBusinessWebsite.status, 400, 'Business website must use HTTPS.');
+
   const initialManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
     headers: sessionHeaders(manufacturerToken),
   });
