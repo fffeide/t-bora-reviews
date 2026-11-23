@@ -160,7 +160,7 @@ export const LandingView: React.FC = () => {
             <div className="tb-demo-step"><span>01</span><div><b>Escaneás el QR</b><p>La cámara detecta el enlace único del cartel. Con NFC, el celular abre ese enlace directamente.</p></div></div>
             <div className="tb-demo-step"><span>02</span><div><b>Tábora procesa el cartel</b><p>Registra el escaneo y prepara la redirección al destino configurado por el comercio.</p></div></div>
             <div className="tb-demo-step"><span>03</span><div><b>Llegás a Google Maps</b><p>El cliente termina en la ficha del comercio para consultar o dejar su reseña.</p></div></div>
-            <div className="tb-live" aria-live="polite"><div className="tb-live-head"><b>Así lo ve el dueño</b><span><i/> en vivo · ejemplo</span></div>
+            <div className="tb-live" aria-live="polite"><div className="tb-live-head"><span><i/> en vivo · ejemplo</span></div>
               <div className="tb-live-grid"><div key={`s${scans}`} className="tb-bump"><small>Toques al cartel</small><strong>{scans}</strong></div><div key={`o${opens}`} className="tb-bump"><small>Fueron a reseñar</small><strong>{opens}</strong></div><div><small>Conversión</small><strong>{conv}%</strong></div></div>
               <p>Recorré la demo del celu y mirá cómo se mueven los números.</p></div>
 
