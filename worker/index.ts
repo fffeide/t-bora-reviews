@@ -850,7 +850,7 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
   const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
-  if (plan?.plan !== 'fabrica') return c.json([], 200, { 'Cache-Control': 'no-store' });
+  if (plan?.plan !== 'pro' && plan?.plan !== 'fabrica') return c.json([], 200, { 'Cache-Control': 'no-store' });
   const rows = await c.env.DB.prepare(`
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.status, t.created_at,
       COUNT(DISTINCT c.id) AS carteles_count,
@@ -892,7 +892,7 @@ app.post('/api/manufacturer/businesses/:businessId/dismiss-risk', async (c) => {
     return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para descartar alertas.' } }, 403);
   }
   const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
-  if (plan?.plan !== 'fabrica') return c.json({ error: { code: 'PLAN_REQUIRED', message: 'Las alertas están disponibles en el plan Fábrica.' } }, 403);
+  if (plan?.plan !== 'pro' && plan?.plan !== 'fabrica') return c.json({ error: { code: 'PLAN_REQUIRED', message: 'Las alertas están disponibles en un plan pago de fabricante.' } }, 403);
   const businessId = c.req.param('businessId');
   const linked = await c.env.DB.prepare("SELECT 1 FROM cartels WHERE manufacturer_id = ? AND business_id = ? AND status = 'active' LIMIT 1").bind(user.tenant_id, businessId).first();
   if (!linked) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese comercio en tu red.' } }, 404);
