@@ -170,7 +170,7 @@ export const BusinessDashboard: React.FC = () => {
     {tab==='carteles'&&<>
       {selectedQrCartel&&<section className="cd qr-download-panel">
         <div className="hd"><div><h2>QR listo para imprimir</h2><p className="hp">{selectedQrCartel.name} · {selectedQrCartel.shortCode}</p></div><button className="btn s" onClick={()=>setSelectedQrCartel(null)} aria-label="Cerrar vista del QR"><X size={15}/></button></div>
-        <QRPreview url={getQrUrl(selectedQrCartel.shortCode)} shortCode={selectedQrCartel.shortCode} cartelName={selectedQrCartel.name} size={220}/>
+        <QRPreview url={getQrUrl(selectedQrCartel.shortCode)} shortCode={selectedQrCartel.shortCode} cartelName={selectedQrCartel.name} size={220} plan={tenant?.plan==='pro'?'pro':'free'}/>
         <p className="hp">Descargá el PNG en alta resolución y colocá el QR en tu cartel físico.</p>
       </section>}
       {showCreateCartel&&<section className="cd section-top">
