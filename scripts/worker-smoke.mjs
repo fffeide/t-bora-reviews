@@ -40,6 +40,9 @@ assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must ne
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
 assert.ok(registerSource.includes("'/resumen?welcome=1'") || registerSource.includes('"/resumen?welcome=1"'), 'New business registration must open the onboarding flow after account creation.');
 assert.ok(businessDashboardSource.includes("get('welcome')==='1'") && businessDashboardSource.includes('<BusinessOnboardingModal'), 'Business dashboard must mount onboarding for new registrations.');
+assert.ok(businessDashboardSource.includes('user.hasSeenOnboarding===false'), 'New business owners must be shown onboarding even when they enter through an invitation flow.');
+assert.ok(workerSource.includes("app.post('/api/users/:id/onboarded'") && workerSource.includes('has_seen_onboarding = 1'), 'Onboarding completion must be persisted by an authenticated Worker route.');
+assert.ok(authSource.includes('u.has_seen_onboarding') && authSource.includes('hasSeenOnboarding: Boolean(user.has_seen_onboarding)'), 'Authenticated identity must return the persisted onboarding state.');
 assert.ok(accountViewSource.includes('Revisar configuración inicial') && accountViewSource.includes('setIsOnboardingOpen(true)'), 'Existing business owners must be able to reopen their setup wizard.');
 assert.ok(businessOnboardingSource.includes('await api.updateTenant') && businessOnboardingSource.includes('await markUserOnboarded'), 'Onboarding completion must persist business data before marking the user onboarded.');
 assert.equal(/Café de la Esquina|Av\\. Corrientes 1540|placeid=ChIJN1t_tDeuEmsRUsoyG83frY4/.test(businessOnboardingSource), false, 'Business onboarding must not preload fictitious business data or review links.');
