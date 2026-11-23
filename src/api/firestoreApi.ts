@@ -557,9 +557,11 @@ export class FirestoreApiAdapter implements ToqueApi {
     // Generar código único relacional e.g. RT-VH-01 o TS-VH-01
     let mfgCode = 'TS-01';
     let bizCode = 'VH-01';
+    let manufacturerId: string | undefined;
     try {
       const bizTenant = await this.getTenant(data.businessId);
       bizCode = bizTenant.accountCode || 'VH-01';
+      manufacturerId = bizTenant.manufacturerId || undefined;
       if (bizTenant.manufacturerId && bizTenant.manufacturerId !== 'mfg-toque-saas') {
         const mfg = await this.getTenant(bizTenant.manufacturerId);
         mfgCode = mfg.accountCode || 'RT-01';
@@ -575,7 +577,7 @@ export class FirestoreApiAdapter implements ToqueApi {
       id: cartelId,
       tenantId: data.businessId,
       businessId: data.businessId,
-      manufacturerId: (await this.getTenant(data.businessId)).manufacturerId || undefined,
+      manufacturerId,
       code: relationalCode,
       name: data.name.trim(),
       locationDescription: data.locationDescription.trim(),
