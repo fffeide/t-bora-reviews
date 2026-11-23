@@ -19,6 +19,7 @@ export const BusinessDashboard: React.FC = () => {
   const location=useLocation();
   const navigate=useNavigate();
   const [showOnboarding,setShowOnboarding]=useState(()=>new URLSearchParams(location.search).get('welcome')==='1');
+  useEffect(()=>{if(user?.role==='business_owner'&&user.hasSeenOnboarding===false)setShowOnboarding(true);},[user?.id,user?.role,user?.hasSeenOnboarding]);
   const businessId=tenant?.type==='business'?tenant.id:'';
   const isProPlan=tenant?.plan==='pro';
   const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
