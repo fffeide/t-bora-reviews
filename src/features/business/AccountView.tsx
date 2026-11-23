@@ -541,13 +541,13 @@ export const AccountView: React.FC = () => {
         </Card>
       )}
 
-      {/* 2. DATOS DEL COMERCIO EDITABLES Y GUARDABLES (Punto 10 y 13) */}
+      {!isManufacturer && (
       <Card className="p-6 space-y-5 border-white/20 bg-white/10 backdrop-blur-md">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Building className="w-5 h-5 text-cyan-300" />
             <h3 className="font-headline text-base font-bold text-white">
-              {isManufacturer ? 'Datos del Taller / Fábrica' : 'Datos del Comercio'}
+              Datos del Comercio
             </h3>
           </div>
           <span className="text-[11px] font-mono text-white/50">
@@ -653,6 +653,8 @@ export const AccountView: React.FC = () => {
           </div>
         </form>
       </Card>
+
+      )}
 
       {!isManufacturer && user?.role === 'business_owner' && <GoogleBusinessConnectionCard />}
 
