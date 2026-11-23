@@ -139,26 +139,27 @@
 .approved-panel .k {
   background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
   padding: 18px 18px 16px; position: relative; overflow: hidden;
-  display: flex; flex-direction: column;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto auto;
+  align-items: center; column-gap: 10px;
   transition: border-color .25s var(--ease-soft), transform .25s var(--ease-out);
 }
 .approved-panel .k:hover { transform: translateY(-2px); border-color: var(--line-2); }
 .approved-panel .ki {
   width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--surface-2); color: var(--c); margin-bottom: 18px;
+  background: var(--c); color: var(--bg); margin: 0; grid-row: 1 / 4; align-self: start;
 }
-.approved-panel .k span { font-size: 12.5px; color: var(--muted); order: 2; margin-top: 4px; }
+.approved-panel .k span { font-size: 12.5px; color: var(--fg); order: initial; margin: 0; }
 .approved-panel .k b {
-  display: block; order: 1;
+  display: block; order: initial;
   font: 400 clamp(38px, 3.6vw, 48px)/1 var(--font-display);
   letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--fg);
 }
-.approved-panel .k small { order: 3; font: 400 11px/1.4 var(--font-ui); color: var(--faint); margin-top: 2px; }
-.approved-panel .k.tint-lavender { --c: var(--star); }
-.approved-panel .k.tint-amber { --c: var(--accent-orange); }
-.approved-panel .k.tint-green { --c: var(--accent-green); }
-.approved-panel .k.tint-cyan { --c: var(--accent-cyan); }
-.approved-panel .k.tint-coral { --c: var(--accent-coral); }
+.approved-panel .k small { grid-column: 2; order: initial; font: 400 11px/1.4 var(--font-ui); color: var(--fg); opacity: .72; margin-top: 2px; }
+.approved-panel .k.tint-lavender { --c: var(--star); background: color-mix(in srgb, var(--star) 16%, var(--surface)); border-color: color-mix(in srgb, var(--star) 34%, var(--line)); }
+.approved-panel .k.tint-amber { --c: var(--accent-orange); background: color-mix(in srgb, var(--accent-orange) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent-orange) 34%, var(--line)); }
+.approved-panel .k.tint-green { --c: var(--accent-green); background: color-mix(in srgb, var(--accent-green) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent-green) 34%, var(--line)); }
+.approved-panel .k.tint-cyan { --c: var(--accent-cyan); background: color-mix(in srgb, var(--accent-cyan) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent-cyan) 34%, var(--line)); }
+.approved-panel .k.tint-coral { --c: var(--accent-coral); background: color-mix(in srgb, var(--accent-coral) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent-coral) 34%, var(--line)); }
 
 /* ── Tarjetas ────────────────────────────────────────────── */
 .approved-panel .bk { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; margin-top: 12px; }
@@ -351,3 +352,7 @@
   .approved-panel *, .approved-panel *:before, .approved-panel *:after { animation: none !important; transition: none !important; }
 }
 .approved-panel :focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
+
+/* Listas largas del taller: el scroll queda contenido en el bloque. */
+.approved-panel .manufacturer-business-list { max-height: 520px; overflow-y: auto; overscroll-behavior: contain; }
+.approved-panel .manufacturer-business-list .hd { position: sticky; top: -22px; z-index: 2; background: var(--surface); padding: 10px 0; }
