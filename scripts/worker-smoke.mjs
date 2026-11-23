@@ -449,6 +449,14 @@ try {
     "('qa-otp-valid-user','otp-valid@example.test','QA OTP Valid',NULL,datetime('now'),'active'), " +
     "('qa-otp-locked-user','otp-locked@example.test','QA OTP Locked',NULL,datetime('now'),'active'), " +
     "('qa-otp-expired-user','otp-expired@example.test','QA OTP Expired',NULL,datetime('now'),'active'); " +
+    "INSERT INTO tenants (id,type,name,slug,contact_email,status) VALUES " +
+    "('qa-otp-valid-tenant','business','QA OTP Valid','qa-otp-valid-tenant','otp-valid@example.test','active'), " +
+    "('qa-otp-locked-tenant','business','QA OTP Locked','qa-otp-locked-tenant','otp-locked@example.test','active'), " +
+    "('qa-otp-expired-tenant','business','QA OTP Expired','qa-otp-expired-tenant','otp-expired@example.test','active'); " +
+    "INSERT INTO memberships (user_id,tenant_id,role) VALUES " +
+    "('qa-otp-valid-user','qa-otp-valid-tenant','business_owner'), " +
+    "('qa-otp-locked-user','qa-otp-locked-tenant','business_owner'), " +
+    "('qa-otp-expired-user','qa-otp-expired-tenant','business_owner'); " +
     "INSERT INTO email_otp_challenges (id,user_id,email,code_hash,purpose,expires_at) VALUES " +
     "('" + otpValidId + "','qa-otp-valid-user','otp-valid@example.test','" + otpHash(otpValidId, '123456') + "','login',datetime('now','+5 minutes')), " +
     "('" + otpLockedId + "','qa-otp-locked-user','otp-locked@example.test','" + otpHash(otpLockedId, '654321') + "','login',datetime('now','+5 minutes')), " +
