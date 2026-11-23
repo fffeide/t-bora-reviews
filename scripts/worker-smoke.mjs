@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -251,7 +251,7 @@ wrangler([
 ]);
 
 const worker = spawn(process.execPath, [
-  'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
+  'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1', '--var', 'AUTH_CODE_PEPPER:tabora-smoke-otp-secret',
   '--ip', '127.0.0.1', '--port', '8787', '--persist-to', persistDir,
 ], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 
@@ -435,6 +435,56 @@ try {
     body: JSON.stringify({ email: 'owner@example.test', code: '12ab' }),
   });
   assert.equal(malformedCode.status, 400, 'OTP verification must reject malformed codes.');
+
+  // Exercise real OTP expiry, one-time consumption, and the five-attempt lockout.
+  const otpHash = (id, code) => createHmac('sha256', 'tabora-smoke-otp-secret')
+    .update('tabora-reviews:email-code:' + id + ':' + code)
+    .digest('hex');
+  const otpValidId = 'qa-otp-valid';
+  const otpLockedId = 'qa-otp-locked';
+  const otpExpiredId = 'qa-otp-expired';
+  wrangler([
+    'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
+    "INSERT INTO email_otp_challenges (id,user_id,email,code_hash,purpose,expires_at) VALUES " +
+    "('" + otpValidId + "','qa-owner','otp-valid@example.test','" + otpHash(otpValidId, '123456') + "','login',datetime('now','+5 minutes')), " +
+    "('" + otpLockedId + "','qa-owner','otp-locked@example.test','" + otpHash(otpLockedId, '654321') + "','login',datetime('now','+5 minutes')), " +
+    "('" + otpExpiredId + "','qa-owner','otp-expired@example.test','" + otpHash(otpExpiredId, '111111') + "','login',datetime('now','-1 minute'));",
+  ]);
+
+  const validOtp = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'otp-valid@example.test', code: '123456' }),
+  });
+  assert.equal(validOtp.status, 200, 'A valid, unexpired OTP must authenticate successfully.');
+  assert.ok(validOtp.headers.get('set-cookie')?.includes('tabora_session='), 'Successful OTP verification must issue a session cookie.');
+
+  const replayedOtp = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'otp-valid@example.test', code: '123456' }),
+  });
+  assert.equal(replayedOtp.status, 400, 'A consumed OTP must not be reusable.');
+
+  const expiredOtp = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+    method: 'POST',
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'otp-expired@example.test', code: '111111' }),
+  });
+  assert.equal(expiredOtp.status, 400, 'An expired OTP must be rejected.');
+
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const wrongOtp = await smokeFetch(baseUrl + '/api/auth/verify-code', {
+      method: 'POST',
+      headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'otp-locked@example.test', code: '000000' }),
+    });
+    assert.equal(wrongOtp.status, 400, 'An incorrect OTP must be rejected (attempt ' + attempt + ').');
+  }
+  queryHasPass(
+    "SELECT CASE WHEN attempts = 5 AND used_at IS NOT NULL THEN 'PASS' ELSE 'FAIL' END AS result " +
+    "FROM email_otp_challenges WHERE id = '" + otpLockedId + "';",
+  );
 
   const retiredPasswordLogin = await smokeFetch(baseUrl + '/api/auth/login-credentials', {
     method: 'POST',
