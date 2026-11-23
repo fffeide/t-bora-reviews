@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, ExternalLink, Plus, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, LogOut, Plus, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
@@ -13,7 +13,7 @@ import { validateGoogleReviewUrl } from '../../lib/urlValidator';
 type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
 
 export const BusinessDashboard: React.FC = () => {
-  const {tenant,user,updateTenantState}=useAuth();
+  const {tenant,user,updateTenantState,logout}=useAuth();
   const {success,error:toastError}=useToast();
   const location=useLocation();
   const navigate=useNavigate();
@@ -25,6 +25,7 @@ export const BusinessDashboard: React.FC = () => {
   const [savingLink,setSavingLink]=useState(false);
   const [businessName,setBusinessName]=useState(tenant?.name||'');
   const [savingAccount,setSavingAccount]=useState(false);
+  const [confirmLogout,setConfirmLogout]=useState(false);
   const [inviteBusy,setInviteBusy]=useState(false);
   const [showCreateCartel,setShowCreateCartel]=useState(false);
   const [newCartelName,setNewCartelName]=useState('');
@@ -126,6 +127,11 @@ export const BusinessDashboard: React.FC = () => {
     catch(err){toastError('No se pudieron guardar los cambios',err instanceof Error?err.message:'Error');}
     finally{setSavingAccount(false);}
   };
+  const handleLogout=async()=>{
+    if(!confirmLogout){setConfirmLogout(true);return;}
+    try{await logout();navigate('/login');}
+    catch{navigate('/login');}
+  };
 
   const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
   const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
@@ -210,6 +216,14 @@ export const BusinessDashboard: React.FC = () => {
       <div className="row"><div className="t"><b>Identificador del espacio</b><small className="m">{tenant?.slug||tenant?.id}</small></div></div>
       <div className="row"><div className="t"><b>Plan</b><small>{tenant?.plan||'Sin plan informado'}</small></div></div>
       <div className="acts actions-spaced"><button className="btn p" onClick={saveAccount} disabled={savingAccount||!businessName.trim()}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>
+    </section>
+    <section className="cd">
+      <div className="hd"><h2>Sesión</h2></div>
+      <p className="hp">Podés cerrar tu sesión de Tábora en este dispositivo.</p>
+      <div className="acts actions-spaced">
+        {confirmLogout&&<button className="btn s" onClick={()=>setConfirmLogout(false)}>Cancelar</button>}
+        <button className="btn s dg" onClick={handleLogout}><LogOut size={14}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
+      </div>
     </section>}
   </div>;
 };
