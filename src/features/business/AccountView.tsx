@@ -43,7 +43,6 @@ import {
   Save,
   ShieldCheck,
   Factory,
-  Clock,
   ArrowUpRight,
 } from 'lucide-react';
 
@@ -58,6 +57,7 @@ export const AccountView: React.FC = () => {
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [textSize, setTextSize] = useState<'normal' | 'large'>('normal');
   const [newSpaceType, setNewSpaceType] = useState<'business' | 'manufacturer'>(tenant?.type === 'manufacturer' ? 'business' : 'manufacturer');
   const [newSpaceName, setNewSpaceName] = useState('');
@@ -131,6 +131,10 @@ export const AccountView: React.FC = () => {
   const [isEditingMfg, setIsEditingMfg] = useState(false);
 
   const handleLogout = async () => {
+    if (!confirmLogout) {
+      setConfirmLogout(true);
+      return;
+    }
     try {
       await logout();
       success('Sesión cerrada', 'Has cerrado sesión correctamente.');
@@ -765,14 +769,15 @@ export const AccountView: React.FC = () => {
       </Card>
 
       {/* 5. CERRAR SESIÓN */}
-      <div className="flex justify-end pt-2">
+      <div className="flex justify-end items-center gap-2 pt-2">
+        {confirmLogout && <Button variant="secondary" onClick={() => setConfirmLogout(false)}>Cancelar</Button>}
         <Button
           variant="secondary"
           onClick={handleLogout}
           icon={<LogOut className="w-4 h-4 text-rose-400" />}
           className="text-rose-300 hover:bg-rose-500/15 border-rose-500/30"
         >
-          Cerrar sesión en este dispositivo
+          {confirmLogout ? 'Confirmar cierre de sesión' : 'Cerrar sesión'}
         </Button>
       </div>
 
