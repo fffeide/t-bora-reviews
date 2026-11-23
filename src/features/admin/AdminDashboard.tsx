@@ -230,6 +230,27 @@ export const AdminDashboard: React.FC = () => {
         </Card>
       </div>
 
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold text-white">Actividad del ecosistema</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-5 space-y-2 border-white/20 bg-white/10 backdrop-blur-xl">
+            <span className="text-micro uppercase font-semibold text-white/70">Usuarios activos</span>
+            <strong className="text-3xl font-mono text-white">{stats.activeUsers != null ? formatNumber(stats.activeUsers) : 'Sin datos'}</strong>
+            <p className="text-[11px] text-white/60">Cuentas con acceso a espacios activos.</p>
+          </Card>
+          <Card className="p-5 space-y-2 border-white/20 bg-white/10 backdrop-blur-xl">
+            <span className="text-micro uppercase font-semibold text-white/70">Comercios</span>
+            <strong className="text-3xl font-mono text-white">{formatNumber(stats.totalBusinesses)}</strong>
+            <p className="text-[11px] text-white/60">{stats.businessCarteles != null ? formatNumber(stats.businessCarteles) : 'Sin datos'} carteles generados en comercios.</p>
+          </Card>
+          <Card className="p-5 space-y-2 border-white/20 bg-white/10 backdrop-blur-xl">
+            <span className="text-micro uppercase font-semibold text-white/70">Fabricantes</span>
+            <strong className="text-3xl font-mono text-white">{formatNumber(stats.totalManufacturers)}</strong>
+            <p className="text-[11px] text-white/60">{stats.manufacturerCarteles != null ? formatNumber(stats.manufacturerCarteles) : 'Sin datos'} carteles fabricados por talleres.</p>
+          </Card>
+        </div>
+      </section>
+
       {/* Selector de pestañas internas */}
       <div className="flex items-center gap-2 border-b border-white/15 pb-2">
         <button
