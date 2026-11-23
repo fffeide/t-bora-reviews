@@ -295,6 +295,19 @@ try {
   });
   assert.equal(insecureBusinessWebsite.status, 400, 'Business website must use HTTPS.');
 
+  const onboardingCompletion = await smokeFetch(baseUrl + '/api/users/qa-owner/onboarded', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(onboardingCompletion.status, 200, 'A user may persist their own onboarding completion.');
+  assert.equal((await onboardingCompletion.json()).user.hasSeenOnboarding, true);
+  queryHasPass("SELECT CASE WHEN (SELECT has_seen_onboarding FROM users WHERE id = 'qa-owner') = 1 THEN 'PASS' ELSE 'FAIL' END;");
+  const forbiddenOnboardingCompletion = await smokeFetch(baseUrl + '/api/users/qa-owner/onboarded', {
+    method: 'POST',
+    headers: sessionHeaders(otherToken, true),
+  });
+  assert.equal(forbiddenOnboardingCompletion.status, 403, 'A user cannot mark another account as onboarded.');
+
   const initialManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
     headers: sessionHeaders(manufacturerToken),
   });
