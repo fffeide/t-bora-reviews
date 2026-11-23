@@ -370,3 +370,5 @@
 .approved-panel .brand-color-swatch.swatch-coral { background:var(--accent-coral); }
 .approved-panel .brand-color-swatch.swatch-orange { background:var(--accent-orange); }
 .approved-panel .brand-color-swatch.swatch-green { background:var(--accent-green); }
+
+.approved-panel .manufacturer-team-cta { margin-top: 12px; }
