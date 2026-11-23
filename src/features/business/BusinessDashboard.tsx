@@ -69,6 +69,12 @@ export const BusinessDashboard: React.FC = () => {
   const firstName=user?.name?.trim().split(/\s+/)[0]||'';
   const prominentAlert=useMemo(()=>alerts.find(a=>!a.read)||null,[alerts]);
 
+  const closeOnboarding=()=>{
+    setShowOnboarding(false);
+    if(new URLSearchParams(location.search).has('welcome')) navigate('/resumen',{replace:true});
+  };
+
+
   const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles')}catch{toastError('No se pudo copiar','Revisá los permisos del navegador.')}};
   const saveReviewLink=async()=>{
     if(!tenant)return;
@@ -142,13 +148,8 @@ export const BusinessDashboard: React.FC = () => {
   const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
 
   if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
-  if(statsQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
-  if(statsQuery.isError||!stats)return <section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section>;
-
-  const closeOnboarding=()=>{
-    setShowOnboarding(false);
-    if(new URLSearchParams(location.search).has('welcome')) navigate('/resumen',{replace:true});
-  };
+  if(statsQuery.isLoading||cartelesQuery.isLoading)return <><div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div><BusinessOnboardingModal isOpen={showOnboarding && user?.role==='business_owner'} onClose={closeOnboarding} onComplete={closeOnboarding} tenant={tenant}/></>;
+  if(statsQuery.isError||!stats)return <><section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section><BusinessOnboardingModal isOpen={showOnboarding && user?.role==='business_owner'} onClose={closeOnboarding} onComplete={closeOnboarding} tenant={tenant}/></>;
 
   return <>
   <div className="approved-panel-content">
