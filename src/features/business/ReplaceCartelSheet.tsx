@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react';
+import { useAuth } from '../../lib/authContext';
 import { Sheet } from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -41,6 +42,7 @@ export const ReplaceCartelSheet: React.FC<ReplaceCartelSheetProps> = ({
   cartel,
   onSuccess,
 }) => {
+  const { tenant } = useAuth();
   const { success, error: toastError } = useToast();
   const [reason, setReason] = useState<ReplacementReason>('chip_failure');
   const [newName, setNewName] = useState(cartel?.name || '');
@@ -197,7 +199,7 @@ export const ReplaceCartelSheet: React.FC<ReplaceCartelSheetProps> = ({
 
             {/* QR y Enlace */}
             <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-[var(--border-subtle)] space-y-4">
-              <QRPreview url={getQrUrl(activeCartel.shortCode)} size={180} />
+              <QRPreview url={getQrUrl(activeCartel.shortCode)} size={180} plan={tenant?.plan==='pro'?'pro':'free'} />
 
               <div className="text-center space-y-1">
                 <p className="font-semibold text-small text-[var(--text-main)]">
