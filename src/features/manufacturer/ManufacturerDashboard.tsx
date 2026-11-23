@@ -185,7 +185,7 @@ export const ManufacturerDashboard:React.FC=()=>{
         {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-cyan','avatar-coral','avatar-amber','avatar-green'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span>{risk&&canUseRiskAlerts&&<button type="button" className="btn s" aria-label={`Descartar alerta de ${business.name}`} title="Descartar alerta" onClick={()=>void dismissRisk(business.id)}><X size={13}/></button>}<div className="acts"><button className="btn s" onClick={()=>setSelectedBusiness(business)}>Ver perfil</button>{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}</div></div>})}
         {!filteredBusinesses.length&&<div className="empty">Todavía no hay comercios vinculados. Creá un enlace de alta y compartilo con tu cliente.</div>}
       </section>
-      <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en Cuenta.</p><button className="btn s" onClick={()=>window.location.assign('/cuenta')}>Administrar equipo</button></section>
+      <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en Cuenta.</p><button className="btn s manufacturer-team-cta" onClick={()=>window.location.assign('/cuenta')}>Administrar equipo</button></section>
     </>}
     {activeTab==='lotes'&&<>
       <div className="kp kp-three">
