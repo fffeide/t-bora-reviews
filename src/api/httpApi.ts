@@ -210,6 +210,8 @@ class HttpApiImpl implements ToqueApi {
       name: String(raw.name || 'Usuario'),
       role: role as UserRole,
       avatarUrl: raw.avatarUrl,
+      hasSeenOnboarding: Boolean(raw.hasSeenOnboarding ?? raw.has_seen_onboarding),
+      hasCompletedOnboarding: Boolean(raw.hasCompletedOnboarding ?? raw.has_completed_onboarding),
     };
   }
 
