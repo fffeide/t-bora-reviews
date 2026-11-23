@@ -368,7 +368,19 @@ try {
     method: 'POST', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'Second independent poster', locationDescription: 'Window', targetUrl }),
   });
-  assert.equal(secondIndependentPoster.status, 409, 'The free plan must enforce one own poster.');
+  assert.equal(secondIndependentPoster.status, 201, 'The Starter plan allows up to ten own posters per month.');
+  for (let posterNumber = 3; posterNumber <= 10; posterNumber += 1) {
+    const poster = await smokeFetch(baseUrl + '/api/business/stands', {
+      method: 'POST', headers: sessionHeaders(ownerToken, true),
+      body: JSON.stringify({ name: `Independent poster ${posterNumber}`, locationDescription: 'Test location', targetUrl }),
+    });
+    assert.equal(poster.status, 201, `Starter poster ${posterNumber} must remain within the monthly quota.`);
+  }
+  const eleventhIndependentPoster = await smokeFetch(baseUrl + '/api/business/stands', {
+    method: 'POST', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Eleventh independent poster', locationDescription: 'Window', targetUrl }),
+  });
+  assert.equal(eleventhIndependentPoster.status, 409, 'The Starter plan must reject the eleventh own poster in the same month.');
 
   const forbiddenTenantSwitch = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-other-tenant' }),
