@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, ExternalLink, LockKeyhole, MapPin, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Sparkles, Star, Store, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BarChart3, Check, ExternalLink, MapPin, Plus, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Star, Store } from 'lucide-react';
 import { RedirectExperience } from '../../components/public/RedirectExperience';
+import { useAuth } from '../../lib/authContext';
+import { useTilt } from '../../lib/useTilt';
+import { RatingStars } from '../../components/layout/AuthShell';
 import '../../styles/landing-tabora.css';
 
 const FAQ = [
@@ -20,63 +23,110 @@ const BENEFITS = [
 ];
 
 export const LandingView: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
+  const dashboardPath = user?.role === 'platform_admin' ? '/admin' : ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '') ? '/fabricante' : '/resumen';
   const [demoStep, setDemoStep] = useState<'camera' | 'redirect' | 'google'>('camera');
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [scans, setScans] = useState(0);
   const [opens, setOpens] = useState(0);
   const root = useRef<HTMLElement>(null);
+  const lastScrollY = useRef(0);
+  const sign = useTilt<HTMLDivElement>(8, { global: true, ease: 0.12 });
+  const ctaNav = useTilt<HTMLAnchorElement>(12);
+  const ctaHero = useTilt<HTMLAnchorElement>(8);
+  const [ready, setReady] = useState(false);
+  const [taps, setTaps] = useState(128);
+  const [pulse, setPulse] = useState(0);
+
+  // Reveal al entrar en pantalla. El estado oculto solo existe cuando JS ya corrió (data-js).
   useEffect(() => {
+    setReady(true);
     const els = root.current?.querySelectorAll('.tb-rv');
     if (!els) return;
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('tb-in'); io.unobserve(e.target); } }), { threshold: 0.2 });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('tb-in'); io.unobserve(e.target); } }), { threshold: 0.15 });
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
   }, []);
+
+  // Los números de los pasos se iluminan al entrar en pantalla mientras se baja.
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      const scrollingDown = currentY > lastScrollY.current;
+      root.current?.querySelectorAll('.tb-steps article').forEach((article) => {
+        const rect = article.getBoundingClientRect();
+        const visible = rect.top < window.innerHeight * 0.82 && rect.bottom > window.innerHeight * 0.18;
+        if (scrollingDown && visible) article.classList.add('tb-step-scroll-active');
+        else article.classList.remove('tb-step-scroll-active');
+      });
+      lastScrollY.current = currentY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const tapSign = () => { setTaps((n) => n + 1); setPulse((n) => n + 1); };
   const conv = scans ? Math.round((opens / scans) * 100) : 0;
 
   return (
-    <main className="tb" ref={root}>
-      <nav className="tb-nav"><div className="tb-wrap tb-nav-inner">
-        <Link className="tb-brand" to="/" aria-label="Tábora Reviews, inicio"><span className="tb-brand-mark"><Star size={18} fill="currentColor"/></span><span>tábora<span className="tb-brand-light"> reviews</span></span></Link>
-        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link to="/ingresar">Ingresar</Link></div>
-        <Link className="tb-button tb-button-primary tb-nav-cta" to="/registro">Crear cuenta <ArrowUpRight size={16}/></Link>
+    <main className="tb" ref={root} data-js={ready ? 'on' : undefined}>
+      <nav className="tb-nav"><div className="tb-nav-inner">
+        <Link className="tb-brand" to="/" aria-label="Tábora Reviews, inicio"><span className="tb-brand-mark"><Star size={16} fill="currentColor"/></span><span className="tb-brand-word">tábora<i> reviews</i></span></Link>
+        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link className="tb-nav-pricing" to="/precios">Precios</Link><Link className="tb-nav-login" to="/ingresar">Ingresar</Link></div>
+        <Link ref={ctaNav} className="tb-button tb-button-primary tb-nav-cta tb-tilt" to={isAuthenticated ? dashboardPath : "/registro"}>{isAuthenticated ? "Dashboard" : "Crear cuenta"} <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
       </div></nav>
 
-      <header className="tb-hero"><div className="tb-orb tb-orb-one"/><div className="tb-orb tb-orb-two"/>
+      <header className="tb-hero">
         <div className="tb-wrap tb-hero-grid">
           <div className="tb-hero-copy">
-            <div className="tb-eyebrow"><span className="tb-pulse"/> Hecho en Argentina · Cartel QR + NFC</div>
-            <h1>Tus clientes salen contentos. <span>Que lo cuenten en Google.</span></h1>
-            <p className="tb-lead">Un cartel en tu mostrador: apoyan el celu o escanean el QR y caen directo a tu ficha de reseñas. Vos ves cuántos lo usan, en un panel clarito.</p>
-            <div className="tb-hero-actions"><Link className="tb-button tb-button-primary" to="/registro">Empezar con Tábora <ArrowRight size={17}/></Link><a className="tb-button tb-button-glass" href="#demo"><ScanLine size={17}/> Probar la demo</a></div>
-            <div className="tb-trust-row"><span><Check size={15}/> Sin bajar nada</span><span><Check size={15}/> QR + NFC</span><span><Check size={15}/> Datos claros</span></div>
+            <div className="tb-eyebrow tb-e1"><span className="tb-pulse"/> Hecho en Argentina · Cartel QR + NFC</div>
+            <h1>
+              <span className="tb-line"><span className="tb-l1">Tus clientes</span></span>
+              <span className="tb-line"><span className="tb-l2">salen contentos.</span></span>
+              <span className="tb-line tb-muted"><span className="tb-l3"><em>Que lo cuenten</em></span></span>
+              <span className="tb-line tb-muted"><span className="tb-l4"><em>en Google.</em></span></span>
+            </h1>
+            <p className="tb-lead tb-e2">Un cartel en tu mostrador: apoyan el celu o escanean el QR y caen directo a tu ficha de reseñas. Vos ves cuántos lo usan, en un panel clarito.</p>
+            <div className="tb-hero-actions tb-e3"><Link ref={ctaHero} className="tb-button tb-button-primary tb-tilt" to="/registro">Empezar con Tábora <span className="tb-arrow"><ArrowRight size={15}/></span></Link><a className="tb-button tb-button-ghost" href="#demo"><ScanLine size={16}/> Probar la demo</a></div>
+            <div className="tb-trust-row tb-e4"><span><Check size={14}/> Sin bajar nada</span><span><Check size={14}/> QR + NFC</span><span><Check size={14}/> Datos claros</span></div>
           </div>
-          <div className="tb-hero-art" aria-label="Vista ilustrativa de un cartel QR y NFC">
-            <div className="tb-float-note tb-note-top"><span className="tb-note-icon violet"><Zap size={16}/></span><span><b>Un solo toque</b><small>Y empieza el recorrido</small></span></div>
-            <div className="tb-acrylic"><div className="tb-acrylic-shine"/>
-              <div className="tb-acrylic-brand"><span className="tb-brand-mark"><Star size={15} fill="currentColor"/></span><b>TÁBORA</b><small>REVIEWS</small></div>
-              <div className="tb-acrylic-stars">★★★★★</div><strong>Tu opinión<br/>nos ayuda a crecer</strong>
-              <div className="tb-nfc-symbol"><Radio size={30}/></div><span className="tb-acrylic-caption">APOYÁ O ESCANEÁ</span><div className="tb-qr-art"><QrCode size={36}/></div>
+
+          <div className="tb-hero-art" aria-label="Cartel QR y NFC interactivo">
+            <div className="tb-sign" ref={sign}>
+              <div className="tb-sign-body">
+                <div className="tb-acrylic-shine"/>
+                <div className="tb-sign-top"><span className="tb-sign-mark"><Star size={12} fill="currentColor"/></span><b>tábora</b><small>REVIEWS</small></div>
+                <div className="tb-sign-stars" aria-hidden="true">{[0,1,2,3,4].map((i)=><Star key={i} size={22} fill="currentColor" strokeWidth={0}/>)}</div>
+                <strong className="tb-sign-title">Tu opinión<br/><em>nos ayuda a crecer</em></strong>
+                <button type="button" className="tb-nfc" onClick={tapSign} aria-label="Tocar el cartel: suma un toque de ejemplo">
+                  <span key={pulse} className={pulse ? 'tb-ring tb-ring-on' : 'tb-ring'}/>
+                  <span className="tb-ring tb-ring-2"/>
+                  <Radio size={30}/>
+                </button>
+                <div className="tb-sign-bottom"><span className="tb-acrylic-caption">APOYÁ O ESCANEÁ</span><div className="tb-qr-art"><QrCode size={34}/></div></div>
+              </div>
             </div>
-            <div className="tb-float-note tb-note-bottom"><span className="tb-note-icon orange"><BarChart3 size={16}/></span><span><b>Todo medido</b><small>Desde tu panel</small></span></div>
+            <div className="tb-counter" aria-live="polite"><span className="tb-live-dot"/><small>Toques hoy · ejemplo</small><strong key={taps} className="tb-bump">{taps}</strong></div>
+            <p className="tb-art-hint">Tocá el cartel. Es una demostración: no registra escaneos reales.</p>
           </div>
         </div>
       </header>
-      <div className="tb-marquee" aria-hidden="true"><div>{[0,1].map((k)=><React.Fragment key={k}>{['Cafés','Peluquerías','Talleres','Kioscos','Gimnasios','Veterinarias','Panaderías','Heladerías','Librerías'].map((r)=><span key={r+k}>★ {r}</span>)}</React.Fragment>)}</div></div>
+      <div className="tb-marquee" aria-hidden="true"><div>{[0,1].map((k)=><React.Fragment key={k}>{['Cafés','Peluquerías','Talleres','Kioscos','Gimnasios','Veterinarias','Panaderías','Heladerías','Librerías'].map((r)=><span key={r+k}>{r} <i>✦</i></span>)}</React.Fragment>)}</div></div>
 
       <section className="tb-section tb-problem"><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">EL PROBLEMA</span><h2>El que se enoja, escribe. El que la pasó bien, se va.</h2><p>Tu local labura bien, pero en Google parece que no. Casi nadie se acuerda de dejar su reseña cuando ya salió por la puerta.</p></div>
         <div className="tb-vs">
           <article className="tb-stat tb-rv"><small>HOY</small><strong>Buscar, encontrar, escribir…</strong><p>Para opinar tienen que encontrar tu perfil y adivinar dónde. Muchos lo dejan para después, y ese después no llega.</p><div className="tb-bar tb-bar-14"><i/></div></article>
           <article className="tb-stat tb-stat-hi tb-rv"><small>CON TÁBORA</small><strong>Un toque y estás en tu ficha</strong><p>El cartel está justo donde pagan. Sin buscar nada y sin instalar apps: el camino ya está servido.</p><div className="tb-bar tb-bar-82"><i/></div></article>
-        </div><p className="tb-ilus">Gráfico ilustrativo. No son datos de clientes reales.</p>
+        </div>
       </div></section>
 
-      <section className="tb-section tb-demo-section" id="demo"><div className="tb-wrap">
+      <section className="tb-section tb-demo-section" id="demo" aria-label="Ejemplo de Gran Café Tortoni. Tábora no está afiliada a este comercio."><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">PROBALO VOS</span><h2>Así funciona cuando escanean tu cartel.</h2><p>La pantalla del teléfono replica el flujo actual de Tábora Reviews. El comercio es un ejemplo ilustrativo, no un cliente real.</p></div>
         <div className="tb-demo-grid">
           <div className="tb-demo-phone-wrap">
-            <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA · NO REGISTRA ESCANEOS REALES</div>
+            <div className="tb-demo-label"><span className="tb-demo-dot"/> DEMO INTERACTIVA</div>
             <div className="tb-phone">
               <div className="tb-phone-status"><span>9:41</span><span>●●●　▰</span></div>
               {demoStep === 'camera' ? <div className="tb-camera-screen">
@@ -104,17 +154,16 @@ export const LandingView: React.FC = () => {
                 <button className="tb-google-retry" onClick={()=>setDemoStep('camera')} type="button">Volver a probar</button>
               </div>}
             </div>
-            <p className="tb-phone-caption">Tocá el botón para recorrer el escaneo, la redirección y el destino.</p>
-            <p className="tb-real-business-note">Ejemplo con un comercio real. Tábora no está afiliada a Café Tortoni.</p>
+
           </div>
           <div className="tb-demo-explain">
             <div className="tb-demo-step"><span>01</span><div><b>Escaneás el QR</b><p>La cámara detecta el enlace único del cartel. Con NFC, el celular abre ese enlace directamente.</p></div></div>
             <div className="tb-demo-step"><span>02</span><div><b>Tábora procesa el cartel</b><p>Registra el escaneo y prepara la redirección al destino configurado por el comercio.</p></div></div>
             <div className="tb-demo-step"><span>03</span><div><b>Llegás a Google Maps</b><p>El cliente termina en la ficha del comercio para consultar o dejar su reseña.</p></div></div>
-            <div className="tb-live" aria-live="polite"><div className="tb-live-head"><b>Así lo ve el dueño</b><span><i/> en vivo · ejemplo</span></div>
+            <div className="tb-live" aria-live="polite"><div className="tb-live-head"><span><i/> en vivo · ejemplo</span></div>
               <div className="tb-live-grid"><div key={`s${scans}`} className="tb-bump"><small>Toques al cartel</small><strong>{scans}</strong></div><div key={`o${opens}`} className="tb-bump"><small>Fueron a reseñar</small><strong>{opens}</strong></div><div><small>Conversión</small><strong>{conv}%</strong></div></div>
               <p>Recorré la demo del celu y mirá cómo se mueven los números.</p></div>
-            <div className="tb-demo-disclaimer"><LockKeyhole size={17}/><span>Esta demo es ilustrativa: no consulta la base de datos ni suma escaneos reales.</span></div>
+
           </div>
         </div>
       </div></section>
@@ -131,16 +180,11 @@ export const LandingView: React.FC = () => {
 
       <section className="tb-section tb-faq-section" id="preguntas"><div className="tb-wrap tb-faq-wrap">
         <div><span className="tb-kicker">PREGUNTAS FRECUENTES</span><h2>Lo que está bueno saber.</h2><p className="tb-section-copy">Sin vueltas ni letra chica.</p></div>
-        <div className="tb-faq-list">{FAQ.map(([q,a],i)=><div className="tb-faq-item" key={q}><button type="button" aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}><span>{q}</span><ChevronDown size={19}/></button>{faqOpen===i&&<p>{a}</p>}</div>)}</div>
+        <div className="tb-faq-list">{FAQ.map(([q,a],i)=><div className="tb-faq-item" key={q}><button type="button" aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}><span>{q}</span><Plus size={18}/></button>{faqOpen===i&&<p>{a}</p>}</div>)}</div>
       </div></section>
 
-      <section className="tb-final-section"><div className="tb-wrap tb-final-card"><div className="tb-final-icon"><Sparkles size={25}/></div><span className="tb-kicker">TÁBORA REVIEWS</span><h2>Hacé que sea fácil dejar una reseña.</h2><p>Creá tu cuenta y empezá a conectar tus carteles con tu comercio.</p><Link className="tb-button tb-button-primary" to="/registro">Crear mi cuenta <ArrowRight size={17}/></Link></div></section>
+      <section className="tb-final-section"><div className="tb-wrap tb-final-card"><RatingStars className="tb-final-stars" label="Elegí una calificación de ejemplo"/><span className="tb-kicker">TÁBORA REVIEWS</span><h2>Hacé que sea fácil dejar una reseña.</h2><p>Creá tu cuenta y empezá a conectar tus carteles con tu comercio.</p><Link className="tb-button tb-button-primary tb-button-lg" to="/registro">Crear mi cuenta <span className="tb-arrow"><ArrowRight size={16}/></span></Link></div></section>
 
-      <footer className="tb-footer"><div className="tb-wrap tb-footer-inner">
-        <Link className="tb-brand" to="/"><span className="tb-brand-mark"><Star size={17} fill="currentColor"/></span><span>tábora<span className="tb-brand-light"> reviews</span></span></Link>
-        <span>© {new Date().getFullYear()} Tábora Reviews · Argentina</span>
-        <div><Link to="/privacidad">Privacidad</Link><Link to="/terminos">Términos</Link><Link to="/arrepentimiento">Arrepentimiento</Link></div>
-      </div></footer>
     </main>
   );
 };

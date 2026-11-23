@@ -849,9 +849,12 @@ app.patch('/api/manufacturer/businesses/:id', async (c) => {
 app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
+  const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
+  if (plan?.plan !== 'pro' && plan?.plan !== 'fabrica') return c.json([], 200, { 'Cache-Control': 'no-store' });
   const rows = await c.env.DB.prepare(`
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.status, t.created_at,
       COUNT(DISTINCT c.id) AS carteles_count,
+      MAX(s.created_at) AS last_scan_at,
       CAST(julianday('now') - julianday(MAX(s.created_at)) AS INTEGER) AS days_without_scans
     FROM tenants t
     JOIN cartels c ON c.business_id = t.id AND c.manufacturer_id = ?
@@ -861,7 +864,14 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
     ORDER BY MAX(s.created_at) ASC
   `).bind(user.tenant_id).all<any>();
-  return c.json((rows.results || []).map((row: any) => ({
+  const visibleRows = await Promise.all((rows.results || []).map(async (row: any) => {
+    const key = `manufacturer-risk-dismissed:${user.tenant_id}:${row.id}`;
+    const dismissedAt = await c.env.KV.get(key);
+    const lastScanAt = row.last_scan_at ? Date.parse(row.last_scan_at.replace(' ', 'T') + (row.last_scan_at.includes('Z') ? '' : 'Z')) : 0;
+    if (dismissedAt && lastScanAt <= Number(dismissedAt)) return null;
+    return row;
+  }));
+  return c.json(visibleRows.filter(Boolean).map((row: any) => ({
     business: {
       id: row.id, type: 'business', name: row.name, slug: row.slug,
       contactEmail: row.contact_email, phone: row.phone || '',
@@ -873,7 +883,21 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     suggestedMessage: row.phone
       ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`
       : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
-  })));
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/manufacturer/businesses/:businessId/dismiss-risk', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user || !['manufacturer_admin', 'manufacturer_staff'].includes(user.role)) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para descartar alertas.' } }, 403);
+  }
+  const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
+  if (plan?.plan !== 'pro' && plan?.plan !== 'fabrica') return c.json({ error: { code: 'PLAN_REQUIRED', message: 'Las alertas están disponibles en un plan pago de fabricante.' } }, 403);
+  const businessId = c.req.param('businessId');
+  const linked = await c.env.DB.prepare("SELECT 1 FROM cartels WHERE manufacturer_id = ? AND business_id = ? AND status = 'active' LIMIT 1").bind(user.tenant_id, businessId).first();
+  if (!linked) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese comercio en tu red.' } }, 404);
+  await c.env.KV.put(`manufacturer-risk-dismissed:${user.tenant_id}:${businessId}`, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
+  return c.body(null, 204);
 });
 
 app.get('/api/business/stands', async (c) => {
@@ -913,10 +937,12 @@ app.post('/api/business/stands', async (c) => {
     return c.json({ error: { code: 'MANUFACTURER_SUPPLIED_CARTELS', message: 'Los nuevos carteles de tu comercio se gestionan con el fabricante que te los proporciona.' } }, 403);
   }
   const ownCartelCount = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS total FROM cartels WHERE business_id = ? AND manufacturer_id IS NULL AND status NOT IN ('trash','replaced')"
+    "SELECT COUNT(*) AS total FROM cartels WHERE business_id = ? AND manufacturer_id IS NULL AND status != 'trash' AND replaced_cartel_id IS NULL AND created_at >= datetime('now', 'start of month')"
   ).bind(user.tenant_id).first<{ total: number }>();
-  if ((business.plan || 'free') !== 'pro' && Number(ownCartelCount?.total || 0) >= 1) {
-    return c.json({ error: { code: 'PLAN_LIMIT_REACHED', message: 'Tu plan incluye un cartel propio. Para crear más, necesitás ampliar tu plan.' } }, 409);
+  const businessPlan = business.plan || 'free';
+  const monthlyPosterLimit = businessPlan === 'pro' ? 100 : 10;
+  if (Number(ownCartelCount?.total || 0) >= monthlyPosterLimit) {
+    return c.json({ error: { code: 'PLAN_LIMIT_REACHED', message: `Tu plan incluye ${monthlyPosterLimit} carteles nuevos por mes. Los reemplazos físicos no consumen cupo.` } }, 409);
   }
   const id = crypto.randomUUID();
   let shortCode = '';
@@ -978,16 +1004,14 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   if (!name || name.length > 100 || location.length > 160 || !isAllowedReviewDestination(targetUrl)) {
     return c.json({ error: { code: 'INVALID_REPLACEMENT', message: 'Revisá el nombre, la ubicación y el enlace de Google.' } }, 400);
   }
-  let shortCode = '';
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const candidate = makeShortCode();
-    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
-    if (!exists) { shortCode = candidate; break; }
-  }
-  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
+  // El QR físico conserva su URL: el código pasa del registro anterior al nuevo.
+  const shortCode = old.short_code;
+  const archivedShortCode = `old-${old.id.slice(0, 12)}`;
   const newId = crypto.randomUUID();
   const lineageId = old.lineage_id || old.id;
   const replacementResults = await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE cartels SET short_code = ? WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
+      .bind(archivedShortCode, old.id, user.tenant_id),
     c.env.DB.prepare(`INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id)
       SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id
       FROM cartels WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
@@ -996,7 +1020,7 @@ app.post('/api/business/stands/:id/replace', async (c) => {
       WHERE id = ? AND ${scopeColumn} = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)`)
       .bind(newId, reason, lineageId, old.id, user.tenant_id, newId),
   ]);
-  if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1) {
+  if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1 || replacementResults[2]?.meta?.changes !== 1) {
     return c.json({ error: { code: 'REPLACEMENT_CONFLICT', message: 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.' } }, 409);
   }
   const [oldUpdated, newCartel] = await Promise.all([
@@ -1262,7 +1286,7 @@ async function collectPlatformHealth(env: any) {
 app.get('/api/admin/stats', async (c) => {
   const user = await platformIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar estas métricas.' } }, 403);
-  const [tenantRows, cartelStats, scanStats, manufacturerRows] = await Promise.all([
+  const [tenantRows, cartelStats, scanStats, manufacturerRows, activeUserStats, businessCartelStats, manufacturerCartelStats] = await Promise.all([
     c.env.DB.prepare("SELECT type, COUNT(*) AS count FROM tenants WHERE status = 'active' GROUP BY type").all<any>(),
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total,
@@ -1286,6 +1310,21 @@ app.get('/api/admin/stats', async (c) => {
       GROUP BY t.id ORDER BY t.created_at DESC
       LIMIT 200
     `).all<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(DISTINCT m.user_id) AS total
+      FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+      WHERE t.status = 'active'
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM cartels c JOIN tenants t ON t.id = c.business_id
+      WHERE t.type = 'business' AND t.status = 'active' AND c.status != 'trash'
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM cartels c JOIN tenants t ON t.id = c.manufacturer_id
+      WHERE t.type = 'manufacturer' AND t.status = 'active' AND c.status != 'trash'
+    `).first<any>(),
   ]);
   const counts = new Map((tenantRows.results || []).map((row: any) => [row.type, Number(row.count || 0)]));
   return c.json({
@@ -1294,6 +1333,9 @@ app.get('/api/admin/stats', async (c) => {
     qrScans: Number(scanStats?.qr || 0),
     totalManufacturers: counts.get('manufacturer') || 0,
     totalBusinesses: counts.get('business') || 0,
+    activeUsers: Number(activeUserStats?.total || 0),
+    businessCarteles: Number(businessCartelStats?.total || 0),
+    manufacturerCarteles: Number(manufacturerCartelStats?.total || 0),
     totalCarteles: Number(cartelStats?.total || 0),
     activeCarteles: Number(cartelStats?.active || 0),
     monthlyRevenueArs: null,

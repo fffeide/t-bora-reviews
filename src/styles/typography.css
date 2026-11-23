@@ -1,97 +1,67 @@
 /**
- * Toque — Escala Tipográfica (Reglas Apple)
- * Títulos y números grandes: Sora
- * Interfaz y texto: Inter
- * Cifras y códigos de carteles: JetBrains Mono
+ * Tábora Reviews — Escala tipográfica
+ * Display: Instrument Serif (400 + cursiva). Interfaz: Inter. Cifras/códigos: JetBrains Mono.
+ * El serif NUNCA se pone en negrita (no existe el peso → se vería falso).
  */
-
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: var(--text-main);
-  line-height: 1.5;
-  letter-spacing: 0;
+  font-family: var(--font-ui);
+  color: var(--fg);
+  line-height: 1.55;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "kern" 1, "cv11" 1;
 }
 
-/* Familias Tipográficas */
-.font-display {
-  font-family: 'Sora', sans-serif;
-}
-
-.font-sans {
-  font-family: 'Inter', sans-serif;
-}
-
-.font-mono {
-  font-family: 'JetBrains Mono', monospace;
-}
-
-/* Escala y Tracking según Reglas de Tamaño */
-/* 44px (2.75rem) - Títulos Principales / Héroe */
-.text-hero {
-  font-family: 'Sora', sans-serif;
-  font-size: 2.75rem;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-weight: 700;
-}
-
-/* 32px (2rem) - Título 1 */
-.text-title-1 {
-  font-family: 'Sora', sans-serif;
-  font-size: 2rem;
-  line-height: 1.15;
+.font-display,
+.font-headline {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
   letter-spacing: -0.02em;
-  font-weight: 600;
 }
+.font-sans { font-family: var(--font-ui); }
+.font-mono { font-family: var(--font-mono); }
 
-/* 24px (1.5rem) - Título 2 */
+/* Escala (el H1 es 5–6× el cuerpo) */
+.text-hero {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 7vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+  font-synthesis: none;
+}
+.text-title-1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+  font-synthesis: none;
+}
 .text-title-2 {
-  font-family: 'Sora', sans-serif;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  letter-spacing: -0.018em;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+  font-synthesis: none;
 }
-
-/* 20px (1.25rem) - Título 3 */
-.text-title-3 {
-  font-family: 'Sora', sans-serif;
-  font-size: 1.25rem;
+.text-title-3,
+.font-display.text-title-3 {
+  font-family: var(--font-ui);
+  font-size: 1.0625rem;
   line-height: 1.35;
   letter-spacing: -0.012em;
   font-weight: 600;
 }
-
-/* 16px (1rem) - Cuerpo Base */
-.text-body {
-  font-family: 'Inter', sans-serif;
-  font-size: 1rem;
-  line-height: 1.5;
-  letter-spacing: 0;
-}
-
-/* 14px (0.875rem) - Secundario / Etiquetas */
-.text-small {
-  font-family: 'Inter', sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  letter-spacing: +0.005em;
-}
-
-/* 12px (0.75rem) - Micro / Avisos */
-.text-micro {
-  font-family: 'Inter', sans-serif;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  letter-spacing: +0.015em;
-}
-
-/* Cifras y Códigos de Carteles */
+.text-body { font-family: var(--font-ui); font-size: 1rem; line-height: 1.55; }
+.text-small { font-family: var(--font-ui); font-size: 0.875rem; line-height: 1.5; letter-spacing: 0; }
+.text-micro { font-family: var(--font-ui); font-size: 0.75rem; line-height: 1.4; letter-spacing: 0.01em; }
 .text-code {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.875rem;
-  letter-spacing: +0.02em;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
   font-weight: 500;
 }

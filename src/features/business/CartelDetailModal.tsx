@@ -9,6 +9,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../lib/authContext';
 import { Sheet } from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -53,6 +54,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
   onRequestReplacement,
   canManageCartels = false,
 }) => {
+  const { tenant } = useAuth();
   const { success, error: toastError } = useToast();
   const [detailStats, setDetailStats] = useState<CartelDetailStats | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -337,7 +339,7 @@ export const CartelDetailModal: React.FC<CartelDetailModalProps> = ({
 
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0">
-              <QRPreview url={getQrUrl(cartel.shortCode)} size={130} />
+              <QRPreview url={getQrUrl(cartel.shortCode)} size={130} plan={tenant?.plan==='pro'?'pro':'free'} />
             </div>
 
             <div className="space-y-3 flex-1 text-small">

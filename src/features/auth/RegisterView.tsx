@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Factory, Layers, RefreshCw, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
@@ -20,6 +20,9 @@ export const RegisterView:React.FC=()=>{
   const [businessName,setBusinessName]=useState('');
   const [email,setEmail]=useState('');
   const [code,setCode]=useState('');
+  const codeFormRef=useRef<HTMLFormElement>(null);
+  const autoSubmittedCode=useRef<string|null>(null);
+  const [acceptedLegal,setAcceptedLegal]=useState(false);
   const [verificationSent,setVerificationSent]=useState(false);
   const [businessRole,setBusinessRole]=useState('Dueño/a');
   const [teamSize,setTeamSize]=useState('1');
@@ -28,8 +31,16 @@ export const RegisterView:React.FC=()=>{
   const [loading,setLoading]=useState(false);
   const [fieldError,setFieldError]=useState('');
 
+  useEffect(()=>{
+    if(step===1&&verificationSent&&code.length===6&&!loading&&autoSubmittedCode.current!==code){
+      autoSubmittedCode.current=code;
+      codeFormRef.current?.requestSubmit();
+    }
+  },[step,verificationSent,code,loading]);
+
   const handleRegister=async(event:React.FormEvent)=>{
     event.preventDefault();setFieldError('');
+    if(!acceptedLegal){setFieldError('Tenés que aceptar los Términos y la Política de Privacidad para crear tu cuenta.');return;}
     if(name.trim().length<2||businessName.trim().length<2||!/^\S+@\S+\.\S+$/.test(email.trim())){setFieldError('Completá tu nombre, el nombre del comercio y un correo válido.');return;}
     setLoading(true);
     try{
@@ -50,9 +61,9 @@ export const RegisterView:React.FC=()=>{
 
   const handleVerify=async(event:React.FormEvent)=>{
     event.preventDefault();setFieldError('');
-    if(!/^\d{6}$/.test(code)){setFieldError('El código tiene que tener seis números.');return;}
+    if(!/^\d{6}$/.test(code.replace(/\D/g,'').slice(0,6))){setFieldError('El código tiene que tener seis números.');return;}
     setLoading(true);
-    try{await verifyEmailCode(email.trim().toLowerCase(),code);success('Correo verificado','Tu cuenta ya está activa.');setStep(2);}
+    try{await verifyEmailCode(email.trim().toLowerCase(),code.replace(/\D/g,'').slice(0,6));success('Correo verificado','Tu cuenta ya está activa.');setStep(2);}
     catch(err){setFieldError(err instanceof Error?err.message:'Código inválido o vencido.');}
     finally{setLoading(false);}
   };
@@ -71,24 +82,19 @@ export const RegisterView:React.FC=()=>{
   };
 
   const finish=async()=>{
+    if((activity==='negocio'&&plan!=='free')||(activity==='fabricante'&&plan!=='taller')){
+      setFieldError('Ese plan todavía no está disponible para contratar. Elegí la opción inicial por ahora.');
+      return;
+    }
     setLoading(true);
     try{
-      if(tenant){
-        if(activity==='negocio'&&plan==='pro'){
-          if(!api.upgradeBusinessPlan)throw new Error('La contratación del plan Pro no está disponible desde este entorno.');
-          const updated=await api.upgradeBusinessPlan(tenant.id,'pro');updateTenantState({plan:updated.plan});
-        }else if(activity==='fabricante'&&plan==='fabrica'){
-          if(!api.subscribeManufacturer)throw new Error('La contratación del plan Fábrica no está disponible desde este entorno.');
-          const result=await api.subscribeManufacturer('fabrica');window.location.assign(result.checkoutUrl);return;
-        }
-      }
       success('¡Todo listo!','Tu espacio ya está preparado.');
       navigate(activity==='fabricante'?'/fabricante?tab=resumen':'/resumen?welcome=1',{replace:true});
     }catch(err){toastError('No pudimos completar la configuración',err instanceof Error?err.message:'Error');}
     finally{setLoading(false);}
   };
 
-  const stepTitles=['Tu cuenta','Conocé tu actividad','Elegí cómo empezar'];
+  const stepTitles=['Tu cuenta','Conocé tu actividad','Elegí tu plan'];
   const isManufacturer=activity==='fabricante';
   const selectedPlan=plan==='free'?'Inicial':plan==='pro'?'Pro':plan==='fabrica'?'Fábrica':'Taller';
 
@@ -96,9 +102,8 @@ export const RegisterView:React.FC=()=>{
     <section className="bx" aria-labelledby="register-title">
       <div>
         <div className="steps">{[1,2,3].map(n=><i key={n} className={step>=n?'on':''}/>)}</div>
-        <p className="hp auth-step-count">Paso {step} de 3</p>
-        <h1 id="register-title">{verificationSent&&step===1?'Verificá tu correo':stepTitles[step-1]}</h1>
-        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'.':'Creá tu acceso y empezá a configurar tu espacio.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
+        <h1 id="register-title">{verificationSent&&step===1?'Verificá tu cuenta':stepTitles[step-1]}</h1>
+        <p className="sb">{step===1?(verificationSent?'Ingresá el código que enviamos a '+email+'. Vence en 10 minutos.':'Creá tu cuenta y entrá al panel.') :step===2?'Contanos un poco más para preparar tu panel.':'Revisá tu configuración antes de entrar.'}</p>
       </div>
       <div className="form">
         {fieldError&&<div className="auth-error" role="alert">{fieldError}</div>}
@@ -111,12 +116,13 @@ export const RegisterView:React.FC=()=>{
           <div className="auth-field"><label htmlFor="reg-business">Nombre del {isManufacturer?'taller':'comercio'}</label><input id="reg-business" required value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder={isManufacturer?'Nombre de tu taller':'Nombre de tu negocio'}/></div>
           <div className="auth-field"><label htmlFor="reg-email">Tu correo electrónico</label><input id="reg-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="vos@comercio.com"/></div>
           <div className="auth-inline-note"><ShieldCheck size={16} className="inline-note-icon"/>Sin contraseña: verificás tu correo con un código de seis dígitos.</div>
-          <button className="btn p" type="submit" disabled={loading}>{loading?'Enviando...':'Continuar'} <ArrowRight size={17}/></button>
+          <label className="auth-legal-check"><input type="checkbox" checked={acceptedLegal} onChange={e=>setAcceptedLegal(e.target.checked)} required/><span>Al crear mi cuenta, acepto los <Link to="/terms" target="_blank" rel="noreferrer">Términos y Condiciones</Link> y la <Link to="/privacy" target="_blank" rel="noreferrer">Política de Privacidad</Link>.</span></label>
+          <button className="btn p" type="submit" disabled={loading||!acceptedLegal}>{loading?'Enviando...':'Continuar'} <ArrowRight size={17}/></button>
           <div className="alt">¿Ya tenés una cuenta? <Link to="/ingresar">Ingresar</Link></div>
         </form>}
-        {step===1&&verificationSent&&<form className="field" onSubmit={handleVerify}>
-          <div className="auth-field"><label htmlFor="reg-code">Código de 6 dígitos</label><input id="reg-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" className="otp-input"/></div>
-          <button className="btn p" type="submit" disabled={loading||code.length!==6}>{loading?'Verificando...':'Verificar correo'} <ArrowRight size={17}/></button>
+        {step===1&&verificationSent&&<form ref={codeFormRef} className="field" onSubmit={handleVerify}>
+          <div className="auth-field"><label htmlFor="reg-code">Código de 6 dígitos</label><input id="reg-code" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>{const next=e.target.value.replace(/\D/g,'').slice(0,6);if(next!==code)autoSubmittedCode.current=null;setCode(next);}} placeholder="000000" className="otp-input"/></div>
+          <button className="btn p" type="submit" disabled={loading||code.length!==6}>{loading?'Verificando...':'Ingresar'} <ArrowRight size={17}/></button>
           <div className="auth-step-actions"><button className="btn s" type="button" disabled={loading} onClick={()=>{setVerificationSent(false);setCode('');setFieldError('')}}>← Volver a los datos</button><button className="btn s" type="button" disabled={loading} onClick={resendCode}><RefreshCw size={14}/> Reenviar código</button></div>
         </form>}
         {step===2&&<div className="field">
@@ -129,10 +135,10 @@ export const RegisterView:React.FC=()=>{
           <div className="auth-grid">
             {isManufacturer?<>
               <button type="button" className={'auth-choice'+(plan==='taller'?' selected':'')} onClick={()=>setPlan('taller')}><span className="auth-choice-icon"><Factory size={22}/></span><strong>Taller</strong><small>Para producción y gestión de comercios.</small></button>
-              <button type="button" className={'auth-choice'+(plan==='fabrica'?' selected':'')} onClick={()=>setPlan('fabrica')}><span className="auth-choice-icon"><Layers size={22}/></span><strong>Fábrica</strong><small>Para una operación de mayor escala.</small></button>
+              <button type="button" className="auth-choice" disabled aria-disabled="true"><span className="auth-choice-icon"><Layers size={22}/></span><strong>Fábrica</strong><small>Próximamente. La contratación todavía no está habilitada.</small></button>
             </>:<>
               <button type="button" className={'auth-choice'+(plan==='free'?' selected':'')} onClick={()=>setPlan('free')}><span className="auth-choice-icon"><Store size={22}/></span><strong>Inicial</strong><small>Empezá a gestionar tus carteles y estadísticas.</small></button>
-              <button type="button" className={'auth-choice'+(plan==='pro'?' selected':'')} onClick={()=>setPlan('pro')}><span className="auth-choice-icon"><Sparkles size={22}/></span><strong>Pro</strong><small>Herramientas avanzadas para tu comercio.</small></button>
+              <button type="button" className="auth-choice" disabled aria-disabled="true"><span className="auth-choice-icon"><Sparkles size={22}/></span><strong>Pro</strong><small>Próximamente. La contratación todavía no está habilitada.</small></button>
             </>}
           </div>
           <div className="auth-summary"><div><span>Tu nombre</span><strong>{name}</strong></div><div><span>Espacio</span><strong>{businessName}</strong></div><div><span>Correo</span><strong>{email}</strong></div><div><span>Rol</span><strong>{businessRole}</strong></div><div><span>Equipo</span><strong>{teamSize}</strong></div><div><span>Plan elegido</span><strong>{selectedPlan}</strong></div></div>

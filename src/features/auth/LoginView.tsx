@@ -14,6 +14,8 @@ export const LoginView: React.FC = () => {
   const [step, setStep] = useState<'email' | 'code'>(params.get('registered') === '1' ? 'code' : 'email');
   const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState('');
+  const codeFormRef = useRef<HTMLFormElement>(null);
+  const autoSubmittedCode = useRef<string | null>(null);
   const [loading, setLoading] = useState(Boolean(magicLinkToken));
   const [error, setError] = useState('');
   const magicLinkAttempted = useRef<string | null>(null);
@@ -49,6 +51,13 @@ export const LoginView: React.FC = () => {
     void activateAccount();
   }, [magicLinkToken, verifyMagicLink, success, navigate, toastError]);
 
+  useEffect(() => {
+    if (step === 'code' && code.length === 6 && !loading && autoSubmittedCode.current !== code) {
+      autoSubmittedCode.current = code;
+      codeFormRef.current?.requestSubmit();
+    }
+  }, [code, step, loading]);
+
   const handleSendCode = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
     const cleanEmail = email.trim().toLowerCase();
@@ -66,7 +75,7 @@ export const LoginView: React.FC = () => {
 
   const handleVerifyCode = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
-    const cleanCode = code.trim();
+    const cleanCode = code.replace(/\\D/g, '').slice(0, 6);
     if (!/^\d{6}$/.test(cleanCode)) { setError('El código tiene que tener 6 números.'); return; }
     setLoading(true);
     try {
@@ -104,13 +113,13 @@ export const LoginView: React.FC = () => {
           {magicLinkToken && loading ? <p className="hp" role="status">Validando el enlace de invitación…</p> : step === 'email' ? (
             <form className="field" onSubmit={handleSendCode}>
               <div><label htmlFor="le1">Tu correo electrónico</label><input id="le1" type="email" autoComplete="email" required placeholder="nombre@comercio.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
-              <button className="btn p" type="submit" disabled={loading}>{loading ? 'Enviando código...' : <>Recibir código de 6 dígitos <ArrowRight size={17}/></>}</button>
+              <button className="btn p" type="submit" disabled={loading}>{loading ? 'Enviando código...' : <>Enviar código <ArrowRight size={17}/></>}</button>
               <div className="alt">¿Todavía no tenés cuenta? <Link to="/registro">Crear cuenta</Link></div>
             </form>
           ) : (
-            <form className="field" onSubmit={handleVerifyCode}>
-              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m otp-input" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} /><p className="hp">Vence en 10 minutos · Se usa una sola vez</p></div>
-              <button className="btn p" type="submit" disabled={loading || code.length !== 6}>{loading ? 'Verificando...' : <>Verificar e ingresar <ArrowRight size={17}/></>}</button>
+            <form ref={codeFormRef} className="field" onSubmit={handleVerifyCode}>
+              <div><label htmlFor="lc">Código de 6 dígitos</label><input id="lc" className="m otp-input" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={e => { const next=e.target.value.replace(/\D/g,'').slice(0,6); if(next!==code) autoSubmittedCode.current=null; setCode(next); }} /></div>
+              <button className="btn p" type="submit" disabled={loading || code.length !== 6}>{loading ? 'Verificando...' : <>Ingresar <ArrowRight size={17}/></>}</button>
               <div className="acts auth-actions-between">
                 <button className="btn s" type="button" disabled={loading} onClick={() => {setStep('email');setCode('');setError('')}}>← Cambiar correo</button>
                 <button className="btn s" type="button" disabled={loading} onClick={handleResend}><RefreshCw size={14}/> Reenviar código</button>
@@ -118,7 +127,6 @@ export const LoginView: React.FC = () => {
             </form>
           )}
         </div>
-        <p className="hp auth-centered">Tábora Reviews · Acceso seguro por correo</p>
       </section>
     </AuthShell>
   );

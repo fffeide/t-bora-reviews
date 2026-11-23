@@ -44,31 +44,30 @@ export const CookieBanner: React.FC = () => {
     <aside
       aria-label="Preferencias de cookies"
       aria-live="polite"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-[100] animate-in fade-in slide-in-from-bottom-3 duration-300"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[100] animate-in fade-in slide-in-from-bottom-3 duration-300"
     >
-      <div className="p-4 rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-md border border-[var(--border-subtle)] shadow-xl text-[var(--text-main)]">
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--line-2)] shadow-xl text-[var(--text-main)]">
         <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-[var(--brand)] flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-7 h-7 rounded-full bg-[var(--surface-3)] text-[var(--star)] flex items-center justify-center shrink-0 mt-0.5">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="flex-1 text-small leading-relaxed">
-            <p className="font-semibold text-body mb-1">Tu privacidad importa</p>
+            <p className="font-semibold text-sm mb-1">Preferencias de privacidad</p>
             <p className="text-micro text-[var(--text-muted)]">
               Usamos almacenamiento técnico imprescindible para iniciar sesión y proteger tu cuenta.
-              No cargamos analítica ni publicidad en esta versión. Las cookies o herramientas no esenciales
-              permanecerán bloqueadas salvo que las aceptes.
+              Actualmente no hay analítica, publicidad ni cookies opcionales. Aceptar o rechazar guarda tu preferencia en este dispositivo; ninguna de las dos opciones activa seguimiento en esta versión.
             </p>
             <p className="mt-2 text-micro">
               <Link to="/privacy" className="text-[var(--brand)] underline">Política de Privacidad</Link>
               {' · '}
               <Link to="/cookies" className="text-[var(--brand)] underline">Más información</Link>
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => saveChoice('accepted')} className="rounded-lg bg-[var(--brand)] px-3 py-2 text-xs font-semibold text-white">
-                Aceptar opcionales
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button type="button" onClick={() => saveChoice('accepted')} className="rounded-full bg-[var(--star)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--star-ink)]">
+                Aceptar
               </button>
-              <button type="button" onClick={() => saveChoice('rejected')} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-main)]">
-                Rechazar opcionales
+              <button type="button" onClick={() => saveChoice('rejected')} className="rounded-full border border-[var(--line-2)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--fg)]">
+                Rechazar
               </button>
             </div>
           </div>

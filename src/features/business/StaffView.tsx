@@ -253,7 +253,7 @@ export const StaffView: React.FC = () => {
         >
           <div className="space-y-4 text-center py-2">
             <div className="p-4 bg-white rounded-xl shadow-xs border border-slate-200 inline-block">
-              <QRPreview url={getShortUrl(selectedStaffForQr.shortCode)} size={160} />
+              <QRPreview url={getShortUrl(selectedStaffForQr.shortCode)} size={160} plan={tenant?.plan==='pro'?'pro':'free'} />
             </div>
 
             <div>

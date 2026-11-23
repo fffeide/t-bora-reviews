@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { LandingView } from './features/public/LandingView';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { ThemeProvider } from './lib/themeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -9,7 +10,6 @@ import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { CookieBanner } from './features/public/CookieBanner';
 
-const LandingView = lazy(() => import('./features/public/LandingView').then(m => ({ default: m.LandingView })));
 const PricingView = lazy(() => import('./features/public/PricingView').then(m => ({ default: m.PricingView })));
 const LoginView = lazy(() => import('./features/auth/LoginView').then(m => ({ default: m.LoginView })));
 const RegisterView = lazy(() => import('./features/auth/RegisterView').then(m => ({ default: m.RegisterView })));
@@ -55,7 +55,7 @@ export default function App() {
         <ToastProvider>
           <MotionConfig reducedMotion="user">
           <BrowserRouter>
-            <Suspense fallback={<div role="status" className="min-h-screen grid place-items-center text-sm text-white/70">Cargando Tábora Reviews...</div>}>
+            <Suspense fallback={<div className="min-h-screen bg-[var(--bg)]" aria-busy="true" />}>
             <Routes>
               {/* Página Principal (Home con Hero RIVR + Secciones Toque) */}
               <Route path="/" element={<LandingView />} />

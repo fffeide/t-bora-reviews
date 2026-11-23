@@ -149,6 +149,13 @@ async function emailCodeHash(env: AuthBindings, challengeId: string, code: strin
   return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function escapeEmailHtml(value: string): string {
+  const entities: Record<string, string> = {
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  };
+  return value.replace(/[&<>"']/g, (char) => entities[char] || char);
+}
+
 function generateEmailCode(): string {
   const value = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
   return String(value).padStart(6, '0');
@@ -174,11 +181,13 @@ async function sendEmailCode(
     "INSERT INTO email_otp_challenges (id, user_id, email, code_hash, purpose, expires_at, invitation_id, invitation_business_name) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?, ?)",
   ).bind(challengeId, userId, email, codeHash, purpose, `+${EMAIL_CODE_SECONDS} seconds`, invitationId || null, invitationBusinessName || null).run();
   const greeting = name ? `Hola ${name}. ` : '';
+  const safeGreeting = name ? `Hola ${escapeEmailHtml(name)}.` : 'Hola.';
+  const purposeLabel = purpose === 'verify' ? 'Activá tu cuenta' : purpose === 'invite' ? 'Aceptá tu invitación' : 'Ingresá a tu cuenta';
   const mail = await sendTransactionalEmail(env, 'reviews', {
     to: email,
     subject: purpose === 'verify' ? 'Tu código para activar Tábora Reviews' : purpose === 'invite' ? 'Tu código para aceptar una invitación a Tábora Reviews' : 'Tu código para ingresar a Tábora Reviews',
     text: `${greeting}Tu código de verificación es: ${code}\n\nVence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignorá este mensaje.`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#17213b"><h2>Tábora Reviews</h2><p>${greeting}Ingresá este código para continuar:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f3f1ff;border-radius:12px;text-align:center">${code}</div><p>Vence en 10 minutos. Si no lo solicitaste, ignorá este mensaje.</p></div>`,
+    html: `<!doctype html><html lang="es"><body style="margin:0;padding:28px 12px;background:#ffffff;color:#201f1c;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #e6e1d8;border-radius:20px;overflow:hidden"><tr><td style="padding:24px 28px 18px;border-bottom:1px solid #e6e1d8"><div style="font-family:Georgia,serif;font-size:26px;letter-spacing:-1px;color:#201f1c">tábora <span style="font-size:14px;font-style:italic;color:#746b5e">reviews</span></div><div style="margin-top:8px;color:#ffbf1f;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase">ACCESO SEGURO</div></td></tr><tr><td style="padding:28px"><p style="margin:0 0 8px;color:#746b5e;font-size:13px">${safeGreeting}</p><h1 style="margin:0 0 12px;color:#201f1c;font-family:Georgia,serif;font-size:30px;font-weight:400;line-height:1.1">${purposeLabel}</h1><p style="margin:0 0 22px;color:#746b5e;font-size:14px;line-height:1.6">Ingresá este código de seis dígitos para continuar:</p><div style="padding:20px 12px;background:#f5f3ee;border:1px solid #e6e1d8;border-radius:14px;text-align:center;color:#8b6500;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:34px;font-weight:700;letter-spacing:9px">${code}</div><p style="margin:18px 0 0;color:#746b5e;font-size:12px;line-height:1.6">Vence en 10 minutos y se puede usar una sola vez. Si no solicitaste este código, ignorá el mensaje.</p></td></tr><tr><td style="padding:16px 28px;border-top:1px solid #e6e1d8;color:#8a8173;font-size:11px;line-height:1.5">Tábora Reviews · Hecho en Argentina<br>Este correo es automático; no respondas a este mensaje.</td></tr></table></body></html>`,
   });
   if (!mail.ok) {
     console.error(JSON.stringify({ event: 'auth_email_delivery_failed', reason: 'code' in mail ? mail.code : 'RESEND_REJECTED' }));

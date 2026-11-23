@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -44,8 +45,8 @@ assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSou
 assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
 assert.ok(invitationSource.includes('AuthShell') && invitationSource.includes('acceptForCurrentBusiness'), 'Manufacturer cartel invitation must use the approved auth interface and support existing sessions.');
 assert.ok(businessDashboardSource.includes('Crear cartel') && businessDashboardSource.includes('QRPreview') && businessDashboardSource.includes('getQrUrl'), 'The active business panel must let independent merchants create a poster and download its QR.');
-assert.ok(qrPreviewSource.includes('width: 1200') && qrPreviewSource.includes("errorCorrectionLevel: 'Q'") && qrPreviewSource.includes('tabora-qr-') && qrPreviewSource.includes('disabled={isLoading || !dataUrl}'), 'The printable QR export must be high-resolution, branded, and prevent no-op downloads while generating.');
-assert.ok(workerSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && workerSource.includes('PLAN_LIMIT_REACHED'), 'The Worker must enforce manufacturer assignment and the free own-poster limit.');
+assert.ok(qrPreviewSource.includes('width: isPro ? resolution : 320') && qrPreviewSource.includes("errorCorrectionLevel: 'Q'") && qrPreviewSource.includes("dark: isPro ? qrColor : '#000000'") && qrPreviewSource.includes("light: isPro ? (transparentBackground ? '#00000000' : backgroundColor) : '#00000000'") && qrPreviewSource.includes('tabora-qr-') && qrPreviewSource.includes('disabled={isLoading || !dataUrl}'), 'The free QR must be black/transparent/low-res and Pro must allow custom colors, backgrounds and resolution.');
+assert.ok(workerSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && workerSource.includes('PLAN_LIMIT_REACHED') && workerSource.includes('monthlyPosterLimit = businessPlan === \'pro\' ? 100 : 10') && workerSource.includes("datetime('now', 'start of month')"), 'The Worker must enforce manufacturer assignment and monthly Starter/Pro poster limits.');
 assert.ok(authSource.includes('manufacturerId: user.manufacturer_id') && authSource.includes('manufacturer.name AS manufacturer_name'), 'Authenticated commerce identity must expose its internal manufacturer relationship.');
 assert.ok(workerSource.includes('manufacturer_id != ?') && workerSource.includes('WHERE EXISTS (') && workerSource.includes('manufacturerLinked'), 'Authenticated manufacturer invitations must guard the business link and cartel creation against concurrent conflicting manufacturers.');
 assert.ok(authSource.includes('manufacturer_id != ?') && authSource.includes('invitationConsumed') && authSource.includes('cartelCreated'), 'Email-code manufacturer invitations must guard the business link and cartel creation against concurrent conflicting manufacturers.');
@@ -68,6 +69,8 @@ for (const file of listFiles('src').filter((path) => path.endsWith('.tsx'))) {
 }
 
 const baseUrl = 'http://127.0.0.1:8787';
+// Keep smoke-test D1 state isolated so repeated runs never collide with old QA fixtures.
+const persistDir = mkdtempSync(join(tmpdir(), 'tabora-worker-smoke-'));
 async function smokeFetch(url, options = {}) {
   const method = options.method || 'GET';
   const controller = new AbortController();
@@ -102,7 +105,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 function wrangler(args) {
   console.log(`[smoke] wrangler ${args.join(' ')}`);
   try {
-    const result = execFileSync('npx', ['wrangler', ...args], {
+    const result = execFileSync('npx', ['wrangler', ...args, '--persist-to', persistDir], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 30000,
@@ -162,6 +165,7 @@ wrangler([
     "('qa-risk-tenant', 'business', 'QA At Risk', 'qa-risk', 'risk@example.test', 'active'), " +
     "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'), " +
     "('qa-foreign-manufacturer', 'manufacturer', 'QA Foreign Manufacturer', 'qa-foreign-manufacturer', 'foreign-factory@example.test', 'active'); " +
+  "UPDATE tenants SET plan = 'pro' WHERE id = 'qa-manufacturer'; " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
@@ -219,7 +223,7 @@ wrangler([
 
 const worker = spawn(process.execPath, [
   'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--var', 'COOKIE_INSECURE:1',
-  '--ip', '127.0.0.1', '--port', '8787',
+  '--ip', '127.0.0.1', '--port', '8787', '--persist-to', persistDir,
 ], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 
 try {
@@ -364,7 +368,19 @@ try {
     method: 'POST', headers: sessionHeaders(ownerToken, true),
     body: JSON.stringify({ name: 'Second independent poster', locationDescription: 'Window', targetUrl }),
   });
-  assert.equal(secondIndependentPoster.status, 409, 'The free plan must enforce one own poster.');
+  assert.equal(secondIndependentPoster.status, 201, 'The Starter plan allows up to ten own posters per month.');
+  for (let posterNumber = 3; posterNumber <= 10; posterNumber += 1) {
+    const poster = await smokeFetch(baseUrl + '/api/business/stands', {
+      method: 'POST', headers: sessionHeaders(ownerToken, true),
+      body: JSON.stringify({ name: `Independent poster ${posterNumber}`, locationDescription: 'Test location', targetUrl }),
+    });
+    assert.equal(poster.status, 201, `Starter poster ${posterNumber} must remain within the monthly quota.`);
+  }
+  const eleventhIndependentPoster = await smokeFetch(baseUrl + '/api/business/stands', {
+    method: 'POST', headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Eleventh independent poster', locationDescription: 'Window', targetUrl }),
+  });
+  assert.equal(eleventhIndependentPoster.status, 409, 'The Starter plan must reject the eleventh own poster in the same month.');
 
   const forbiddenTenantSwitch = await smokeFetch(baseUrl + '/api/auth/active-tenant', {
     method: 'POST', headers: sessionHeaders(ownerToken, true), body: JSON.stringify({ tenantId: 'qa-other-tenant' }),
@@ -598,6 +614,20 @@ try {
   });
   assert.equal(manufacturerAtRisk.status, 200, 'Manufacturer admin may read at-risk business metrics.');
   assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-risk-tenant'], 'At-risk metrics must use authenticated manufacturer scope and exclude recently scanned businesses.');
+  const dismissManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-risk-tenant/dismiss-risk', {
+    method: 'POST', headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(dismissManufacturerRisk.status, 204, 'Paid manufacturer may dismiss a risk alert.');
+  const dismissedManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.deepEqual(await dismissedManufacturerRisk.json(), [], 'Dismissed risk stays hidden until a newer scan makes the inactivity period restart.');
+  queryHasPass("UPDATE tenants SET plan = 'free' WHERE id = 'qa-manufacturer'; SELECT 'PASS';");
+  const unpaidManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.deepEqual(await unpaidManufacturerRisk.json(), [], 'Free manufacturer plans must not receive risk alerts.');
+  queryHasPass("UPDATE tenants SET plan = 'pro' WHERE id = 'qa-manufacturer'; SELECT 'PASS';");
 
   const businessCannotReadManufacturer = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
     headers: sessionHeaders(otherToken),
@@ -670,6 +700,9 @@ try {
   const platformStats = await adminStatsResponse.json();
   assert.ok(platformStats.totalScans >= 2, 'Platform scan totals must include real non-test scans.');
   assert.ok(platformStats.qrScans >= 1 && platformStats.nfcScans >= 1, 'Platform metrics must split QR and NFC scans.');
+  assert.ok(platformStats.activeUsers >= 1, 'Platform metrics must count users with access to active spaces.');
+  assert.ok(platformStats.businessCarteles >= 1, 'Platform metrics must count posters generated for businesses.');
+  assert.ok(platformStats.manufacturerCarteles >= 1, 'Platform metrics must count posters generated by manufacturers.');
   assert.equal(platformStats.monthlyRevenueArs, null, 'Platform revenue must remain unavailable without a billing ledger.');
   assert.equal(platformStats.annualizedRevenueArs, null, 'ARR must remain unavailable without a billing ledger.');
   assert.equal(platformStats.uptimePercentage, null, 'Historical uptime must remain unavailable without monitoring data.');
@@ -1003,6 +1036,20 @@ try {
   const unsafeDestination = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
+  const manufacturerReplacement = await smokeFetch(baseUrl + '/api/business/stands/qa-mfg-cartel/replace', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ name: 'QA cartel replacement', locationDescription: 'Local test', reason: 'design_update' }),
+  });
+  assert.equal(manufacturerReplacement.status, 201, 'Manufacturer may replace a physical poster.');
+  const replacementPayload = await manufacturerReplacement.json();
+  assert.equal(replacementPayload.old.status, 'replaced');
+  assert.equal(replacementPayload.new.status, 'active');
+  assert.equal(replacementPayload.new.shortCode, 'qaMFG01', 'Replacement must keep the original public short URL.');
+  const replacementRedirect = await smokeFetch(baseUrl + '/r/qaMFG01?via=qr', { redirect: 'manual' });
+  assert.equal(replacementRedirect.status, 302, 'The original QR URL must keep redirecting after replacement.');
+  assert.equal(replacementRedirect.headers.get('location'), targetUrl);
+
   const deletionResponse = await smokeFetch(baseUrl + '/api/privacy/deletion-request', {
     method: 'POST',
     headers: sessionHeaders(deletionToken, true),
@@ -1034,7 +1081,7 @@ try {
   });
   assert.equal(platformDeletion.status, 409, 'Platform admin deletion must require manual review.');
 
-  console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics and QR/NFC redirects.');
+  console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics, stable poster replacement URLs and QR/NFC redirects.');
 } finally {
   try {
     if (worker.pid) process.kill(-worker.pid, 'SIGTERM');
@@ -1043,4 +1090,5 @@ try {
     worker.kill('SIGTERM');
   }
   await delay(300);
+  rmSync(persistDir, { recursive: true, force: true });
 }

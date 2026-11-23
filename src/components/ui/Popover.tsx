@@ -48,9 +48,8 @@ export const Popover: React.FC<PopoverProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 2, transition: { duration: 0.1, ease: [0.7, 0, 0.84, 0] } }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            style={{ transformOrigin: align === 'right' ? 'top right' : 'top left' }}
-            className={`absolute top-full mt-2 z-50 min-w-56 material-glass rounded-xl shadow-xl p-2 border border-white/20 backdrop-blur-xl ${
-              align === 'right' ? 'right-0' : 'left-0'
+            className={`absolute top-full mt-2 z-50 min-w-56 material-glass aurora-modal-surface rounded-xl shadow-xl p-2 ${
+              align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'
             } ${className}`}
           >
             {children}

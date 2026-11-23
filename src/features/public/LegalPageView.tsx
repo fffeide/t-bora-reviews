@@ -13,7 +13,6 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import {
   FileText,
   ShieldCheck,
-  AlertTriangle,
   ArrowLeft,
   Calendar,
   Building,
@@ -189,25 +188,6 @@ export const LegalPageView: React.FC<LegalPageViewProps> = ({ forcedDocId }) => 
             <ShieldCheck className="w-4 h-4" />
             <span>Privacidad</span>
           </Link>
-        </div>
-
-        {/* Warning Banner: Borrador */}
-        <div className="mb-8 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3.5 text-amber-900 dark:text-amber-200">
-          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-          <div className="text-small leading-relaxed">
-            <span className="font-bold uppercase tracking-wider text-micro bg-amber-500/20 px-2 py-0.5 rounded-full inline-block mr-2 text-amber-700 dark:text-amber-300">
-              {doc.badge}
-            </span>
-            Este documento es un borrador operativo y requiere revisión de un profesional del derecho en Argentina antes de su publicación como versión definitiva. Para consultas, escribinos por WhatsApp al{' '}
-            <a
-              href={`https://wa.me/${LEGAL_CONFIG.WHATSAPP_SOPORTE.replace(/\D/g, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="underline font-medium hover:text-[var(--brand)]"
-            >
-              {LEGAL_CONFIG.WHATSAPP_SOPORTE}
-            </a>.
-          </div>
         </div>
 
         {/* Legal Document Container */}
