@@ -204,10 +204,10 @@
   font: 400 19px/1 var(--font-display); color: var(--star-ink); background: var(--fg);
 }
 .approved-panel .avatar-lavender { background: var(--star); color: var(--star-ink); }
-.approved-panel .avatar-cyan { background: #d9d2c0; color: var(--star-ink); }
-.approved-panel .avatar-amber { background: var(--warn); color: var(--star-ink); }
-.approved-panel .avatar-violet { background: #b8a98a; color: var(--star-ink); }
-.approved-panel .avatar-coral { background: var(--bad); color: var(--star-ink); }
+.approved-panel .avatar-cyan { background: var(--accent-cyan); color: var(--bg); }
+.approved-panel .avatar-amber { background: var(--accent-orange); color: var(--bg); }
+.approved-panel .avatar-violet, .approved-panel .avatar-green { background: var(--accent-green); color: var(--bg); }
+.approved-panel .avatar-coral { background: var(--accent-coral); color: var(--bg); }
 
 /* Insignias */
 .approved-panel .bd { font: 500 10.5px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; border-radius: 99px; white-space: nowrap; }
@@ -356,3 +356,6 @@
 /* Listas largas del taller: el scroll queda contenido en el bloque. */
 .approved-panel .manufacturer-business-list { max-height: 520px; overflow-y: auto; overscroll-behavior: contain; }
 .approved-panel .manufacturer-business-list .hd { position: sticky; top: -22px; z-index: 2; background: var(--surface); padding: 10px 0; }
+
+.approved-panel .manufacturer-carteles-list { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; margin-top: 24px; }
+.approved-panel .manufacturer-carteles-list .hd { position: sticky; top: -22px; z-index: 2; background: var(--surface); padding: 10px 0; }
