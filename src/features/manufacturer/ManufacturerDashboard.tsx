@@ -24,6 +24,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const activeTab=(params.get('tab') as Tab)||'resumen';
   const setTab=(tab:Tab)=>setParams({tab});
   const [search,setSearch]=useState('');
+  const [cartelSearch,setCartelSearch]=useState('');
   const [statusFilter,setStatusFilter]=useState<'todos'|'riesgo'>('todos');
 
   const [merchantInvite,setMerchantInvite]=useState<{url:string;expiresAt:string}|null>(null);
@@ -59,6 +60,11 @@ export const ManufacturerDashboard:React.FC=()=>{
   const risks=riskQuery.data||[];
   const summary=summaryQuery.data;
   const staff=staffQuery.data||[];
+  const filteredCarteles=useMemo(()=>carteles.filter(c=>{
+    const query=cartelSearch.trim().toLowerCase();
+    if(!query)return true;
+    return c.name.toLowerCase().includes(query)||getShortUrlDisplay(c.shortCode).toLowerCase().includes(query);
+  }),[carteles,cartelSearch]);
   const filteredBusinesses=useMemo(()=>businesses.filter(b=>{
     const matchesSearch=!search||b.name.toLowerCase().includes(search.toLowerCase())||b.contactEmail.toLowerCase().includes(search.toLowerCase());
     const matchesStatus=statusFilter==='todos'||risks.some(r=>r.business.id===b.id);
@@ -131,7 +137,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     lotes:['Carteles','Carteles individuales registrados en tu red.'],
     planes:['Planes','Tu plan actual, capacidad y uso.'],
     cobros:['Cobros','Facturas y movimientos registrados por Tábora.'],
-    marca:['Marca','Identidad de tu taller y accesos del equipo.'],
+    marca:['Cuenta','Identidad de tu taller y accesos del equipo.'],
   }[activeTab]||['Resumen',''];
   const pageHeader=<div className="ph"><div><h1>{heading[0]}</h1><p>{heading[1]}</p></div>{canManage&&(activeTab==='resumen'||activeTab==='clientes')&&<button className="btn p" onClick={()=>void createMerchantInvite()} disabled={creatingInvite}><Plus size={16}/> {creatingInvite?'Creando enlace...':'Invitar comercio'}</button>}</div>;
 
@@ -149,26 +155,22 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b></div>
       </div>
       <div className="bk">
-        <section className="cd"><div className="hd"><h2>Actividad de la red</h2><span className="lv">Últimos 30 días</span></div>
+        <section className="cd"><div className="hd"><h2>Últimos 30 días</h2></div>
           {series.length?<div className="network-chart-wrap"><svg className="network-line-chart" viewBox="0 0 300 110" role="img" aria-label="Interacciones diarias de los últimos 30 días" preserveAspectRatio="none"><line x1="10" y1="90" x2="290" y2="90" stroke="rgba(255,255,255,.12)" strokeWidth="1"/><line x1="10" y1="55" x2="290" y2="55" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><line x1="10" y1="20" x2="290" y2="20" stroke="rgba(255,255,255,.08)" strokeWidth="1"/><polyline points={chartPoints} fill="none" stroke="var(--star)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg><div className="row-between hp"><span>{dateLabel(series[0].day)}</span><span>{dateLabel(series[series.length-1].day)}</span></div></div>:<div className="empty">Todavía no hay una serie diaria disponible.</div>}
         </section>
-        <section className="cd"><div className="hd"><h2>Actividad destacada</h2><span className="bd vi">Datos reales</span></div>
+        <section className="cd"><div className="hd"><h2>Actividad destacada</h2></div>
           {summary?.topCartel?<div className="row"><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}
           <div className="row"><div className="av avatar-coral">!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>
         </section>
       </div>
-      <section className="cd"><div className="hd"><div><h2>Comercios que necesitan atención</h2><p className="hp">Se consideran en riesgo cuando ninguno de sus carteles registra interacciones reales durante 14 días o más.</p></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver todos</button></div>
-        {risks.slice(0,4).map((risk,i)=><div className="row" key={risk.business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{risk.business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{risk.business.name}</b><small>{risk.daysWithoutScans===null?'Sin datos de actividad':risk.daysWithoutScans+' días sin toques'}</small></div><button className="btn s" onClick={()=>setRiskDetail(risk)}>Ver detalle</button><button className="btn s" onClick={()=>contactRisk(risk)}><MessageCircle size={13}/> Contactar</button></div>)}
-        {!risks.length&&<div className="empty">No hay comercios marcados en riesgo.</div>}
-      </section>
     </>}
     {activeTab==='clientes'&&<>
       {merchantInvite&&<section className="cd section-top"><div className="hd"><h2>Enlace de alta para un comercio</h2><span className="bd ok">Activo</span></div><p className="hp">Compartí este enlace con tu cliente. Si todavía no tiene cuenta, completa el alta; si ya está dentro de su comercio, el nuevo cartel se agrega a ese mismo espacio. Cada enlace corresponde a un solo cartel de {tenant?.name||'tu taller'}.</p><div className="field-inline"><input className="field-grow" readOnly value={merchantInvite.url}/><button className="btn p" onClick={()=>copyText(merchantInvite.url)}><Copy size={14}/> Copiar</button></div><p className="hp">Vence: {dateLabel(merchantInvite.expiresAt)}. Cada enlace es único y se puede utilizar una sola vez.</p></section>}
-      <section className="cd section-top"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
+      <section className="cd section-top manufacturer-business-list"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
         {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-lavender','avatar-cyan','avatar-amber','avatar-violet'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts">{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}</div></div>})}
         {!filteredBusinesses.length&&<div className="empty">Todavía no hay comercios vinculados. Creá un enlace de alta y compartilo con tu cliente.</div>}
       </section>
-      <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en la sección Marca.</p><button className="btn s" onClick={()=>setTab('marca')}>Administrar equipo</button></section>
+      <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en Cuenta.</p><button className="btn s" onClick={()=>window.location.assign('/cuenta')}>Administrar equipo</button></section>
     </>}
     {activeTab==='lotes'&&<>
       <div className="kp kp-three">
@@ -183,8 +185,8 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="field-full auth-inline-note">El nuevo cartel hereda el historial del anterior y no consume cupo adicional.</div>
         <div className="acts"><button className="btn p" type="submit" disabled={replacing}>{replacing?'Procesando...':'Confirmar reemplazo'}</button></div>
       </form></section>}
-      <section className="cd section-top"><div className="hd"><h2>Carteles fabricados</h2><span className="bd vi">Datos del servidor</span></div>
-        {carteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{c.name}</b><small>{c.businessId} · {getShortUrlDisplay(c.shortCode)} · {formatNumber(c.scansCount||0)} toques</small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>)}
+      <section className="cd section-top"><div className="hd"><h2>Carteles fabricados</h2><div className="search-control"><Search size={16}/><input aria-label="Buscar cartel" placeholder="Buscar por comercio o enlace" value={cartelSearch} onChange={e=>setCartelSearch(e.target.value)}/></div></div>
+        {filteredCarteles.map(c=><div className="row row-wrap" key={c.id}><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>Cartel nuevo</b><small><a href={getShortUrl(c.shortCode)} target="_blank" rel="noopener noreferrer">{getShortUrl(c.shortCode)}</a></small></div><span className={'bd '+(c.status==='active'?'ok':'mu')}>{c.status==='active'?'Activo':c.status}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Copiar enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>)}
         {!carteles.length&&<div className="empty">Todavía no hay carteles asociados a este fabricante.</div>}
       </section>
     </>}
@@ -198,12 +200,12 @@ export const ManufacturerDashboard:React.FC=()=>{
       <div className="empty">Todavía no procesamos pagos ni emitimos facturas desde este panel. Cuando la integración esté lista, acá vas a poder consultar tus movimientos reales.</div>
     </section>}
     {activeTab==='marca'&&<>
-      <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2><span className="bd vi">Marca</span></div>
+      <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2></div>
         <div className="g2"><div><label htmlFor="brand-name">Nombre comercial</label><input id="brand-name" value={brandName} onChange={e=>setBrandName(e.target.value)}/></div><div><label htmlFor="brand-color">Color principal</label><input id="brand-color" type="color" value={brandColorInput} onChange={e=>setBrandColorInput(e.target.value)}/></div></div>
         <div className="field-spaced"><label htmlFor="brand-logo">Logo del taller</label><input id="brand-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>handleBrandLogoFile(e.target.files?.[0])}/><p className="hp">Subí una imagen desde tu dispositivo. PNG, JPG o WebP · hasta 220 KB.</p>{brandLogo&&<button type="button" className="btn s" onClick={()=>setBrandLogo('')}>Quitar logo</button>}</div>
         <div className="acts actions-spaced"><button className="btn p" disabled={!canManageTeam||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
       </section>
-      <section className="cd"><div className="hd"><h2>Vista previa de marca</h2><span className="bd vi">Marca blanca</span></div><div className="brand-preview">{brandLogo?<img className="brand-preview-logo" src={brandLogo} alt={brandName||'Logo del taller'}/>:<div className="brand-preview-mark">{(brandName||tenant?.name||'T').slice(0,1).toUpperCase()}</div>}<h3>{brandName||tenant?.name}</h3><p className="hp">{tenant?.slug||'slug'}.tabora.ar</p></div></section>
+      <section className="cd"><div className="hd"><h2>Vista previa</h2></div><div className="brand-preview">{brandLogo?<img className="brand-preview-logo" src={brandLogo} alt={brandName||'Logo del taller'}/>:<div className="brand-preview-mark">{(brandName||tenant?.name||'T').slice(0,1).toUpperCase()}</div>}<h3>{brandName||tenant?.name}</h3></div></section>
       <section className="cd"><div className="hd"><h2>Equipo del taller</h2><span className="bd">{staff.length} integrantes</span></div>
         {staff.map(member=><div className="row" key={member.id}><div className="av avatar-lavender">{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.email} · {member.role}</small></div>{member.role!=='owner'&&canManageTeam&&<button className="btn s dg" onClick={async()=>{try{await api.removeManufacturerStaff(manufacturerId,member.id);await staffQuery.refetch();success('Integrante eliminado')}catch(err){toastError('No se pudo quitar',err instanceof Error?err.message:'Error')}}}>Quitar</button>}</div>)}
         {!staff.length&&<div className="empty">No hay integrantes adicionales en el equipo.</div>}
