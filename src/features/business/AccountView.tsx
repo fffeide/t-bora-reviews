@@ -276,6 +276,13 @@ export const AccountView: React.FC = () => {
         <p className="text-xs text-white/70 mt-0.5">
           Configuración visual, datos de contacto comercial y personalización de marca.
         </p>
+        {!isManufacturer && user?.role === 'business_owner' && (
+          <div className="mt-3">
+            <Button variant="secondary" size="sm" onClick={() => setIsOnboardingOpen(true)} icon={<Sparkles className="w-4 h-4" />}>
+              Revisar configuración inicial
+            </Button>
+          </div>
+        )}
       </div>
 
       {!isManufacturer && user?.role === 'business_owner' && <BusinessTeamInvitations />}
