@@ -24,6 +24,11 @@ export interface AuthUserRow {
   tenant_type: string;
   tenant_slug: string;
   contact_email: string;
+  phone?: string | null;
+  address?: string | null;
+  category?: string | null;
+  city?: string | null;
+  website?: string | null;
   review_url?: string | null;
   brand_color?: string | null;
   brand_logo?: string | null;
@@ -204,7 +209,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   return env.DB.prepare(`
     SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-           t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
+           t.slug AS tenant_slug, t.contact_email, t.phone, t.address, t.category, t.city, t.website, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
     FROM sessions s JOIN users u ON u.id = s.user_id
     JOIN memberships m ON m.user_id = u.id
     JOIN tenants t ON t.id = m.tenant_id
@@ -250,6 +255,11 @@ function publicIdentity(user: AuthUserRow) {
       name: user.tenant_name,
       slug: user.tenant_slug,
       contactEmail: user.contact_email,
+      phone: user.phone || undefined,
+      address: user.address || undefined,
+      category: user.category || undefined,
+      city: user.city || undefined,
+      website: user.website || undefined,
       reviewUrl: user.review_url || undefined,
       brandColor: user.brand_color || undefined,
       brandLogo: user.brand_logo || undefined,
