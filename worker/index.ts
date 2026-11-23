@@ -849,9 +849,12 @@ app.patch('/api/manufacturer/businesses/:id', async (c) => {
 app.get('/api/manufacturer/businesses/at-risk', async (c) => {
   const user = await manufacturerIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para consultar actividad de fabricantes.' } }, 403);
+  const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
+  if (plan?.plan !== 'fabrica') return c.json([], 200, { 'Cache-Control': 'no-store' });
   const rows = await c.env.DB.prepare(`
     SELECT t.id, t.name, t.slug, t.contact_email, t.phone, t.status, t.created_at,
       COUNT(DISTINCT c.id) AS carteles_count,
+      MAX(s.created_at) AS last_scan_at,
       CAST(julianday('now') - julianday(MAX(s.created_at)) AS INTEGER) AS days_without_scans
     FROM tenants t
     JOIN cartels c ON c.business_id = t.id AND c.manufacturer_id = ?
@@ -861,7 +864,14 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     HAVING MAX(s.created_at) IS NULL OR MAX(s.created_at) < datetime('now', '-14 days')
     ORDER BY MAX(s.created_at) ASC
   `).bind(user.tenant_id).all<any>();
-  return c.json((rows.results || []).map((row: any) => ({
+  const visibleRows = await Promise.all((rows.results || []).map(async (row: any) => {
+    const key = `manufacturer-risk-dismissed:${user.tenant_id}:${row.id}`;
+    const dismissedAt = await c.env.KV.get(key);
+    const lastScanAt = row.last_scan_at ? Date.parse(row.last_scan_at.replace(' ', 'T') + (row.last_scan_at.includes('Z') ? '' : 'Z')) : 0;
+    if (dismissedAt && lastScanAt <= Number(dismissedAt)) return null;
+    return row;
+  }));
+  return c.json(visibleRows.filter(Boolean).map((row: any) => ({
     business: {
       id: row.id, type: 'business', name: row.name, slug: row.slug,
       contactEmail: row.contact_email, phone: row.phone || '',
@@ -873,7 +883,21 @@ app.get('/api/manufacturer/businesses/at-risk', async (c) => {
     suggestedMessage: row.phone
       ? `Hola! ¿Cómo están? Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`
       : `Hola! Vimos que los carteles de ${row.name} no registran actividad reciente. Si necesitan ayuda para reubicarlos o probarlos, estamos para darles una mano.`,
-  })));
+  })), 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/manufacturer/businesses/:businessId/dismiss-risk', async (c) => {
+  const user = await manufacturerIdentity(c);
+  if (!user || !['manufacturer_admin', 'manufacturer_staff'].includes(user.role)) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para descartar alertas.' } }, 403);
+  }
+  const plan = await c.env.DB.prepare("SELECT plan FROM tenants WHERE id = ? AND type = 'manufacturer' AND status = 'active'").bind(user.tenant_id).first<{ plan: string | null }>();
+  if (plan?.plan !== 'fabrica') return c.json({ error: { code: 'PLAN_REQUIRED', message: 'Las alertas están disponibles en el plan Fábrica.' } }, 403);
+  const businessId = c.req.param('businessId');
+  const linked = await c.env.DB.prepare("SELECT 1 FROM cartels WHERE manufacturer_id = ? AND business_id = ? AND status = 'active' LIMIT 1").bind(user.tenant_id, businessId).first();
+  if (!linked) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos ese comercio en tu red.' } }, 404);
+  await c.env.KV.put(`manufacturer-risk-dismissed:${user.tenant_id}:${businessId}`, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
+  return c.body(null, 204);
 });
 
 app.get('/api/business/stands', async (c) => {
