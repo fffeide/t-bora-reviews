@@ -450,9 +450,9 @@ try {
     "('qa-otp-locked-user','otp-locked@example.test','QA OTP Locked',NULL,datetime('now'),'active'), " +
     "('qa-otp-expired-user','otp-expired@example.test','QA OTP Expired',NULL,datetime('now'),'active'); " +
     "INSERT INTO email_otp_challenges (id,user_id,email,code_hash,purpose,expires_at) VALUES " +
-    "('" + otpValidId + "','qa-owner','otp-valid@example.test','" + otpHash(otpValidId, '123456') + "','login',datetime('now','+5 minutes')), " +
-    "('" + otpLockedId + "','qa-owner','otp-locked@example.test','" + otpHash(otpLockedId, '654321') + "','login',datetime('now','+5 minutes')), " +
-    "('" + otpExpiredId + "','qa-owner','otp-expired@example.test','" + otpHash(otpExpiredId, '111111') + "','login',datetime('now','-1 minute'));",
+    "('" + otpValidId + "','qa-otp-valid-user','otp-valid@example.test','" + otpHash(otpValidId, '123456') + "','login',datetime('now','+5 minutes')), " +
+    "('" + otpLockedId + "','qa-otp-locked-user','otp-locked@example.test','" + otpHash(otpLockedId, '654321') + "','login',datetime('now','+5 minutes')), " +
+    "('" + otpExpiredId + "','qa-otp-expired-user','otp-expired@example.test','" + otpHash(otpExpiredId, '111111') + "','login',datetime('now','-1 minute'));",
   ]);
 
   const validOtp = await smokeFetch(baseUrl + '/api/auth/verify-code', {
