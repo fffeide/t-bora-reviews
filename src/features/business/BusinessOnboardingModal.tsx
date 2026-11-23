@@ -137,6 +137,11 @@ export const BusinessOnboardingModal: React.FC<BusinessOnboardingModalProps> = (
               <p className="text-small text-[var(--text-muted)] leading-relaxed">
                 Confirmá los datos del local y configurá el enlace al que llegarán tus clientes desde los carteles QR y NFC.
               </p>
+              <p className="text-small text-[var(--text-muted)] leading-relaxed">
+                {tenant?.manufacturerId && !['independent', 'direct'].includes(tenant.manufacturerId)
+                  ? `Tu comercio está vinculado a ${tenant.assignedManufacturerName || 'un fabricante'}.`
+                  : 'Tu comercio funciona en modo independiente y puede administrar sus propios carteles.'}
+              </p>
             </div>
             <div className="p-4 rounded-xl bg-[var(--ultramar)]/5 border border-[var(--ultramar)]/20 max-w-md mx-auto text-left flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-[var(--brand)] shrink-0 mt-0.5" />
