@@ -730,6 +730,13 @@ class HttpApiImpl implements ToqueApi {
     return this.request(`/manufacturer/businesses/at-risk?manufacturerId=${encodeURIComponent(manufacturerId)}`);
   }
 
+  async dismissManufacturerRisk(manufacturerId: string, businessId: string): Promise<void> {
+    await this.request(`/manufacturer/businesses/${encodeURIComponent(businessId)}/dismiss-risk`, {
+      method: 'POST',
+      body: JSON.stringify({ manufacturerId }),
+    });
+  }
+
   // --- 3. Negocio (Anexo A) ---
   // GET /api/business/summary?range=7d|30d
   // GET /api/business/stands
