@@ -18,6 +18,7 @@ export interface AuthUserRow {
   name: string;
   email_verified_at: string | null;
   status: string;
+  has_seen_onboarding?: number | boolean;
   tenant_id: string;
   role: string;
   tenant_name: string;
@@ -207,7 +208,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
   if (!raw) return null;
   const hash = await sha256(raw);
   return env.DB.prepare(`
-    SELECT u.id, u.email, u.name, u.email_verified_at, u.status,
+    SELECT u.id, u.email, u.name, u.email_verified_at, u.status, u.has_seen_onboarding,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
            t.slug AS tenant_slug, t.contact_email, t.phone, t.address, t.category, t.city, t.website, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
     FROM sessions s JOIN users u ON u.id = s.user_id
@@ -224,7 +225,7 @@ export async function authenticateRequest(request: Request, env: AuthBindings): 
 
 async function findAuthUser(env: AuthBindings, email: string): Promise<AuthUserRow | null> {
   return env.DB.prepare(`
-    SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+    SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status, u.has_seen_onboarding,
            m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
            t.slug AS tenant_slug, t.contact_email, t.phone, t.address, t.category, t.city, t.website, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
     FROM users u
@@ -248,6 +249,7 @@ function publicIdentity(user: AuthUserRow) {
       email: user.email,
       name: user.name,
       role: user.role,
+      hasSeenOnboarding: Boolean(user.has_seen_onboarding),
     },
     tenant: {
       id: user.tenant_id,
