@@ -109,7 +109,7 @@ export const ReportsView: React.FC = () => {
                     <span>•</span>
                     <span>QR: <strong className="text-[var(--text-main)]">{formatNumber(report.qrScans)}</strong></span>
                     <span>•</span>
-                    <span>Reseñas estimadas: <strong className="text-[var(--menta)]">~{report.estimatedReviews}</strong></span>
+                    
                   </div>
                 </div>
 
@@ -143,7 +143,7 @@ export const ReportsView: React.FC = () => {
               <div className="flex items-center justify-between border-b pb-4 border-slate-200">
                 <div>
                   <h2 className="font-display text-title-2 font-bold text-slate-900">
-                    Toque — Informe Mensual
+                    Tábora Reviews — Informe Mensual
                   </h2>
                   <p className="text-small text-slate-600 mt-0.5">
                     {tenant?.name || 'Café & Bistro La Esquina'}
@@ -155,7 +155,7 @@ export const ReportsView: React.FC = () => {
               </div>
 
               {/* Métricas clave */}
-              <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="grid grid-cols-2 gap-3 text-center">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                   <p className="text-micro text-slate-500 uppercase font-semibold">Total Toques</p>
                   <p className="font-display text-title-2 font-bold text-slate-900 mt-1">
@@ -171,23 +171,17 @@ export const ReportsView: React.FC = () => {
                     {Math.round((selectedReportForPdf.qrScans / selectedReportForPdf.totalScans) * 100)}% QR
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <p className="text-micro text-slate-500 uppercase font-semibold">Reseñas Est.</p>
-                  <p className="font-display text-title-2 font-bold text-emerald-600 mt-1">
-                    ~{selectedReportForPdf.estimatedReviews}
-                  </p>
-                </div>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-small text-slate-700 space-y-2">
                 <p className="font-semibold text-slate-900">Conclusión del período:</p>
                 <p className="text-micro leading-relaxed text-slate-600">
-                  Durante este mes se canalizaron {selectedReportForPdf.totalScans} aperturas directas a la ficha oficial de Google Maps sin fricción. La tecnología NFC continúa siendo el canal preferido por los comensales.
+                  Durante este mes, tus carteles registraron {formatNumber(selectedReportForPdf.totalScans)} escaneos. Este dato refleja interacciones con los carteles; no permite confirmar cuántas personas publicaron una reseña.
                 </p>
               </div>
 
               <div className="text-micro text-slate-400 text-center border-t pt-3 border-slate-100">
-                Generado por Toque SaaS • "Tu cartel, con datos."
+                Generado por Tábora Reviews • "Tu cartel, con datos."
               </div>
             </div>
 
