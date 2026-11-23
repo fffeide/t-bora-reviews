@@ -109,7 +109,7 @@ export const PricingView: React.FC = () => {
                 <ul className="mt-6 flex-1 space-y-3">
                   {plan.features.map(feature => <li key={feature} className="flex items-start gap-2 text-sm text-[var(--muted)]"><Check size={16} className="mt-0.5 shrink-0 text-[var(--ok)]"/><span>{feature}</span></li>)}
                 </ul>
-                <Link to="/registro?tipo=negocio" className={`mt-8 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold ${plan.featured ? 'bg-[var(--star)] text-[var(--star-ink)]' : 'border border-[var(--line-2)] text-[var(--fg)]'}`}>{plan.name === 'Starter' ? 'Crear cuenta gratis' : 'Consultar disponibilidad'} <ArrowRight size={15}/></Link>
+                {plan.name === 'Starter' ? <Link to="/registro?tipo=negocio" className="mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--star)] text-[var(--star-ink)] px-5 py-3 text-sm font-semibold">Crear cuenta gratis <ArrowRight size={15}/></Link> : <button type="button" disabled className="mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line)] text-[var(--muted)] px-5 py-3 text-sm font-semibold opacity-60 cursor-not-allowed">Próximamente</button>}
               </article>
             ))}
           </div>
