@@ -111,6 +111,8 @@ export const AccountView: React.FC = () => {
 
       setMfgBrandName(tenant.name || '');
       setMfgBrandLogo(tenant.brandLogo || '');
+      // Keep the global theme aligned with the active tenant, not the previous workspace.
+      setBrandColor(tenant.brandColor || (tenant.type === 'manufacturer' ? '#bec8ff' : '#ffbf1f'));
     }
   }, [tenant]);
 
