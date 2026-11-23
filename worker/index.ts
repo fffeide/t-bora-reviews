@@ -978,16 +978,14 @@ app.post('/api/business/stands/:id/replace', async (c) => {
   if (!name || name.length > 100 || location.length > 160 || !isAllowedReviewDestination(targetUrl)) {
     return c.json({ error: { code: 'INVALID_REPLACEMENT', message: 'Revisá el nombre, la ubicación y el enlace de Google.' } }, 400);
   }
-  let shortCode = '';
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const candidate = makeShortCode();
-    const exists = await c.env.DB.prepare('SELECT id FROM cartels WHERE short_code = ? UNION ALL SELECT id FROM business_staff WHERE short_code = ? LIMIT 1').bind(candidate, candidate).first();
-    if (!exists) { shortCode = candidate; break; }
-  }
-  if (!shortCode) return c.json({ error: { code: 'CODE_GENERATION_FAILED', message: 'No pudimos generar un enlace único. Intentá otra vez.' } }, 503);
+  // El QR físico conserva su URL: el código pasa del registro anterior al nuevo.
+  const shortCode = old.short_code;
+  const archivedShortCode = `old-${old.id.slice(0, 12)}`;
   const newId = crypto.randomUUID();
   const lineageId = old.lineage_id || old.id;
   const replacementResults = await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE cartels SET short_code = ? WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
+      .bind(archivedShortCode, old.id, user.tenant_id),
     c.env.DB.prepare(`INSERT INTO cartels (id, tenant_id, business_id, manufacturer_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id, replaced_cartel_id)
       SELECT ?, tenant_id, business_id, manufacturer_id, ?, ?, ?, ?, 'active', nfc_enabled, qr_enabled, ?, id
       FROM cartels WHERE id = ? AND ${scopeColumn} = ? AND status = 'active'`)
@@ -996,7 +994,7 @@ app.post('/api/business/stands/:id/replace', async (c) => {
       WHERE id = ? AND ${scopeColumn} = ? AND status = 'active' AND EXISTS (SELECT 1 FROM cartels WHERE id = ?)`)
       .bind(newId, reason, lineageId, old.id, user.tenant_id, newId),
   ]);
-  if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1) {
+  if (replacementResults[0]?.meta?.changes !== 1 || replacementResults[1]?.meta?.changes !== 1 || replacementResults[2]?.meta?.changes !== 1) {
     return c.json({ error: { code: 'REPLACEMENT_CONFLICT', message: 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.' } }, 409);
   }
   const [oldUpdated, newCartel] = await Promise.all([
