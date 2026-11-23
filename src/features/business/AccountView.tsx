@@ -31,12 +31,10 @@ import {
   Building,
   LogOut,
   Check,
-  MessageSquare,
   Download,
   Bell,
   Sparkles,
   Phone,
-  Edit2,
   MapPin,
   Globe,
   Tag,
@@ -55,6 +53,7 @@ export const AccountView: React.FC = () => {
   const isManufacturer =
     tenant?.type === 'manufacturer' ||
     ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(user?.role || '');
+  const isIndependentBusiness = !tenant?.manufacturerId || ['independent', 'direct'].includes(tenant.manufacturerId);
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -119,18 +118,6 @@ export const AccountView: React.FC = () => {
   useEffect(() => {
     if (brandColor) setHexInput(brandColor);
   }, [brandColor]);
-
-  // Soporte de fabricante asignado (solo para negocios)
-  const [assignedMfg, setAssignedMfg] = useState<{
-    name: string;
-    phone: string;
-    city: string;
-  }>({
-    name: tenant?.assignedManufacturerName || 'Toque™ SaaS (Fabricante Oficial)',
-    phone: '+54 9 11 5263-8900',
-    city: 'Envíos a todo el país',
-  });
-  const [isEditingMfg, setIsEditingMfg] = useState(false);
 
   const handleLogout = async () => {
     if (!confirmLogout) {
@@ -321,126 +308,27 @@ export const AccountView: React.FC = () => {
         </Card>
       )}
 
-      {/* 2. SECCIÓN FABRICANTE ASIGNADO O MODO INDEPENDIENTE (PUNTO 3) */}
+      {/* 2. MODALIDAD DEL COMERCIO */}
       {!isManufacturer ? (
-        <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-white/15 border border-white/20">
-                <BrandLogo
-                  name={assignedMfg.name}
-                  size="md"
-                  showToqueBadge={false}
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 block">
-                    {tenant?.manufacturerId === 'independent' ? 'Modo Independiente' : 'Fabricante oficial asignado'}
-                  </span>
-                  <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">
-                    {tenant?.manufacturerId === 'independent' ? 'Fabricación propia' : '✓ Taller Verificado'}
-                  </span>
-                </div>
-                <h3 className="font-headline text-base font-bold text-white mt-0.5">
-                  {tenant?.manufacturerId === 'independent' ? 'Producción propia (Sin taller)' : assignedMfg.name}
-                </h3>
-                <p className="text-xs text-white/70 mt-0.5">
-                  {tenant?.manufacturerId === 'independent'
-                    ? 'Creás tus propios carteles directamente sin intermediarios.'
-                    : `Los nuevos carteles se solicitan directamente a ${assignedMfg.name}.`}
-                </p>
-              </div>
+        <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-white/15 border border-white/20">
+              <BrandLogo name={isIndependentBusiness ? 'Producción propia' : (tenant?.assignedManufacturerName || 'Fabricante asignado')} size="md" showToqueBadge={false} />
             </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {tenant?.manufacturerId !== 'independent' && (
-                <a
-                  href={`https://wa.me/${assignedMfg.phone.replace(/[^0-9]/g, '')}?text=Hola,%20necesito%20soporte%20sobre%20mis%20carteles%20de%20Toque%20para%20${encodeURIComponent(tenant?.name || 'mi negocio')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition shadow-xs cursor-pointer shrink-0"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>WhatsApp de Soporte</span>
-                </a>
-              )}
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsEditingMfg(!isEditingMfg)}
-                icon={<Edit2 className="w-3.5 h-3.5" />}
-                className="text-xs"
-              >
-                {isEditingMfg ? 'Cerrar' : 'Configurar taller'}
-              </Button>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                {isIndependentBusiness ? 'Modo independiente' : 'Fabricante asignado'}
+              </div>
+              <h3 className="font-headline text-base font-bold text-white mt-0.5">
+                {isIndependentBusiness ? 'Producción propia (sin taller vinculado)' : (tenant?.assignedManufacturerName || 'Fabricante asociado')}
+              </h3>
+              <p className="text-xs text-white/70 mt-0.5">
+                {isIndependentBusiness
+                  ? 'Podés crear y administrar tus propios carteles desde la sección Carteles.'
+                  : 'La gestión de nuevos carteles se realiza a través del fabricante asociado a tu comercio.'}
+              </p>
             </div>
           </div>
-
-          {isEditingMfg && (
-            <div className="p-4 rounded-xl bg-black/30 border border-white/15 space-y-3 pt-3 animate-in fade-in">
-              <h4 className="text-xs font-bold text-white">
-                Vincular o cambiar fabricante de carteles
-              </h4>
-              <p className="text-[11px] text-white/60">
-                Si tu negocio está asociado a un fabricante, los carteles se solicitan a través de su taller. Si cambiás a modo independiente, podés generar carteles directamente.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-white/70 mb-1">Nombre o Taller</label>
-                  <input
-                    type="text"
-                    value={assignedMfg.name}
-                    onChange={(e) => setAssignedMfg({ ...assignedMfg, name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/20 text-white text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-white/70 mb-1">WhatsApp oficial</label>
-                  <input
-                    type="text"
-                    value={assignedMfg.phone}
-                    onChange={(e) => setAssignedMfg({ ...assignedMfg, phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/20 text-white text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const isInd = tenant?.manufacturerId === 'independent';
-                    const newMfgId = isInd ? 'mfg-toque-saas' : 'independent';
-                    if (tenant?.id) {
-                      api.updateTenant(tenant.id, { manufacturerId: newMfgId }).catch(() => {});
-                      updateTenantState({ manufacturerId: newMfgId });
-                    }
-                    success(
-                      isInd ? 'Asociado a fabricante' : 'Modo independiente activado',
-                      isInd ? 'Ahora los carteles se solicitan al taller.' : 'Ahora podés crear carteles directamente.'
-                    );
-                  }}
-                  className="text-xs text-cyan-300 hover:underline cursor-pointer"
-                >
-                  {tenant?.manufacturerId === 'independent' ? 'Volver a asociar con taller oficial' : 'Cambiar a modo independiente (sin taller)'}
-                </button>
-
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setIsEditingMfg(false);
-                    success('Fabricante actualizado', 'Se guardaron los datos del taller.');
-                  }}
-                >
-                  Guardar configuración
-                </Button>
-              </div>
-            </div>
-          )}
         </Card>
       ) : (
         <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-4">
