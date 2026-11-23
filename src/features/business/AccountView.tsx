@@ -98,9 +98,6 @@ export const AccountView: React.FC = () => {
   // Identidad y personalización del taller (trasladado a Mi Cuenta, sin llamarse Marca Blanca)
   const [mfgBrandName, setMfgBrandName] = useState(tenant?.name || '');
   const [mfgBrandLogo, setMfgBrandLogo] = useState(tenant?.brandLogo || '');
-  const [mfgSupportPhone, setMfgSupportPhone] = useState(tenant?.phone || '+54 9 11 4455-8899');
-  const [mfgSupportEmail, setMfgSupportEmail] = useState(tenant?.contactEmail || 'soporte@taller.com.ar');
-  const [mfgWebsite, setMfgWebsite] = useState(tenant?.website || '');
   const [isSavingMfgBrand, setIsSavingMfgBrand] = useState(false);
 
   useEffect(() => {
@@ -114,9 +111,6 @@ export const AccountView: React.FC = () => {
 
       setMfgBrandName(tenant.name || '');
       setMfgBrandLogo(tenant.brandLogo || '');
-      if (tenant.phone) setMfgSupportPhone(tenant.phone);
-      if (tenant.contactEmail) setMfgSupportEmail(tenant.contactEmail);
-      if (tenant.website) setMfgWebsite(tenant.website);
     }
   }, [tenant]);
 
@@ -185,21 +179,17 @@ export const AccountView: React.FC = () => {
     if (!tenant?.id) return;
     setIsSavingMfgBrand(true);
     try {
-      await api.updateTenantBrand(tenant.id, {
+      const updated = await api.updateTenantBrand(tenant.id, {
         name: mfgBrandName.trim(),
         brandLogo: mfgBrandLogo.trim(),
-        brandColor: brandColor,
+        brandColor,
       });
-      const patch = {
-        name: mfgBrandName.trim(),
-        brandLogo: mfgBrandLogo.trim(),
-        phone: mfgSupportPhone.trim(),
-        contactEmail: mfgSupportEmail.trim(),
-        website: mfgWebsite.trim(),
-      };
-      await api.updateTenant(tenant.id, patch);
-      updateTenantState(patch);
-      success('Identidad del taller guardada', 'Los datos y personalización de tu taller se actualizaron correctamente.');
+      updateTenantState({
+        name: updated.name,
+        brandLogo: updated.brandLogo,
+        brandColor: updated.brandColor,
+      });
+      success('Identidad del taller guardada', 'El nombre y la identidad visual quedaron guardados.');
     } catch (err) {
       toastError('No se pudo guardar la identidad', err instanceof Error ? err.message : 'Error inesperado');
     } finally {
@@ -306,43 +296,6 @@ export const AccountView: React.FC = () => {
             <p className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Tus espacios</p>
             <div className="flex flex-wrap gap-2">{tenantOptions.map((option) => <span key={option.id} className="text-[11px] px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-white/80">{option.type === 'manufacturer' ? 'Fabricante' : 'Comercio'} · {option.name}</span>)}</div>
           </div>}
-        </Card>
-      )}
-
-      {/* 1. PLAN Y FACTURACIÓN (30 DÍAS DE PRUEBA BETA - PUNTOS 1 Y 2) */}
-      {!isManufacturer && (
-        <Card className="p-6 border-white/20 bg-white/10 backdrop-blur-md space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-blue-500/30 text-cyan-300 flex items-center justify-center border border-cyan-400/30 shrink-0">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 block">
-                    Plan Comercio Pro
-                  </span>
-                  <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                    Prueba Beta Activa (30 días)
-                  </span>
-                </div>
-                <h3 className="font-headline text-base font-bold text-white mt-0.5">
-                  $7.899 /mes <span className="text-xs font-normal text-white/60 font-mono">(luego del período de prueba)</span>
-                </h3>
-                <p className="text-xs text-white/70 mt-0.5">
-                  Tiempo de prueba beta: 30 días garantizados sin tarjeta. Luego de los 30 días, el comercio abonará la cuota mensual para mantener el servicio activo.
-                </p>
-              </div>
-            </div>
-
-            <Link
-              to="/precios"
-              className="px-4 py-2 rounded-xl bg-white text-slate-950 font-bold text-xs hover:bg-slate-100 transition shadow-sm shrink-0 flex items-center gap-1.5"
-            >
-              <span>Ver todos los planes</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
         </Card>
       )}
 
@@ -566,44 +519,7 @@ export const AccountView: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-white/80 mb-1">
-                  WhatsApp / Teléfono de atención al cliente
-                </label>
-                <input
-                  type="text"
-                  value={mfgSupportPhone}
-                  onChange={(e) => setMfgSupportPhone(e.target.value)}
-                  placeholder="+54 9 11 4455-8899"
-                  className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/20 text-white text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400"
-                />
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-white/80 mb-1">
-                  Email de soporte para consultas
-                </label>
-                <input
-                  type="email"
-                  value={mfgSupportEmail}
-                  onChange={(e) => setMfgSupportEmail(e.target.value)}
-                  placeholder="soporte@tutaller.com.ar"
-                  className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/20 text-white text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-white/80 mb-1">
-                Sitio web oficial o dominio
-              </label>
-              <input
-                type="text"
-                value={mfgWebsite}
-                onChange={(e) => setMfgWebsite(e.target.value)}
-                placeholder="https://tutaller.com.ar"
-                className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/20 text-white text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400"
-              />
             </div>
 
             <div className="pt-2 flex justify-end">
