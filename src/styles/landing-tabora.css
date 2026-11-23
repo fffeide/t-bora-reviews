@@ -339,3 +339,9 @@
     color:var(--fg); font-size:12px; font-weight:600;
   }
 }
+
+.tb-steps article.tb-step-scroll-active > span { animation: tb-step-scroll-glow .85s var(--ease-out) both; }
+@keyframes tb-step-scroll-glow {
+  0% { color:var(--star); text-shadow:0 0 24px rgb(var(--star-rgb) / .3); transform:translateY(-3px); }
+  100% { color:inherit; text-shadow:none; transform:none; }
+}
