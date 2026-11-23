@@ -16,10 +16,10 @@
 - [ ] **B0.6 — Definir el alcance de una cuenta Google.** Confirmar si el MVP admite una sola ubicación de Google Business Profile por comercio.
 - [ ] **B0.7 — Recortar funciones secundarias del MVP.** Decidir si canales adicionales, QR individual de personal y reportes programados quedan fuera de la primera entrega.
 - [x] **B0.8 — Definir la clasificación interna y sus recorridos.** Administración Tábora (solo asignación interna), fabricante, comercio con fabricante asociado por invitación y comercio sin fabricante por registro directo. La clasificación se usa para permisos y lógica; no se muestra como etiqueta al usuario.
+- [ ] **B0.9 — Validar distribución mediante MercadoLibre.** Confirmar qué enlaces, mensajes y materiales físicos admite la plataforma; definir un flujo de entrega del cartel que no dependa de enviar URLs acortadas por mensajería posventa.
 
 ### 1. Base, autenticación y acceso
 
-- [ ] **B0.9 — Validar distribución mediante MercadoLibre.** Confirmar qué enlaces, mensajes y materiales físicos admite la plataforma; definir un flujo de entrega del cartel que no dependa de enviar URLs acortadas por mensajería posventa.
 
 - [x] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Se verificaron automáticamente vencimiento, reutilización, bloqueo al quinto intento y ausencia de autenticación con fixtures incompletos; el flujo real de correo sigue validado por la prueba del usuario.
 - [ ] **B1.2 — Verificar inicio y cierre de sesión.** En curso: agregar pruebas automáticas de expiración y cierre/revocación de la sesión actual. Pendiente: revocación de todas las sesiones, recuperación de acceso y validación E2E en staging.
