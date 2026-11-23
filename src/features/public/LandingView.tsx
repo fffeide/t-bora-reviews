@@ -30,6 +30,7 @@ export const LandingView: React.FC = () => {
   const [scans, setScans] = useState(0);
   const [opens, setOpens] = useState(0);
   const root = useRef<HTMLElement>(null);
+  const lastScrollY = useRef(0);
   const sign = useTilt<HTMLDivElement>(8, { global: true, ease: 0.12 });
   const ctaNav = useTilt<HTMLAnchorElement>(12);
   const ctaHero = useTilt<HTMLAnchorElement>(8);
@@ -45,6 +46,24 @@ export const LandingView: React.FC = () => {
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('tb-in'); io.unobserve(e.target); } }), { threshold: 0.15 });
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
+  }, []);
+
+  // Los números de los pasos se iluminan al entrar en pantalla mientras se baja.
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      const scrollingDown = currentY > lastScrollY.current;
+      root.current?.querySelectorAll('.tb-steps article').forEach((article) => {
+        const rect = article.getBoundingClientRect();
+        const visible = rect.top < window.innerHeight * 0.82 && rect.bottom > window.innerHeight * 0.18;
+        if (scrollingDown && visible) article.classList.add('tb-step-scroll-active');
+        else article.classList.remove('tb-step-scroll-active');
+      });
+      lastScrollY.current = currentY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const tapSign = () => { setTaps((n) => n + 1); setPulse((n) => n + 1); };
