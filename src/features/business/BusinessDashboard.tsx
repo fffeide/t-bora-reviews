@@ -9,6 +9,7 @@ import { formatNumber } from '../../lib/formatters';
 import { getQrUrl, getShortUrl } from '../../lib/urls';
 import { QRPreview } from '../../components/ui/QRPreview';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
+import { BusinessOnboardingModal } from './BusinessOnboardingModal';
 
 type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
 
@@ -17,6 +18,7 @@ export const BusinessDashboard: React.FC = () => {
   const {success,error:toastError}=useToast();
   const location=useLocation();
   const navigate=useNavigate();
+  const [showOnboarding,setShowOnboarding]=useState(()=>new URLSearchParams(location.search).get('welcome')==='1');
   const businessId=tenant?.type==='business'?tenant.id:'';
   const isProPlan=tenant?.plan==='pro';
   const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
@@ -143,7 +145,13 @@ export const BusinessDashboard: React.FC = () => {
   if(statsQuery.isLoading||cartelesQuery.isLoading)return <div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div>;
   if(statsQuery.isError||!stats)return <section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section>;
 
-  return <div className="approved-panel-content">
+  const closeOnboarding=()=>{
+    setShowOnboarding(false);
+    if(new URLSearchParams(location.search).has('welcome')) navigate('/resumen',{replace:true});
+  };
+
+  return <>
+  <div className="approved-panel-content">
     {heading}
     {tab==='resumen'&&<>
       {prominentAlert&&<div className="cd warning-card"><div className="hd"><h2>{prominentAlert.title}</h2><span className="bd am">Aviso</span></div><p className="hp">{prominentAlert.message}</p></div>}
@@ -228,7 +236,14 @@ export const BusinessDashboard: React.FC = () => {
         <button className="btn s dg" onClick={handleLogout}><LogOut size={14}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
       </div>
     </section></>}
-  </div>;
+  </div>
+  <BusinessOnboardingModal
+    isOpen={showOnboarding && user?.role==='business_owner'}
+    onClose={closeOnboarding}
+    onComplete={closeOnboarding}
+    tenant={tenant}
+  />
+  </>;
 };
 
 export default BusinessDashboard;
