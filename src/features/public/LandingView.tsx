@@ -54,7 +54,7 @@ export const LandingView: React.FC = () => {
     <main className="tb" ref={root} data-js={ready ? 'on' : undefined}>
       <nav className="tb-nav"><div className="tb-nav-inner">
         <Link className="tb-brand" to="/" aria-label="Tábora Reviews, inicio"><span className="tb-brand-mark"><Star size={16} fill="currentColor"/></span><span className="tb-brand-word">tábora<i> reviews</i></span></Link>
-        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link to="/precios">Precios</Link><Link to="/ingresar">Ingresar</Link></div>
+        <div className="tb-nav-links"><a href="#como-funciona">Cómo funciona</a><a href="#demo">Demo</a><a href="#preguntas">Preguntas</a><Link className="tb-nav-pricing" to="/precios">Precios</Link><Link className="tb-nav-login" to="/ingresar">Ingresar</Link></div>
         <Link ref={ctaNav} className="tb-button tb-button-primary tb-nav-cta tb-tilt" to={isAuthenticated ? dashboardPath : "/registro"}>{isAuthenticated ? "Dashboard" : "Crear cuenta"} <span className="tb-arrow"><ArrowUpRight size={14}/></span></Link>
       </div></nav>
 
