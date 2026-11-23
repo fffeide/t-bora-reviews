@@ -51,7 +51,10 @@ export const BusinessDashboard: React.FC = () => {
   const activeCarteles=carteles.filter(c=>c.status==='active');
   const ownCarteles=carteles.filter(c=>!c.manufacturerId);
   const isManufacturerAssociated=Boolean(tenant?.manufacturerId||carteles.some(c=>!!c.manufacturerId));
-  const canCreateOwnCartel=!isManufacturerAssociated&&(tenant?.plan==='pro'||ownCarteles.length<1);
+  const currentMonthKey=new Date().toISOString().slice(0,7);
+  const monthlyOwnCarteles=ownCarteles.filter(c=>c.createdAt?.slice(0,7)===currentMonthKey&&!c.replacedCartelId).length;
+  const monthlyPosterLimit=isProPlan?100:10;
+  const canCreateOwnCartel=!isManufacturerAssociated&&monthlyOwnCarteles<monthlyPosterLimit;
   const manufacturerDisplayName=tenant?.assignedManufacturerName||'tu fabricante';
   const top=stats?.topCarteles||[];
   const maxTop=Math.max(1,...top.map(c=>c.scans));
@@ -197,7 +200,7 @@ export const BusinessDashboard: React.FC = () => {
         </div>)}
         {!carteles.length&&<div className="empty">{isManufacturerAssociated?'Todavía no hay carteles vinculados. '+manufacturerDisplayName+' puede enviarte un enlace para agregar el primero.':'Todavía no tenés carteles. Creá el primero para empezar a recibir visitas.'}</div>}
       </section>
-      {isManufacturerAssociated?<section className="cd section-tinted-cyan"><h2>¿Necesitás otro cartel?</h2><p className="hp">{manufacturerDisplayName} te va a compartir un enlace único para vincularlo a tu comercio.</p></section>:ownCarteles.length>0&&tenant?.plan!=='pro'?<section className="cd section-tinted-cyan"><h2>¿Necesitás más carteles?</h2><p className="hp">Tu plan actual incluye un cartel propio. Podés consultar las opciones para ampliar tu capacidad.</p><button className="btn s" onClick={()=>navigate('/precios')}>Ver opciones <ArrowRight size={14}/></button></section>:null}
+      {isManufacturerAssociated?<section className="cd section-tinted-cyan"><h2>¿Necesitás otro cartel?</h2><p className="hp">{manufacturerDisplayName} te va a compartir un enlace único para vincularlo a tu comercio.</p></section>:monthlyOwnCarteles>=monthlyPosterLimit?<section className="cd section-tinted-cyan"><h2>Alcanzaste el límite mensual</h2><p className="hp">Este mes usaste tus {monthlyPosterLimit} carteles disponibles. Podés consultar las opciones para ampliar tu capacidad.</p><button className="btn s" onClick={()=>navigate('/precios')}>Ver opciones <ArrowRight size={14}/></button></section>:null}
     </>}
     {tab==='equipo'&&<section className="cd section-top">
       <div className="hd"><h2>Tu equipo</h2><span className="bd vi">Cuenta principal</span></div>
