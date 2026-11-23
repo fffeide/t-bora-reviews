@@ -64,7 +64,8 @@ export const BusinessOnboardingModal: React.FC<BusinessOnboardingModalProps> = (
 
   const handleTestReviewLink = () => {
     if (!urlValidation.isValid || !urlValidation.sanitizedUrl) return;
-    const opened = window.open(urlValidation.sanitizedUrl, '_blank', 'noopener,noreferrer');
+    const opened = window.open(urlValidation.sanitizedUrl, '_blank');
+    if (opened) opened.opener = null;
     if (!opened) {
       toastError('El navegador bloqueó la pestaña', 'Permití las ventanas emergentes o copiá el enlace para probarlo manualmente.');
       return;
