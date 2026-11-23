@@ -40,7 +40,7 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
 
     QRCode.toDataURL(url, {
       type: 'image/png',
-      width: isPro ? resolution : 320,
+      width: isPro ? resolution : 800,
       margin: 4,
       errorCorrectionLevel: 'Q',
       color: {
@@ -67,7 +67,9 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `tabora-qr-${shortCode || 'cartel'}.png`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
   };
 
   return (
@@ -122,7 +124,7 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
           </label>
         </div>
       ) : (
-        <p className="mt-3 text-[11px] text-slate-500">QR negro · fondo transparente · resolución básica.</p>
+        <p className="mt-3 text-[11px] text-slate-500">QR negro · fondo transparente · 800 px.</p>
       )}
 
       <div className="mt-3 w-full">
