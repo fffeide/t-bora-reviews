@@ -29,7 +29,7 @@ export const AppLayout: React.FC = () => {
     {id:'lotes',label:'Carteles',icon:QrCode,to:'/fabricante?tab=lotes'},
     {id:'planes',label:'Planes',icon:Star,to:'/fabricante?tab=planes'},
     {id:'cobros',label:'Cobros',icon:CreditCard,to:'/fabricante?tab=cobros'},
-    {id:'marca',label:'Marca',icon:Settings,to:'/fabricante?tab=marca'},
+    {id:'cuenta',label:'Cuenta',icon:UserRound,to:'/cuenta'},
   ];
   const businessItems: NavItem[] = [
     {id:'resumen',label:'Resumen',icon:LayoutDashboard,to:'/resumen'},
@@ -45,7 +45,7 @@ export const AppLayout: React.FC = () => {
     {id:'cuenta',label:'Cuenta',icon:UserRound,to:'/cuenta'},
   ];
   const items = admin ? adminItems : manufacturer ? manufacturerItems : businessItems;
-  const active = (item:NavItem) => manufacturer ? activeTab===item.id : location.pathname===item.to;
+  const active = (item:NavItem) => manufacturer ? (item.id==='cuenta' ? location.pathname==='/cuenta' : activeTab===item.id) : location.pathname===item.to;
   const changeTenant = async (id:string) => {
     if(!id||id===tenant?.id)return;
     setSwitching(true);
@@ -64,10 +64,9 @@ export const AppLayout: React.FC = () => {
           <div className="biz">
             <span className="bd vi sidebar-role">{admin?'Admin':manufacturer?'Fabricante':'Comercio'}</span>
             <b>{tenant?.name || (manufacturer?'Mi taller':admin?'Plataforma':'Mi comercio')}</b>
-            <small>{manufacturer ? `Marca blanca · ${tenant?.slug || 'tu-marca'}.tabora.ar` : user?.email || 'Cuenta activa'}</small>
+            <small>{user?.email || 'Cuenta activa'}</small>
             {tenantOptions.length>1&&<select aria-label="Cambiar espacio" value={tenant?.id||''} disabled={switching} onChange={e=>changeTenant(e.target.value)} className="tenant-select">{tenantOptions.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}</select>}
           </div>
-          {!admin&&<div className="tr">{tenant?.plan ? 'Plan '+tenant.plan : 'Tábora Reviews'}</div>}
           <nav>
             {items.map(item=>{const Icon=item.icon;return <Link key={item.id} to={item.to} className={active(item)?'on':''} aria-current={active(item)?'page':undefined}><Icon size={18}/>{item.label}</Link>})}
           </nav>
