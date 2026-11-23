@@ -1260,7 +1260,7 @@ async function collectPlatformHealth(env: any) {
 app.get('/api/admin/stats', async (c) => {
   const user = await platformIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'Solo administración de plataforma puede consultar estas métricas.' } }, 403);
-  const [tenantRows, cartelStats, scanStats, manufacturerRows] = await Promise.all([
+  const [tenantRows, cartelStats, scanStats, manufacturerRows, activeUserStats, businessCartelStats, manufacturerCartelStats] = await Promise.all([
     c.env.DB.prepare("SELECT type, COUNT(*) AS count FROM tenants WHERE status = 'active' GROUP BY type").all<any>(),
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total,
@@ -1284,6 +1284,21 @@ app.get('/api/admin/stats', async (c) => {
       GROUP BY t.id ORDER BY t.created_at DESC
       LIMIT 200
     `).all<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(DISTINCT m.user_id) AS total
+      FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+      WHERE t.status = 'active'
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM cartels c JOIN tenants t ON t.id = c.business_id
+      WHERE t.type = 'business' AND t.status = 'active' AND c.status NOT IN ('trash','replaced')
+    `).first<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM cartels c JOIN tenants t ON t.id = c.manufacturer_id
+      WHERE t.type = 'manufacturer' AND t.status = 'active' AND c.status NOT IN ('trash','replaced')
+    `).first<any>(),
   ]);
   const counts = new Map((tenantRows.results || []).map((row: any) => [row.type, Number(row.count || 0)]));
   return c.json({
@@ -1292,6 +1307,9 @@ app.get('/api/admin/stats', async (c) => {
     qrScans: Number(scanStats?.qr || 0),
     totalManufacturers: counts.get('manufacturer') || 0,
     totalBusinesses: counts.get('business') || 0,
+    activeUsers: Number(activeUserStats?.total || 0),
+    businessCarteles: Number(businessCartelStats?.total || 0),
+    manufacturerCarteles: Number(manufacturerCartelStats?.total || 0),
     totalCarteles: Number(cartelStats?.total || 0),
     activeCarteles: Number(cartelStats?.active || 0),
     monthlyRevenueArs: null,
