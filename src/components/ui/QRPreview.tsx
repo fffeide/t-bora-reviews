@@ -12,6 +12,7 @@ export interface QRPreviewProps {
   shortCode?: string;
   cartelName?: string;
   size?: number;
+  plan?: 'free' | 'pro';
 }
 
 export const QRPreview: React.FC<QRPreviewProps> = ({
@@ -19,7 +20,13 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
   shortCode = '',
   cartelName,
   size = 200,
+  plan = 'free',
 }) => {
+  const isPro = plan === 'pro';
+  const [qrColor, setQrColor] = useState('#000000');
+  const [backgroundColor, setBackgroundColor] = useState('#ffffff');
+  const [transparentBackground, setTransparentBackground] = useState(true);
+  const [resolution, setResolution] = useState(1200);
   const [dataUrl, setDataUrl] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [generationError, setGenerationError] = useState('');
@@ -33,12 +40,12 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
 
     QRCode.toDataURL(url, {
       type: 'image/png',
-      width: 1200,
+      width: isPro ? resolution : 320,
       margin: 4,
       errorCorrectionLevel: 'Q',
       color: {
-        dark: '#0B1030',
-        light: '#FFFFFF',
+        dark: isPro ? qrColor : '#000000',
+        light: isPro ? (transparentBackground ? '#00000000' : backgroundColor) : '#00000000',
       },
     })
       .then((generatedUrl) => {
@@ -53,7 +60,7 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
       });
 
     return () => { active = false; };
-  }, [url, retryKey]);
+  }, [url, retryKey, isPro, qrColor, backgroundColor, transparentBackground, resolution]);
 
   const handleDownload = () => {
     if (!dataUrl) return;
@@ -94,28 +101,38 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
 
       <div className="mt-3">
         <span className="text-micro text-slate-500 block">Código del cartel</span>
-        <span className="font-mono text-small font-bold text-slate-900 tracking-wider">
-          {shortCode}
-        </span>
+        <span className="font-mono text-small font-bold text-slate-900 tracking-wider">{shortCode}</span>
       </div>
+
+      {isPro ? (
+        <div className="mt-4 w-full space-y-3 text-left">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs font-semibold text-slate-600">Color del QR
+              <input className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white p-1" type="color" value={qrColor} onChange={e=>setQrColor(e.target.value)} />
+            </label>
+            <label className="text-xs font-semibold text-slate-600">Fondo
+              <input className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white p-1" type="color" value={backgroundColor} disabled={transparentBackground} onChange={e=>setBackgroundColor(e.target.value)} />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={transparentBackground} onChange={e=>setTransparentBackground(e.target.checked)} /> Fondo transparente</label>
+          <label className="block text-xs font-semibold text-slate-600">Resolución de descarga
+            <select className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs" value={resolution} onChange={e=>setResolution(Number(e.target.value))}>
+              <option value={800}>800 px</option><option value={1200}>1200 px</option><option value={2000}>2000 px</option><option value={3000}>3000 px</option>
+            </select>
+          </label>
+        </div>
+      ) : (
+        <p className="mt-3 text-[11px] text-slate-500">QR negro · fondo transparente · resolución básica.</p>
+      )}
 
       <div className="mt-3 w-full">
         {generationError ? (
           <div className="space-y-2">
             <p className="text-xs text-red-700" role="alert">{generationError}</p>
-            <Button variant="secondary" size="sm" onClick={() => setRetryKey((value) => value + 1)} className="w-full text-xs">
-              Reintentar generación
-            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setRetryKey(value => value + 1)} className="w-full text-xs">Reintentar generación</Button>
           </div>
         ) : (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleDownload}
-            disabled={isLoading || !dataUrl}
-            leftIcon={<Download className="w-3.5 h-3.5" />}
-            className="w-full text-xs"
-          >
+          <Button variant="secondary" size="sm" onClick={handleDownload} disabled={isLoading || !dataUrl} leftIcon={<Download className="w-3.5 h-3.5" />} className="w-full text-xs">
             {isLoading ? 'Preparando QR…' : 'Descargar PNG para imprimir'}
           </Button>
         )}
