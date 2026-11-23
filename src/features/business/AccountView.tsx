@@ -212,14 +212,26 @@ export const AccountView: React.FC = () => {
     { name: 'Ámbar Cálido', hex: '#D97706' },
   ];
 
-  const handleApplyHex = (val: string) => {
+  const handleApplyHex = async (val: string) => {
     setHexInput(val);
-    if (/^#([0-9A-F]{3}){1,2}$/i.test(val)) {
+    if (!/^#([0-9A-F]{3}){1,2}$/i.test(val)) return;
+    if (!tenant?.id) {
       setBrandColor(val);
-      if (tenant?.id) {
-        api.updateTenant(tenant.id, { brandColor: val }).catch(() => {});
-        updateTenantState({ brandColor: val });
+      return;
+    }
+
+    try {
+      if (isManufacturer) {
+        const updated = await api.updateTenantBrand(tenant.id, { brandColor: val });
+        updateTenantState({ brandColor: updated.brandColor });
+      } else {
+        const updated = await api.updateTenant(tenant.id, { brandColor: val });
+        updateTenantState({ brandColor: updated.brandColor });
       }
+      setBrandColor(val);
+    } catch (err) {
+      toastError('No se pudo guardar el color', err instanceof Error ? err.message : 'Error inesperado');
+      setHexInput(tenant.brandColor || brandColor || '#3A3FE0');
     }
   };
 
