@@ -19,8 +19,10 @@
 
 ### 1. Base, autenticación y acceso
 
-- [ ] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Quedan pendientes vencimiento, reutilización, intentos agotados y errores sin crear cuentas incompletas.
-- [ ] **B1.2 — Verificar inicio y cierre de sesión.** Probar sesiones, cookies, expiración, revocación y recuperación de acceso.
+- [ ] **B0.9 — Validar distribución mediante MercadoLibre.** Confirmar qué enlaces, mensajes y materiales físicos admite la plataforma; definir un flujo de entrega del cartel que no dependa de enviar URLs acortadas por mensajería posventa.
+
+- [x] **B1.1 — Verificar registro y verificación de correo.** La entrega real del código, registro, verificación principal e inicio de sesión fueron probados por el usuario y funcionaron. Se verificaron automáticamente vencimiento, reutilización, bloqueo al quinto intento y ausencia de autenticación con fixtures incompletos; el flujo real de correo sigue validado por la prueba del usuario.
+- [ ] **B1.2 — Verificar inicio y cierre de sesión.** En curso: agregar pruebas automáticas de expiración y cierre/revocación de la sesión actual. Pendiente: revocación de todas las sesiones, recuperación de acceso y validación E2E en staging.
 
 
 - [ ] **B1.4 — Completar la matriz de permisos.** Probar endpoints de comercio, fabricante y administración, incluyendo intentos de acceso cruzado entre organizaciones.
