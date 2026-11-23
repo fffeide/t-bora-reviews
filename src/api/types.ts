@@ -386,6 +386,9 @@ export interface PlatformStats {
   qrScans: number | null;
   totalManufacturers: number;
   totalBusinesses: number;
+  activeUsers?: number;
+  businessCarteles?: number;
+  manufacturerCarteles?: number;
   totalCarteles: number;
   activeCarteles: number;
   monthlyRevenueArs: number | null;
