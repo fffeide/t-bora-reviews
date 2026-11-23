@@ -42,6 +42,8 @@ assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock A
 assert.equal(firestoreApiSource.includes('businesses.length * 12500'), false, 'Firestore fallback must not fabricate manufacturer MRR.');
 assert.ok(workerSource.includes("app.patch('/api/business/profile/:id'") && workerSource.includes("app.patch('/api/manufacturer/brand'"), 'Business profile and manufacturer brand changes must have persisted Worker routes.');
 assert.ok(accountViewSource.includes('{!isManufacturer && (') && accountViewSource.includes('api.updateTenantBrand(tenant.id') && accountViewSource.includes('if (isManufacturer) {') && accountViewSource.includes('readAsDataURL(file)') && accountViewSource.includes('file.size > 200 * 1024') && accountViewSource.includes("'image/webp'"), 'Manufacturer account must save identity, accent color and validated logo uploads through dedicated brand endpoints.');
+assert.ok(accountViewSource.includes('const identityPatch = { name: mfgBrandName.trim(), brandLogo: mfgBrandLogo.trim() };') && accountViewSource.includes('api.updateTenantBrand(tenant.id, identityPatch)'), 'Saving manufacturer name/logo must not overwrite the separately managed accent color.');
+assert.ok(accountViewSource.includes("setBrandColor(tenant.brandColor || (tenant.type === 'manufacturer' ? '#bec8ff' : '#ffbf1f'));"), 'Account view must sync the active tenant brand color into the theme context.');
 assert.ok(workerSource.includes("app.post('/api/manufacturer/business-invitations/:token/accept'"), 'A signed-in business owner must be able to accept a manufacturer cartel link directly.');
 assert.ok(authSource.includes("invitation.role === 'business_owner'") && authSource.includes('invitation_business_name'), 'Manufacturer onboarding invitations must create or reuse a merchant account, not an expiring magic login.');
 assert.ok(invitationMigration.includes("'business_owner'") && invitationMigration.includes('review_url') && invitationMigration.includes('brand_logo'), 'Migration must support manufacturer onboarding and persisted profile branding.');
@@ -241,6 +243,65 @@ try {
     assert.ok(csp.includes(directive), 'CSP must include ' + directive);
   }
   assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval') && !csp.includes('*'), 'CSP must not contain unsafe directives or wildcard sources.');
+
+  const initialManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(initialManufacturerIdentity.status, 200, 'Manufacturer admin must be able to load their identity.');
+  const savedManufacturerBrand = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({
+      name: 'QA Manufacturer Brand',
+      brandColor: '#123456',
+      brandLogo: 'data:image/png;base64,AA==',
+    }),
+  });
+  assert.equal(savedManufacturerBrand.status, 200, 'Manufacturer admin may save name, color and a validated logo.');
+  const savedManufacturerBrandBody = await savedManufacturerBrand.json();
+  assert.equal(savedManufacturerBrandBody.name, 'QA Manufacturer Brand');
+  assert.equal(savedManufacturerBrandBody.brandColor, '#123456');
+  assert.equal(savedManufacturerBrandBody.brandLogo, 'data:image/png;base64,AA==');
+
+  const identityOnlySave = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ name: 'QA Manufacturer Brand Updated', brandLogo: '' }),
+  });
+  assert.equal(identityOnlySave.status, 200, 'Manufacturer name/logo can be saved without sending a color.');
+  const identityOnlyBody = await identityOnlySave.json();
+  assert.equal(identityOnlyBody.brandColor, '#123456', 'Saving name/logo alone must preserve the previously saved accent color.');
+  assert.equal(identityOnlyBody.brandLogo, undefined, 'An empty logo value must clear the stored logo.');
+
+  const persistedManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(persistedManufacturerIdentity.status, 200);
+  const persistedManufacturerTenant = (await persistedManufacturerIdentity.json()).tenant;
+  assert.equal(persistedManufacturerTenant.name, 'QA Manufacturer Brand Updated');
+  assert.equal(persistedManufacturerTenant.brandColor, '#123456', 'Manufacturer accent color must persist across identity reloads.');
+  assert.equal(persistedManufacturerTenant.brandLogo, undefined, 'Cleared manufacturer logo must remain cleared after reload.');
+
+  const businessBrandDenied = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Cross-tenant edit' }),
+  });
+  assert.equal(businessBrandDenied.status, 403, 'A business owner cannot edit manufacturer identity.');
+
+  const manufacturerViewerBrandDenied = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ name: 'Viewer edit' }),
+  });
+  assert.equal(manufacturerViewerBrandDenied.status, 403, 'A manufacturer viewer cannot edit manufacturer identity.');
+
+  const invalidManufacturerLogo = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ brandLogo: 'https://example.com/logo.png' }),
+  });
+  assert.equal(invalidManufacturerLogo.status, 400, 'Manufacturer logo must be a validated PNG, JPG or WebP data URL.');
 
   const privacyPage = await smokeFetch(baseUrl + '/privacy');
   assert.equal(privacyPage.status, 200, 'The /privacy SPA route must load.');
@@ -493,7 +554,7 @@ try {
   const teamInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + teamInviteToken);
   assert.equal(teamInviteInfo.status, 200, 'A valid team invitation may be inspected without a session.');
   const teamInviteDetails = await teamInviteInfo.json();
-  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer');
+  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer Brand Updated');
   assert.equal(teamInviteDetails.role, 'manufacturer_viewer');
   assert.equal(teamInviteDetails.roleLabel, 'Lector del taller');
 
