@@ -937,10 +937,12 @@ app.post('/api/business/stands', async (c) => {
     return c.json({ error: { code: 'MANUFACTURER_SUPPLIED_CARTELS', message: 'Los nuevos carteles de tu comercio se gestionan con el fabricante que te los proporciona.' } }, 403);
   }
   const ownCartelCount = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS total FROM cartels WHERE business_id = ? AND manufacturer_id IS NULL AND status NOT IN ('trash','replaced')"
+    "SELECT COUNT(*) AS total FROM cartels WHERE business_id = ? AND manufacturer_id IS NULL AND status NOT IN ('trash','replaced') AND replaced_cartel_id IS NULL AND created_at >= datetime('now', 'start of month')"
   ).bind(user.tenant_id).first<{ total: number }>();
-  if ((business.plan || 'free') !== 'pro' && Number(ownCartelCount?.total || 0) >= 1) {
-    return c.json({ error: { code: 'PLAN_LIMIT_REACHED', message: 'Tu plan incluye un cartel propio. Para crear más, necesitás ampliar tu plan.' } }, 409);
+  const businessPlan = business.plan || 'free';
+  const monthlyPosterLimit = businessPlan === 'pro' ? 100 : 10;
+  if (Number(ownCartelCount?.total || 0) >= monthlyPosterLimit) {
+    return c.json({ error: { code: 'PLAN_LIMIT_REACHED', message: `Tu plan incluye ${monthlyPosterLimit} carteles nuevos por mes. Los reemplazos físicos no consumen cupo.` } }, 409);
   }
   const id = crypto.randomUUID();
   let shortCode = '';
