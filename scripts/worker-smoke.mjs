@@ -1289,6 +1289,8 @@ try {
   });
   assert.equal(logoutResponse.status, 204, 'Logout must revoke the current session.');
   assert.match(logoutResponse.headers.get('set-cookie') || '', /Max-Age=0/, 'Logout must clear the browser session cookie.');
+  assert.match(logoutResponse.headers.get('set-cookie') || '', /HttpOnly/);
+  assert.match(logoutResponse.headers.get('set-cookie') || '', /SameSite=Lax/);
   queryHasPass("SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM sessions WHERE id_hash = '" + hash(ownerToken) + "') THEN 'PASS' ELSE 'FAIL' END;");
   const loggedOutIdentity = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(ownerToken) });
   assert.equal(loggedOutIdentity.status, 401, 'A logged-out session must no longer authenticate.');
