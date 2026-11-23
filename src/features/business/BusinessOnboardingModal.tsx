@@ -193,7 +193,7 @@ export const BusinessOnboardingModal: React.FC<BusinessOnboardingModalProps> = (
               <span>Continuar</span><ChevronRight className="w-4 h-4" />
             </Button>
           ) : (
-            <Button variant="primary" onClick={handleFinish} loading={isSaving} disabled={isSaving || !bizName.trim() || !urlValidation.isValid} className="gap-2">
+            <Button variant="primary" onClick={handleFinish} isLoading={isSaving} disabled={isSaving || !bizName.trim() || !urlValidation.isValid} className="gap-2">
               <Sparkles className="w-4 h-4 text-[var(--estrella)]" /><span>{isSaving ? 'Guardando...' : 'Guardar y entrar al panel'}</span>
             </Button>
           )}
