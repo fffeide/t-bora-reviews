@@ -13,6 +13,7 @@ export const AppLayout: React.FC = () => {
   const location = useLocation();
   const { success, error: toastError } = useToast();
   const [switching, setSwitching] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [offline, setOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine);
   React.useEffect(() => {
     const online=()=>setOffline(false), down=()=>setOffline(true);
@@ -53,7 +54,7 @@ export const AppLayout: React.FC = () => {
     catch(err){toastError('No se pudo cambiar de espacio',err instanceof Error?err.message:'Intentá nuevamente.')}
     finally{setSwitching(false)}
   };
-  const handleLogout=async()=>{try{await logout();navigate('/login')}catch{navigate('/login')}};
+  const handleLogout=async()=>{if(!confirmLogout){setConfirmLogout(true);return;}try{await logout();navigate('/login')}catch{navigate('/login')}};
 
   return (
     <div className="approved-panel">
@@ -71,7 +72,8 @@ export const AppLayout: React.FC = () => {
             {items.map(item=>{const Icon=item.icon;return <Link key={item.id} to={item.to} className={active(item)?'on':''} aria-current={active(item)?'page':undefined}><Icon size={18}/>{item.label}</Link>})}
           </nav>
           <div className="asf">
-            <button type="button" onClick={handleLogout}><LogOut size={16}/>Cerrar sesión</button>
+            {confirmLogout&&<button type="button" onClick={()=>setConfirmLogout(false)}>Cancelar</button>}
+            <button type="button" onClick={handleLogout}><LogOut size={16}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
           </div>
         </aside>
         <main>
