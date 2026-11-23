@@ -52,7 +52,7 @@ export const BusinessDashboard: React.FC = () => {
   const ownCarteles=carteles.filter(c=>!c.manufacturerId);
   const isManufacturerAssociated=Boolean(tenant?.manufacturerId||carteles.some(c=>!!c.manufacturerId));
   const currentMonthKey=new Date().toISOString().slice(0,7);
-  const monthlyOwnCarteles=ownCarteles.filter(c=>c.createdAt?.slice(0,7)===currentMonthKey&&!c.replacedCartelId).length;
+  const monthlyOwnCarteles=ownCarteles.filter(c=>c.createdAt?.slice(0,7)===currentMonthKey).length;
   const monthlyPosterLimit=isProPlan?100:10;
   const canCreateOwnCartel=!isManufacturerAssociated&&monthlyOwnCarteles<monthlyPosterLimit;
   const manufacturerDisplayName=tenant?.assignedManufacturerName||'tu fabricante';
