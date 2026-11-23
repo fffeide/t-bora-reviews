@@ -165,6 +165,7 @@ wrangler([
     "('qa-risk-tenant', 'business', 'QA At Risk', 'qa-risk', 'risk@example.test', 'active'), " +
     "('qa-manufacturer', 'manufacturer', 'QA Manufacturer', 'qa-manufacturer', 'factory@example.test', 'active'), " +
     "('qa-foreign-manufacturer', 'manufacturer', 'QA Foreign Manufacturer', 'qa-foreign-manufacturer', 'foreign-factory@example.test', 'active'); " +
+  "UPDATE tenants SET plan = 'pro' WHERE id = 'qa-manufacturer'; " +
   "INSERT INTO users (id, email, name, password_hash, email_verified_at, status) VALUES " +
     "('qa-owner', 'owner@example.test', 'QA Owner', NULL, datetime('now'), 'active'), " +
     "('qa-staff', 'staff@example.test', 'QA Staff', NULL, datetime('now'), 'active'), " +
@@ -601,6 +602,20 @@ try {
   });
   assert.equal(manufacturerAtRisk.status, 200, 'Manufacturer admin may read at-risk business metrics.');
   assert.deepEqual((await manufacturerAtRisk.json()).map((item) => item.business.id), ['qa-risk-tenant'], 'At-risk metrics must use authenticated manufacturer scope and exclude recently scanned businesses.');
+  const dismissManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/qa-risk-tenant/dismiss-risk', {
+    method: 'POST', headers: sessionHeaders(manufacturerToken, true),
+  });
+  assert.equal(dismissManufacturerRisk.status, 204, 'Paid manufacturer may dismiss a risk alert.');
+  const dismissedManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.deepEqual(await dismissedManufacturerRisk.json(), [], 'Dismissed risk stays hidden until a newer scan makes the inactivity period restart.');
+  queryHasPass("UPDATE tenants SET plan = 'free' WHERE id = 'qa-manufacturer'; SELECT 'PASS';");
+  const unpaidManufacturerRisk = await smokeFetch(baseUrl + '/api/manufacturer/businesses/at-risk', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.deepEqual(await unpaidManufacturerRisk.json(), [], 'Free manufacturer plans must not receive risk alerts.');
+  queryHasPass("UPDATE tenants SET plan = 'pro' WHERE id = 'qa-manufacturer'; SELECT 'PASS';");
 
   const businessCannotReadManufacturer = await smokeFetch(baseUrl + '/api/manufacturer/businesses', {
     headers: sessionHeaders(otherToken),
