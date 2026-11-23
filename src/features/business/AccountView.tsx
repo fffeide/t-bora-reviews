@@ -524,15 +524,39 @@ export const AccountView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-white/80 mb-1">
-                  URL del Logotipo (PNG / SVG)
+                  Logo del taller
                 </label>
                 <input
-                  type="url"
-                  value={mfgBrandLogo}
-                  onChange={(e) => setMfgBrandLogo(e.target.value)}
-                  placeholder="https://tudominio.com/logo.png"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                      toastError('Formato no compatible', 'Elegí una imagen PNG, JPG o WebP.');
+                      e.target.value = '';
+                      return;
+                    }
+                    if (file.size > 200 * 1024) {
+                      toastError('La imagen es muy pesada', 'El logo debe pesar hasta 200 KB.');
+                      e.target.value = '';
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setMfgBrandLogo(reader.result);
+                    };
+                    reader.onerror = () => toastError('No se pudo leer la imagen', 'Probá con otro archivo.');
+                    reader.readAsDataURL(file);
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/20 text-white text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400"
                 />
+                <p className="text-[11px] text-white/50 mt-1">PNG, JPG o WebP · hasta 200 KB.</p>
+                {mfgBrandLogo && (
+                  <button type="button" onClick={() => setMfgBrandLogo('')} className="text-xs text-white/70 underline mt-2">
+                    Quitar logo
+                  </button>
+                )}
               </div>
 
 
