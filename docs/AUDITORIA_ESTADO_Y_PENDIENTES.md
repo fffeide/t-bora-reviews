@@ -76,6 +76,14 @@ Pendiente: ampliar las pruebas cross-tenant a cada endpoint, especialmente fabri
 - Se eliminó el envío de contraseñas en query strings de navegación; las URLs antiguas con esos parámetros se limpian.
 - Alertas de seguridad para ciertos errores, bloqueos de rol y fallas de tareas.
 
+### Ciclo de vida de sesiones — revisión 23/11/2026
+
+- Las sesiones estándar se emiten con vencimiento de 14 días; las de platform_admin, 4 horas.
+- El Worker comprueba `sessions.expires_at` en la autenticación y en `/api/me`; una sesión vencida no debe autenticar.
+- El cierre de sesión elimina de D1 el hash de la sesión actual y envía una cookie con `Max-Age=0`.
+- Al iniciar sesión en un navegador que ya presenta una cookie Tábora, `issueSession` elimina esa sesión anterior antes de emitir la nueva.
+- Pendiente: cierre/revocación de todas las sesiones de una cuenta, recuperación de acceso y pruebas E2E en staging. La prueba automatizada de expiración y logout se incorporó al smoke test y debe pasar CI antes de considerarse validada.
+
 ### Seguridad pendiente
 
 - MFA obligatorio para platform_admin y recomendable para manufacturer_admin.
