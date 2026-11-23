@@ -11,6 +11,7 @@ import { getShortUrl, getShortUrlDisplay } from '../../lib/urls';
 
 type Tab='resumen'|'clientes'|'lotes'|'planes'|'cobros'|'marca';
 type ManufacturerSummary={businessesCount:number;activeCartelesCount:number;atRiskCount:number;scans30d:number;qrScans30d:number;nfcScans30d:number;scansByDay:Array<{day:string;scans:number}>;topCartel:{id:string;name:string;scans:number}|null;mrr:number|null};
+const brandPalette=[{name:'Ámbar',value:'#ffbf1f',className:'swatch-star'},{name:'Celeste',value:'#42bfd1',className:'swatch-cyan'},{name:'Coral',value:'#df7777',className:'swatch-coral'},{name:'Naranja',value:'#ed9b48',className:'swatch-orange'},{name:'Verde',value:'#79b879',className:'swatch-green'}];
 const dateLabel=(value:string)=>{const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});};
 
 export const ManufacturerDashboard:React.FC=()=>{
@@ -116,7 +117,9 @@ export const ManufacturerDashboard:React.FC=()=>{
     reader.readAsDataURL(file);
   };
   const saveBrand=async()=>{
-    if(!tenant)return;setSavingBrand(true);
+    if(!tenant)return;
+    if(!/^#(?:[0-9a-f]{3}){1,2}$/i.test(brandColorInput.trim())){toastError('Color inválido','Ingresá un color HEX válido, por ejemplo #42bfd1.');return;}
+    setSavingBrand(true);
     try{
       const updated=await api.updateTenantBrand(tenant.id,{name:brandName.trim(),brandColor:brandColorInput,brandLogo:brandLogo.trim()});
       updateTenantState({name:updated.name,brandColor:updated.brandColor,brandLogo:updated.brandLogo});
@@ -203,7 +206,7 @@ export const ManufacturerDashboard:React.FC=()=>{
     </section>}
     {activeTab==='marca'&&<>
       <section className="cd section-top"><div className="hd"><h2>Identidad del taller</h2></div>
-        <div className="g2"><div><label htmlFor="brand-name">Nombre comercial</label><input id="brand-name" value={brandName} onChange={e=>setBrandName(e.target.value)}/></div><div><label htmlFor="brand-color">Color principal</label><input id="brand-color" type="color" value={brandColorInput} onChange={e=>setBrandColorInput(e.target.value)}/></div></div>
+        <div className="g2"><div><label htmlFor="brand-name">Nombre comercial</label><input id="brand-name" value={brandName} onChange={e=>setBrandName(e.target.value)}/></div><div><label htmlFor="brand-color">Color principal</label><div className="brand-color-picker"><input id="brand-color" type="text" inputMode="text" autoCapitalize="off" spellCheck={false} maxLength={7} pattern="#[0-9A-Fa-f]{6}" value={brandColorInput} onChange={e=>setBrandColorInput(e.target.value)} aria-describedby="brand-color-help"/><div className="brand-color-swatches">{brandPalette.map(color=><button key={color.value} type="button" className={`brand-color-swatch ${color.className}`} aria-label={color.name} aria-pressed={brandColorInput.toLowerCase()===color.value} onClick={()=>setBrandColorInput(color.value)}/>)}</div><p id="brand-color-help" className="hp">Elegí un tono o escribí su código HEX.</p></div></div></div>
         <div className="field-spaced"><label htmlFor="brand-logo">Logo del taller</label><input id="brand-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>handleBrandLogoFile(e.target.files?.[0])}/><p className="hp">Subí una imagen desde tu dispositivo. PNG, JPG o WebP · hasta 220 KB.</p>{brandLogo&&<button type="button" className="btn s" onClick={()=>setBrandLogo('')}>Quitar logo</button>}</div>
         <div className="acts actions-spaced"><button className="btn p" disabled={!canManageTeam||savingBrand||!brandName.trim()} onClick={saveBrand}>{savingBrand?'Guardando...':'Guardar identidad'}</button></div>
       </section>
