@@ -219,8 +219,8 @@ export class FirestoreApiAdapter implements ToqueApi {
       contactEmail: cleanEmail,
       phone: data.whatsapp.trim(),
       plan: data.plan || (isMfg ? 'taller' : 'free'),
-      manufacturerId: isMfg ? undefined : 'mfg-toque-saas',
-      assignedManufacturerName: isMfg ? undefined : 'Toque™ SaaS',
+      manufacturerId: undefined,
+      assignedManufacturerName: undefined,
       isDemo: false,
       features: {
         channels: true,
@@ -575,6 +575,7 @@ export class FirestoreApiAdapter implements ToqueApi {
       id: cartelId,
       tenantId: data.businessId,
       businessId: data.businessId,
+      manufacturerId: (await this.getTenant(data.businessId)).manufacturerId || undefined,
       code: relationalCode,
       name: data.name.trim(),
       locationDescription: data.locationDescription.trim(),
