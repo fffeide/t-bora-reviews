@@ -1318,12 +1318,12 @@ app.get('/api/admin/stats', async (c) => {
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total
       FROM cartels c JOIN tenants t ON t.id = c.business_id
-      WHERE t.type = 'business' AND t.status = 'active' AND c.status NOT IN ('trash','replaced')
+      WHERE t.type = 'business' AND t.status = 'active' AND c.status != 'trash'
     `).first<any>(),
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total
       FROM cartels c JOIN tenants t ON t.id = c.manufacturer_id
-      WHERE t.type = 'manufacturer' AND t.status = 'active' AND c.status NOT IN ('trash','replaced')
+      WHERE t.type = 'manufacturer' AND t.status = 'active' AND c.status != 'trash'
     `).first<any>(),
   ]);
   const counts = new Map((tenantRows.results || []).map((row: any) => [row.type, Number(row.count || 0)]));
