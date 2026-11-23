@@ -13,6 +13,7 @@ const manufacturerStaffSource = readFileSync(new URL('../src/features/manufactur
 const landingSource = readFileSync(new URL('../src/features/public/LandingView.tsx', import.meta.url), 'utf8');
 const landingStyles = readFileSync(new URL('../src/styles/landing-tabora.css', import.meta.url), 'utf8');
 const businessDashboardSource = readFileSync(new URL('../src/features/business/BusinessDashboard.tsx', import.meta.url), 'utf8');
+const businessOnboardingSource = readFileSync(new URL('../src/features/business/BusinessOnboardingModal.tsx', import.meta.url), 'utf8');
 const qrPreviewSource = readFileSync(new URL('../src/components/ui/QRPreview.tsx', import.meta.url), 'utf8');
 const manufacturerDashboardSource = readFileSync(new URL('../src/features/manufacturer/ManufacturerDashboard.tsx', import.meta.url), 'utf8');
 const accountViewSource = readFileSync(new URL('../src/features/business/AccountView.tsx', import.meta.url), 'utf8');
@@ -37,6 +38,14 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
+assert.ok(registerSource.includes("'/resumen?welcome=1'") || registerSource.includes('"/resumen?welcome=1"'), 'New business registration must open the onboarding flow after account creation.');
+assert.ok(businessDashboardSource.includes("get('welcome')==='1'") && businessDashboardSource.includes('<BusinessOnboardingModal'), 'Business dashboard must mount onboarding for new registrations.');
+assert.ok(accountViewSource.includes('Revisar configuración inicial') && accountViewSource.includes('setIsOnboardingOpen(true)'), 'Existing business owners must be able to reopen their setup wizard.');
+assert.ok(businessOnboardingSource.includes('await api.updateTenant') && businessOnboardingSource.includes('await markUserOnboarded'), 'Onboarding completion must persist business data before marking the user onboarded.');
+assert.equal(/Café de la Esquina|Av\\. Corrientes 1540|placeid=ChIJN1t_tDeuEmsRUsoyG83frY4/.test(businessOnboardingSource), false, 'Business onboarding must not preload fictitious business data or review links.');
+assert.equal(businessOnboardingSource.includes('claimCartelesByGoogleMapsUrl'), false, 'Onboarding must not claim physical posters implicitly.');
+assert.equal(businessOnboardingSource.includes('localStorage.setItem'), false, 'Onboarding completion must rely on persisted account state, not a local-only flag.');
+assert.ok(businessOnboardingSource.includes('toastError(\'No se pudo completar la configuración\''), 'Onboarding save failures must be visible to the user.');
 assert.ok(businessDashboardSource.includes('stats.totalScans') && businessDashboardSource.includes('stats.scansByDay') && businessDashboardSource.includes('Días con actividad') && businessDashboardSource.includes('Promedio diario') && !businessDashboardSource.includes('Cómo llegan'), 'Business dashboard must show aggregate measured activity without assuming QR/NFC attribution.');
 assert.ok(manufacturerDashboardSource.includes('Escaneos · 30 días') && manufacturerDashboardSource.includes('scansByDay') && manufacturerDashboardSource.includes('network-line-chart'), 'Manufacturer dashboard must display a measured 30-day network trend.');
 assert.equal(mockApiSource.includes('businesses.length * 12500'), false, 'Mock API must not fabricate manufacturer MRR.');
