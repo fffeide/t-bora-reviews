@@ -398,9 +398,9 @@ export function registerAuthRoutes<T extends AuthBindings>(app: Hono<{ Bindings:
     await c.env.DB.prepare('INSERT INTO memberships (user_id, tenant_id, role) VALUES (?, ?, ?)')
       .bind(user.id, invitation.tenant_id, invitation.role).run();
     const invitedIdentity = await c.env.DB.prepare(`
-      SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status,
+      SELECT u.id, u.email, u.name, u.password_hash, u.email_verified_at, u.status, u.has_seen_onboarding,
              m.tenant_id, m.role, t.name AS tenant_name, t.type AS tenant_type,
-             t.slug AS tenant_slug, t.contact_email, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
+             t.slug AS tenant_slug, t.contact_email, t.phone, t.address, t.category, t.city, t.website, t.review_url, t.brand_color, t.brand_logo, t.manufacturer_id, manufacturer.name AS manufacturer_name, t.status AS tenant_status
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN tenants t ON t.id = m.tenant_id
     LEFT JOIN tenants manufacturer ON manufacturer.id = t.manufacturer_id
       WHERE u.id = ? AND m.tenant_id = ? AND t.status = 'active'
