@@ -129,6 +129,7 @@ const adminToken = randomBytes(32).toString('base64url');
 const manufacturerToken = randomBytes(32).toString('base64url');
 const manufacturerViewerToken = randomBytes(32).toString('base64url');
 const deletionToken = randomBytes(32).toString('base64url');
+const expiredToken = randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
 function wrangler(args) {
@@ -213,7 +214,8 @@ wrangler([
     "('" + hash(staffToken) + "', 'qa-staff', 'qa-smoke-tenant', datetime('now', '+1 hour')), " +
     "('" + hash(otherToken) + "', 'qa-other-owner', 'qa-other-tenant', datetime('now', '+1 hour')), " +
    "('" + hash(manufacturerToken) + "', 'qa-manufacturer-user', 'qa-manufacturer', datetime('now', '+1 hour')), " +
-   "('" + hash(manufacturerViewerToken) + "', 'qa-manufacturer-viewer', 'qa-manufacturer', datetime('now', '+1 hour')); " +
+   "('" + hash(manufacturerViewerToken) + "', 'qa-manufacturer-viewer', 'qa-manufacturer', datetime('now', '+1 hour')), " +
+    "('" + hash(expiredToken) + "', 'qa-owner', 'qa-smoke-tenant', datetime('now', '-1 minute')); " +
   "INSERT INTO cartels (id, tenant_id, business_id, short_code, name, location_description, target_url, status, nfc_enabled, qr_enabled, lineage_id) " +
     "VALUES ('qa-smoke-cartel', 'qa-smoke-tenant', 'qa-smoke-tenant', '" + shortCode + "', 'QA Smoke Cartel', 'Local test', '" + targetUrl + "', 'active', 1, 1, 'qa-smoke-cartel'); " +
    "UPDATE tenants SET manufacturer_id = 'qa-manufacturer' WHERE id = 'qa-smoke-tenant'; " +
@@ -1277,6 +1279,19 @@ try {
     method: 'POST', headers: sessionHeaders(adminToken, true), body: JSON.stringify({}),
   });
   assert.equal(platformDeletion.status, 409, 'Platform admin deletion must require manual review.');
+
+  const expiredSessionResponse = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(expiredToken) });
+  assert.equal(expiredSessionResponse.status, 401, 'An expired session must not authenticate.');
+
+  const logoutResponse = await smokeFetch(baseUrl + '/api/auth/logout', {
+    method: 'POST',
+    headers: sessionHeaders(ownerToken, true),
+  });
+  assert.equal(logoutResponse.status, 204, 'Logout must revoke the current session.');
+  assert.match(logoutResponse.headers.get('set-cookie') || '', /Max-Age=0/, 'Logout must clear the browser session cookie.');
+  queryHasPass("SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM sessions WHERE id_hash = '" + hash(ownerToken) + "') THEN 'PASS' ELSE 'FAIL' END;");
+  const loggedOutIdentity = await smokeFetch(baseUrl + '/api/me', { headers: sessionHeaders(ownerToken) });
+  assert.equal(loggedOutIdentity.status, 401, 'A logged-out session must no longer authenticate.');
 
   console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics, stable poster replacement URLs and QR/NFC redirects.');
 } finally {
