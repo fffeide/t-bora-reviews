@@ -115,7 +115,7 @@ export const PricingView: React.FC = () => {
           </div>
         )}
 
-        <p className="mt-8 text-center text-xs text-[var(--faint)]">Los importes están expresados en pesos argentinos. Los planes pagos, la prueba de 7 días y los adicionales se activarán cuando estén listas la integración de pagos, la facturación y la aplicación real de límites.</p>
+        <p className="mt-8 text-center text-xs text-[var(--faint)]">Los importes están expresados en pesos argentinos. Starter tiene un límite de 10 carteles nuevos por mes. Pro está definido con 100 carteles y personalización QR, pero su contratación, prueba de 7 días y adicionales todavía no están habilitados. Business ilimitado es una propuesta y aún no está disponible. No hay cobros automáticos activos.</p>
       </main>
 
       <footer className="border-t border-[var(--line)] py-6">
