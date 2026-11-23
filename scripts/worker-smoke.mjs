@@ -445,6 +445,10 @@ try {
   const otpExpiredId = 'qa-otp-expired';
   wrangler([
     'd1', 'execute', 'tabora-reviews-db', '--local', '--command',
+    "INSERT INTO users (id,email,name,password_hash,email_verified_at,status) VALUES " +
+    "('qa-otp-valid-user','otp-valid@example.test','QA OTP Valid',NULL,datetime('now'),'active'), " +
+    "('qa-otp-locked-user','otp-locked@example.test','QA OTP Locked',NULL,datetime('now'),'active'), " +
+    "('qa-otp-expired-user','otp-expired@example.test','QA OTP Expired',NULL,datetime('now'),'active'); " +
     "INSERT INTO email_otp_challenges (id,user_id,email,code_hash,purpose,expires_at) VALUES " +
     "('" + otpValidId + "','qa-owner','otp-valid@example.test','" + otpHash(otpValidId, '123456') + "','login',datetime('now','+5 minutes')), " +
     "('" + otpLockedId + "','qa-owner','otp-locked@example.test','" + otpHash(otpLockedId, '654321') + "','login',datetime('now','+5 minutes')), " +
