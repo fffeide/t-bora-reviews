@@ -21,6 +21,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const manufacturerId=tenant?.type==='manufacturer'?tenant.id:'';
   const canManage=user?.role==='manufacturer_admin'||user?.role==='manufacturer_staff';
   const canManageTeam=user?.role==='manufacturer_admin';
+  const canUseRiskAlerts=tenant?.plan==='fabrica';
   const [params,setParams]=useSearchParams();
   const activeTab=(params.get('tab') as Tab)||'resumen';
   const setTab=(tab:Tab)=>setParams({tab});
@@ -53,13 +54,13 @@ export const ManufacturerDashboard:React.FC=()=>{
 
   const businessesQuery=useDataQuery<Tenant[]>({queryFn:()=>api.listBusinesses(manufacturerId)});
   const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listManufacturerCarteles?api.listManufacturerCarteles():Promise.reject(new Error('El servicio de carteles del fabricante no está disponible.'))});
-  const riskQuery=useDataQuery<BusinessAtRisk[]>({queryFn:()=>api.getBusinessesAtRisk(manufacturerId)});
+  const riskQuery=useDataQuery<BusinessAtRisk[]>({queryFn:()=>api.getBusinessesAtRisk(manufacturerId),enabled:canUseRiskAlerts});
   const summaryQuery=useDataQuery<ManufacturerSummary|null>({queryFn:()=>api.getManufacturerSummary?api.getManufacturerSummary():Promise.resolve(null as ManufacturerSummary|null)});
   const staffQuery=useDataQuery<ManufacturerStaffUser[]>({queryFn:()=>canManageTeam?api.listManufacturerStaff(manufacturerId):Promise.resolve([])});
 
   const businesses=businessesQuery.data||[];
   const carteles=useMemo(()=>(cartelesQuery.data||[]).filter(c=>c.manufacturerId===manufacturerId&&c.status!=='trash'),[cartelesQuery.data,manufacturerId]);
-  const risks=riskQuery.data||[];
+  const risks=canUseRiskAlerts?(riskQuery.data||[]):[];
   const summary=summaryQuery.data;
   const staff=staffQuery.data||[];
   const filteredCarteles=useMemo(()=>carteles.filter(c=>{
@@ -76,7 +77,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const series=summary?.scansByDay||[];
   const maxSeries=Math.max(1,...series.map(item=>item.scans));
   const chartPoints=series.map((item,index)=>`${series.length<=1?150:10+(index/(series.length-1))*280},${90-(item.scans/maxSeries)*70}`).join(' ');
-  const atRiskCount=summary?.atRiskCount??risks.length;
+  const atRiskCount=canUseRiskAlerts?(summary?.atRiskCount??risks.length):0;
 
   const copyText=async(value:string)=>{
     try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles');}
@@ -107,6 +108,14 @@ export const ManufacturerDashboard:React.FC=()=>{
     const phone=(risk.business.phone||'').replace(/\D/g,'');
     if(phone)window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`,'_blank','noopener,noreferrer');
     else void copyText(message);
+  };
+  const dismissRisk=async(businessId:string)=>{
+    try{
+      if(!api.dismissManufacturerRisk)throw new Error('La opción para descartar alertas no está disponible.');
+      await api.dismissManufacturerRisk(manufacturerId,businessId);
+      await riskQuery.refetch();
+      success('Alerta descartada','Volverá a aparecer si el comercio acumula otros 14 días sin actividad.');
+    }catch(err){toastError('No se pudo descartar la alerta',err instanceof Error?err.message:'Error');}
   };
   const handleBrandLogoFile=(file?:File)=>{
     if(!file)return;
@@ -157,7 +166,7 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="k tint-cyan"><div className="ki"><Store size={18}/></div><span>Comercios vinculados</span><b>{formatNumber(summary?.businessesCount??businesses.length)}</b></div>
         <div className="k tint-amber"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(summary?.activeCartelesCount??carteles.filter(c=>c.status==='active').length)}</b></div>
         <div className="k tint-green"><div className="ki"><Activity size={18}/></div><span>Escaneos · 30 días</span><b>{summary?formatNumber(summary.scans30d):'—'}</b></div>
-        <div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b></div>
+        {canUseRiskAlerts&&<div className="k tint-coral"><div className="ki"><Users size={18}/></div><span>Comercios en riesgo</span><b>{formatNumber(atRiskCount)}</b></div>}
       </div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Últimos 30 días</h2></div>
@@ -165,15 +174,15 @@ export const ManufacturerDashboard:React.FC=()=>{
         </section>
         <section className="cd"><div className="hd"><h2>Actividad destacada</h2></div>
           {summary?.topCartel?<div className="row"><div className="av avatar-lavender"><QrCode size={18}/></div><div className="t"><b>{summary.topCartel.name}</b><small>Cartel con más actividad</small></div><strong className="m">{formatNumber(summary.topCartel.scans)} toques</strong></div>:<div className="empty">Todavía no hay un cartel destacado.</div>}
-          <div className="row"><div className="av avatar-coral">!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>
+          {canUseRiskAlerts&&<div className="row"><div className="av avatar-coral">!</div><div className="t"><b>Comercios en riesgo</b><small>{atRiskCount} requieren seguimiento</small></div><button className="btn s" onClick={()=>setTab('clientes')}>Ver comercios</button></div>}
         </section>
       </div>
     </>}
     {activeTab==='clientes'&&<>
       {merchantInvite&&<section className="cd section-top"><div className="hd"><h2>Enlace de alta para un comercio</h2><span className="bd ok">Activo</span></div><p className="hp">Compartí este enlace con tu cliente. Si todavía no tiene cuenta, completa el alta; si ya está dentro de su comercio, el nuevo cartel se agrega a ese mismo espacio. Cada enlace corresponde a un solo cartel de {tenant?.name||'tu taller'}.</p><div className="field-inline"><input className="field-grow" readOnly value={merchantInvite.url}/><button className="btn p" onClick={()=>copyText(merchantInvite.url)}><Copy size={14}/> Copiar</button></div><p className="hp">Vence: {dateLabel(merchantInvite.expiresAt)}. Cada enlace es único y se puede utilizar una sola vez.</p></section>}
       {selectedBusiness&&<section className="cd"><div className="hd"><div><h2>{selectedBusiness.name}</h2><p className="hp">{selectedBusiness.contactEmail} · {carteles.filter(c=>c.businessId===selectedBusiness.id&&c.status==='active').length} carteles activos</p></div><button className="btn s" onClick={()=>setSelectedBusiness(null)}><X size={14}/> Cerrar</button></div>{carteles.filter(c=>c.businessId===selectedBusiness.id&&c.status==='active').map(c=><div className="row" key={c.id}><div className="av avatar-cyan"><QrCode size={17}/></div><div className="t"><b>{c.name}</b><small>{getShortUrl(c.shortCode)}</small></div><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Copiar enlace</button></div>)}{!carteles.some(c=>c.businessId===selectedBusiness.id&&c.status==='active')&&<div className="empty">Este comercio no tiene carteles activos.</div>}</section>}
-      <section className="cd section-top manufacturer-business-list"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos','riesgo'] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
-        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-cyan','avatar-coral','avatar-amber','avatar-green'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span><div className="acts"><button className="btn s" onClick={()=>setSelectedBusiness(business)}>Ver perfil</button>{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}</div></div>})}
+      <section className="cd section-top manufacturer-business-list"><div className="hd"><div className="search-control"><Search size={16}/><input aria-label="Buscar comercio" placeholder="Buscar por nombre o correo" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs">{(['todos',...(canUseRiskAlerts?['riesgo' as const]:[])] as const).map(s=><button key={s} className={statusFilter===s?'on':''} onClick={()=>setStatusFilter(s)}>{s==='todos'?'Todos':'En riesgo'}</button>)}</div></div>
+        {filteredBusinesses.map((business,i)=>{const count=carteles.filter(c=>c.businessId===business.id).length;const risk=risks.find(r=>r.business.id===business.id);return <div className="row" key={business.id}><div className={`av ${['avatar-cyan','avatar-coral','avatar-amber','avatar-green'][i%4]}`}>{business.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{business.name}</b><small>{business.contactEmail} · {count} carteles</small></div><span className={'bd '+(risk?'am':'ok')}>{risk?'En riesgo':'Vinculado'}</span>{risk&&canUseRiskAlerts&&<button type="button" className="btn s" aria-label={`Descartar alerta de ${business.name}`} title="Descartar alerta" onClick={()=>void dismissRisk(business.id)}><X size={13}/></button>}<div className="acts"><button className="btn s" onClick={()=>setSelectedBusiness(business)}>Ver perfil</button>{risk&&<button className="btn s" onClick={()=>setRiskDetail(risk)}>Detalle</button>}</div></div>})}
         {!filteredBusinesses.length&&<div className="empty">Todavía no hay comercios vinculados. Creá un enlace de alta y compartilo con tu cliente.</div>}
       </section>
       <section className="cd"><h2>Equipo del taller</h2><p className="hp">La administración de usuarios del taller está en Cuenta.</p><button className="btn s" onClick={()=>window.location.assign('/cuenta')}>Administrar equipo</button></section>
