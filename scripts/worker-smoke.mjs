@@ -554,7 +554,7 @@ try {
   const teamInviteInfo = await smokeFetch(baseUrl + '/api/auth/invitations/' + teamInviteToken);
   assert.equal(teamInviteInfo.status, 200, 'A valid team invitation may be inspected without a session.');
   const teamInviteDetails = await teamInviteInfo.json();
-  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer');
+  assert.equal(teamInviteDetails.tenantName, 'QA Manufacturer Brand Updated');
   assert.equal(teamInviteDetails.role, 'manufacturer_viewer');
   assert.equal(teamInviteDetails.roleLabel, 'Lector del taller');
 
