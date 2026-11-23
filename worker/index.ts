@@ -1181,27 +1181,46 @@ app.patch('/api/business/profile/:id', async (c) => {
     return c.json({ error: { code: 'INVALID_PROFILE', message: 'Los datos enviados no son válidos.' } }, 400);
   }
   const current = await c.env.DB.prepare(
-    'SELECT id, type, name, slug, contact_email, phone, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'business\''
+    'SELECT id, type, name, slug, contact_email, phone, address, category, city, website, status, manufacturer_id, review_url, brand_color, brand_logo FROM tenants WHERE id = ? AND type = \'business\''
   ).bind(user.tenant_id).first<any>();
   if (!current) return c.json({ error: { code: 'NOT_FOUND', message: 'No encontramos el comercio.' } }, 404);
+
   const name = body.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+  const phone = body.phone === undefined ? (current.phone || '') : (typeof body.phone === 'string' ? body.phone.trim() : '');
+  const address = body.address === undefined ? (current.address || '') : (typeof body.address === 'string' ? body.address.trim() : '');
+  const category = body.category === undefined ? (current.category || '') : (typeof body.category === 'string' ? body.category.trim() : '');
+  const city = body.city === undefined ? (current.city || '') : (typeof body.city === 'string' ? body.city.trim() : '');
+  const website = body.website === undefined ? (current.website || '') : (typeof body.website === 'string' ? body.website.trim() : '');
   const reviewUrl = body.reviewUrl === undefined ? (current.review_url || '') : (typeof body.reviewUrl === 'string' ? body.reviewUrl.trim() : '');
-  if (name.length < 2 || name.length > 120) {
-    return c.json({ error: { code: 'INVALID_BUSINESS_NAME', message: 'El nombre debe tener entre 2 y 120 caracteres.' } }, 400);
+
+  if (name.length < 2 || name.length > 120 || phone.length > 32 || (phone && phone.length < 8) ||
+      address.length > 240 || category.length > 80 || city.length > 120 || website.length > 240) {
+    return c.json({ error: { code: 'INVALID_PROFILE', message: 'Revisá el nombre, teléfono, dirección, rubro y ciudad. Hay campos demasiado largos o incompletos.' } }, 400);
+  }
+  if (website) {
+    try {
+      const parsedWebsite = new URL(website);
+      if (parsedWebsite.protocol !== 'https:' || parsedWebsite.username || parsedWebsite.password) throw new Error('invalid website');
+    } catch {
+      return c.json({ error: { code: 'INVALID_WEBSITE', message: 'El sitio web debe ser una URL HTTPS válida.' } }, 400);
+    }
   }
   if (reviewUrl && !isAllowedReviewDestination(reviewUrl)) {
     return c.json({ error: { code: 'INVALID_REVIEW_URL', message: 'Pegá un enlace HTTPS válido de Google Maps o Google Reseñas.' } }, 400);
   }
+
   await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE tenants SET name = ?, review_url = ? WHERE id = ? AND type = \'business\'')
-      .bind(name, reviewUrl || null, user.tenant_id),
+    c.env.DB.prepare('UPDATE tenants SET name = ?, phone = ?, address = ?, category = ?, city = ?, website = ?, review_url = ? WHERE id = ? AND type = \'business\'')
+      .bind(name, phone || null, address || null, category || null, city || null, website || null, reviewUrl || null, user.tenant_id),
     ...(body.reviewUrl !== undefined && reviewUrl ? [c.env.DB.prepare("UPDATE cartels SET target_url = ?, updated_at = datetime('now') WHERE business_id = ? AND status = 'active'").bind(reviewUrl, user.tenant_id)] : []),
   ]);
   return c.json({
     id: current.id, type: 'business', name, slug: current.slug,
-    contactEmail: current.contact_email, phone: current.phone || '',
+    contactEmail: current.contact_email, phone,
+    address: address || undefined, category: category || undefined,
+    city: city || undefined, website: website || undefined,
     manufacturerId: current.manufacturer_id || undefined,
-    reviewUrl, brandColor: current.brand_color || undefined,
+    reviewUrl: reviewUrl || undefined, brandColor: current.brand_color || undefined,
     brandLogo: current.brand_logo || undefined, status: current.status,
   }, 200, { 'Cache-Control': 'no-store' });
 });
