@@ -21,7 +21,7 @@ export const ManufacturerDashboard:React.FC=()=>{
   const manufacturerId=tenant?.type==='manufacturer'?tenant.id:'';
   const canManage=user?.role==='manufacturer_admin'||user?.role==='manufacturer_staff';
   const canManageTeam=user?.role==='manufacturer_admin';
-  const canUseRiskAlerts=tenant?.plan==='fabrica';
+  const canUseRiskAlerts=tenant?.plan==='pro'||tenant?.plan==='fabrica';
   const [params,setParams]=useSearchParams();
   const activeTab=(params.get('tab') as Tab)||'resumen';
   const setTab=(tab:Tab)=>setParams({tab});
