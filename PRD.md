@@ -90,7 +90,7 @@ Los planes inferiores se limitarán por cantidad de **clientes**, no por cantida
 - Gratis: un cartel propio; puede recibir carteles de fabricantes sin límite y usar funciones básicas.
 - Premium: referencia de **$2.999 ARS/mes**, con conexión a Google Business Profile, estadísticas ampliadas, gestión de equipo y otras funciones pagas a consolidar.
 
-Los beneficios exactos para comercios independientes y asociados a fabricantes, así como cualquier reparto de ingresos entre fabricante y Tábora, quedan pendientes. La referencia previa de $2.000 para fabricante y $999 para Tábora no se considera aprobada.
+**Regla comercial acordada para la suscripción del comercio:** en todos los planes inferiores a Business, el 100% del importe de la suscripción corresponde a Tábora, tanto si el comercio llegó de forma independiente como si está asociado a un fabricante. En el plan **Business**, la referencia de precio es $2.999 ARS/mes: $2.000 corresponden al fabricante asociado y $999 a Tábora. Si no existe fabricante asociado, el reparto deberá definirse antes de habilitar ese plan. Esta regla no modifica la suscripción propia que paga el fabricante por su plan. Los importes son referencias comerciales y no autorizan a activar cobros; faltan definir beneficios, límites, impuestos, comisiones y condiciones de liquidación.
 
 ## 6. Por ahora no
 
@@ -127,6 +127,7 @@ El MVP se considerará listo cuando se puedan probar, como mínimo, estos recorr
 - Momento de aplicación de una mejora de plan (la baja ya está definida para el siguiente período).
 - Si un comercio podrá vincular más de una ubicación de Google Business Profile.
 - Formatos de cartel permitidos en cada caso: QR, NFC o ambos, y si hay restricciones por plan.
+- Flujo de venta y entrega de carteles a través de MercadoLibre: enlaces externos y URLs acortadas pueden ser moderados en mensajes posventa; definir un método compatible con las políticas de la plataforma, sin intentar evadir sus filtros.
 - Criterios y umbrales de alertas de reputación; las alertas internas existentes de primera interacción e inactividad no equivalen todavía a alertas de caída de calificación o reseñas negativas.
 - Confirmar alcance MVP de canales adicionales, reportes programados y QR individual para personal, ya que aparecen en el código pero no forman parte de las reglas comerciales principales.
 
