@@ -212,7 +212,7 @@ export const BusinessDashboard: React.FC = () => {
         <div className="cd"><h2>Invitaciones pendientes</h2>{invites.map(invite=><div className="row" key={invite.id}><div className="t"><b>Colaborador</b><small>Vence {new Date(invite.expiresAt).toLocaleDateString('es-AR')}</small></div><button className="btn s dg" onClick={()=>revokeInvite(invite.id)}>Revocar</button></div>)}{!invites.length&&<div className="empty">No hay invitaciones pendientes.</div>}</div>
       </>}
     </section>}
-    {tab==='cuenta'&&<section className="cd section-top">
+    {tab==='cuenta'&&<><section className="cd section-top">
       <div className="hd"><h2>Datos del comercio</h2><span className="bd vi">Cuenta activa</span></div>
       <div className="auth-field"><label htmlFor="business-name">Nombre del comercio</label><input id="business-name" value={businessName} onChange={e=>setBusinessName(e.target.value)}/></div>
       <div className="row"><div className="t"><b>Usuario principal</b><small>{user?.name||'—'} · {user?.email||tenant?.contactEmail}</small></div></div>
@@ -227,7 +227,7 @@ export const BusinessDashboard: React.FC = () => {
         {confirmLogout&&<button className="btn s" onClick={()=>setConfirmLogout(false)}>Cancelar</button>}
         <button className="btn s dg" onClick={handleLogout}><LogOut size={14}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
       </div>
-    </section>}
+    </section></>}
   </div>;
 };
 
