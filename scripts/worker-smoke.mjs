@@ -1006,6 +1006,20 @@ try {
   const unsafeDestination = await smokeFetch(baseUrl + '/r/' + shortCode + '?via=qr', { redirect: 'manual' });
   assert.equal(unsafeDestination.status, 404, 'A non-Google destination must never redirect.');
 
+  const manufacturerReplacement = await smokeFetch(baseUrl + '/api/business/stands/qa-mfg-cartel/replace', {
+    method: 'POST',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ name: 'QA cartel replacement', locationDescription: 'Local test', reason: 'design_update' }),
+  });
+  assert.equal(manufacturerReplacement.status, 201, 'Manufacturer may replace a physical poster.');
+  const replacementPayload = await manufacturerReplacement.json();
+  assert.equal(replacementPayload.old.status, 'replaced');
+  assert.equal(replacementPayload.new.status, 'active');
+  assert.equal(replacementPayload.new.shortCode, 'qaMFG01', 'Replacement must keep the original public short URL.');
+  const replacementRedirect = await smokeFetch(baseUrl + '/r/qaMFG01?via=qr', { redirect: 'manual' });
+  assert.equal(replacementRedirect.status, 302, 'The original QR URL must keep redirecting after replacement.');
+  assert.equal(replacementRedirect.headers.get('location'), targetUrl);
+
   const deletionResponse = await smokeFetch(baseUrl + '/api/privacy/deletion-request', {
     method: 'POST',
     headers: sessionHeaders(deletionToken, true),
@@ -1037,7 +1051,7 @@ try {
   });
   assert.equal(platformDeletion.status, 409, 'Platform admin deletion must require manual review.');
 
-  console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics and QR/NFC redirects.');
+  console.log('Worker smoke tests passed: security headers/CSP, public legal routes, consent persistence, privacy deletion, auth, CSRF, tenant isolation, owner/staff/platform-admin permissions, reports, metrics, stable poster replacement URLs and QR/NFC redirects.');
 } finally {
   try {
     if (worker.pid) process.kill(-worker.pid, 'SIGTERM');
