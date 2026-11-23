@@ -65,8 +65,9 @@ export const ManufacturerDashboard:React.FC=()=>{
   const filteredCarteles=useMemo(()=>carteles.filter(c=>{
     const query=cartelSearch.trim().toLowerCase();
     if(!query)return true;
-    return c.name.toLowerCase().includes(query)||getShortUrlDisplay(c.shortCode).toLowerCase().includes(query);
-  }),[carteles,cartelSearch]);
+    const businessName=businesses.find(b=>b.id===c.businessId)?.name||'';
+    return c.name.toLowerCase().includes(query)||businessName.toLowerCase().includes(query)||getShortUrlDisplay(c.shortCode).toLowerCase().includes(query);
+  }),[carteles,businesses,cartelSearch]);
   const filteredBusinesses=useMemo(()=>businesses.filter(b=>{
     const matchesSearch=!search||b.name.toLowerCase().includes(search.toLowerCase())||b.contactEmail.toLowerCase().includes(search.toLowerCase());
     const matchesStatus=statusFilter==='todos'||risks.some(r=>r.business.id===b.id);
@@ -191,7 +192,7 @@ export const ManufacturerDashboard:React.FC=()=>{
         <div className="acts"><button className="btn p" type="submit" disabled={replacing}>{replacing?'Procesando...':'Confirmar reemplazo'}</button></div>
       </form></section>}
       <section className="cd manufacturer-carteles-list"><div className="hd"><h2>Carteles fabricados</h2><div className="search-control"><Search size={16}/><input aria-label="Buscar cartel" placeholder="Buscar por comercio o enlace" value={cartelSearch} onChange={e=>setCartelSearch(e.target.value)}/></div></div>
-        {filteredCarteles.map(c=>{const businessIndex=businesses.findIndex(b=>b.id===c.businessId);const avatarClass=['avatar-cyan','avatar-coral','avatar-amber','avatar-green'][Math.max(0,businessIndex)%4];const atRisk=risks.some(r=>r.business.id===c.businessId);const statusLabel=atRisk&&c.status==='active'?'En riesgo':c.status==='active'?'Activo':c.status==='inactive'?'Pausado':c.status;return <div className="row row-wrap" key={c.id}><div className={`av ${avatarClass}`}><QrCode size={18}/></div><div className="t"><b>Cartel nuevo</b><small><a href={getShortUrl(c.shortCode)} target="_blank" rel="noopener noreferrer">{getShortUrl(c.shortCode)}</a></small></div><span className={'bd '+(atRisk?'am':c.status==='active'?'ok':'mu')}>{statusLabel}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Copiar enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>})}
+        {filteredCarteles.map(c=>{const businessIndex=businesses.findIndex(b=>b.id===c.businessId);const avatarClass=['avatar-cyan','avatar-coral','avatar-amber','avatar-green'][Math.max(0,businessIndex)%4];const atRisk=risks.some(r=>r.business.id===c.businessId);const statusLabel=atRisk&&c.status==='active'?'En riesgo':c.status==='active'?'Activo':c.status==='inactive'?'Pausado':c.status==='replaced'?'Reemplazado':c.status;return <div className="row row-wrap" key={c.id}><div className={`av ${avatarClass}`}><QrCode size={18}/></div><div className="t"><b>Cartel nuevo</b><small><a href={getShortUrl(c.shortCode)} target="_blank" rel="noopener noreferrer">{getShortUrl(c.shortCode)}</a></small></div><span className={'bd '+(atRisk?'am':c.status==='active'?'ok':'mu')}>{statusLabel}</span><div className="acts"><button className="btn s" onClick={()=>copyText(getShortUrl(c.shortCode))}><Copy size={13}/> Copiar enlace</button>{canManage&&<button className="btn s" onClick={()=>{setReplaceTarget(c);setReplaceName(c.name);setReplaceLocation(c.locationDescription||'');}}><RefreshCw size={13}/> Reemplazar</button>}</div></div>})}
         {!filteredCarteles.length&&<div className="empty">{carteles.length?'No hay carteles que coincidan con la búsqueda.':'Todavía no hay carteles asociados a este fabricante.'}</div>}
       </section>
     </>}
