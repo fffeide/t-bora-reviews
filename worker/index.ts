@@ -92,6 +92,25 @@ app.use('/api/*', async (c, next) => {
 registerAuthRoutes(app);
 registerGoogleBusinessRoutes(app);
 
+app.post('/api/users/:id/onboarded', async (c) => {
+  const user = await authenticateRequest(c.req.raw, c.env);
+  if (!user) return c.json({ error: { code: 'UNAUTHENTICATED', message: 'Ingresá a tu cuenta para guardar la configuración.' } }, 401);
+  if (c.req.param('id') !== user.id) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'No podés modificar el estado de configuración de otra persona.' } }, 403);
+  }
+  await c.env.DB.prepare('UPDATE users SET has_seen_onboarding = 1 WHERE id = ?').bind(user.id).run();
+  return c.json({
+    user: {
+      id: user.id,
+      tenantId: user.tenant_id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      hasSeenOnboarding: true,
+    },
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
 // Authenticated, immediate privacy deletion: personal account identifiers are anonymized,
 // credentials/sessions are removed, and Google refresh tokens are revoked where possible.
 // Commerce records remain only where they are operational records of the business.
