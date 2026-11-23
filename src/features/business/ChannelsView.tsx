@@ -258,7 +258,7 @@ export const ChannelsView: React.FC = () => {
             </p>
 
             <div className="bg-white p-4 rounded-2xl mx-auto w-fit shadow-md">
-              <QRPreview url={getShortUrl(qrModalCartel.shortCode)} size={200} />
+              <QRPreview url={getShortUrl(qrModalCartel.shortCode)} size={200} plan={tenant?.plan==='pro'?'pro':'free'} />
             </div>
 
             <p className="text-[11px] text-white/60">
