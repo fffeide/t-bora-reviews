@@ -183,11 +183,9 @@ export const AccountView: React.FC = () => {
     if (!tenant?.id) return;
     setIsSavingMfgBrand(true);
     try {
-      const updated = await api.updateTenantBrand(tenant.id, {
-        name: mfgBrandName.trim(),
-        brandLogo: mfgBrandLogo.trim(),
-        brandColor,
-      });
+      // Identity saves must not overwrite the separately managed accent color.
+      const identityPatch = { name: mfgBrandName.trim(), brandLogo: mfgBrandLogo.trim() };
+      const updated = await api.updateTenantBrand(tenant.id, identityPatch);
       updateTenantState({
         name: updated.name,
         brandLogo: updated.brandLogo,
