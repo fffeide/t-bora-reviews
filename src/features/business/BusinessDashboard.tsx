@@ -22,6 +22,7 @@ export const BusinessDashboard: React.FC = () => {
   useEffect(()=>{if(user?.role==='business_owner'&&user.hasSeenOnboarding===false)setShowOnboarding(true);},[user?.id,user?.role,user?.hasSeenOnboarding]);
   const businessId=tenant?.type==='business'?tenant.id:'';
   const isProPlan=tenant?.plan==='pro';
+  const isBusinessOwner=user?.role==='business_owner';
   const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
   const [range,setRange]=useState<7|30>(7);
   const [reviewUrl,setReviewUrl]=useState(tenant?.reviewUrl||'');
@@ -46,7 +47,7 @@ export const BusinessDashboard: React.FC = () => {
   const googleQuery=useDataQuery<GoogleReviewsProfile>({queryFn:()=>isProPlan?api.getGoogleReviewsProfile(businessId):Promise.resolve({isConnected:false}),enabled:!!businessId});
   const alertsQuery=useDataQuery<Alert[]>({queryFn:()=>isProPlan?api.listAlerts(businessId):Promise.resolve([]),enabled:!!businessId});
   const staffQuery=useDataQuery<StaffMember[]>({queryFn:()=>isProPlan?api.listStaff(businessId):Promise.resolve([]),enabled:!!businessId});
-  const invitesQuery=useDataQuery<Array<{id:string;role:'staff';expiresAt:string;createdAt:string}>>({queryFn:()=>api.listBusinessInvites?api.listBusinessInvites():Promise.resolve([]),enabled:!!businessId&&isProPlan});
+  const invitesQuery=useDataQuery<Array<{id:string;role:'staff';expiresAt:string;createdAt:string}>>({queryFn:()=>api.listBusinessInvites?api.listBusinessInvites():Promise.resolve([]),enabled:!!businessId&&isProPlan&&isBusinessOwner});
 
   useEffect(()=>{if(businessId)void statsQuery.refetch()},[range,businessId]);
   const stats=statsQuery.data;
@@ -146,7 +147,7 @@ export const BusinessDashboard: React.FC = () => {
   };
 
   const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
-  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
+  const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&isBusinessOwner&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
 
   if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
   if(statsQuery.isLoading||cartelesQuery.isLoading)return <><div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div><BusinessOnboardingModal isOpen={showOnboarding && user?.role==='business_owner'} onClose={closeOnboarding} tenant={tenant}/></>;
@@ -174,7 +175,7 @@ export const BusinessDashboard: React.FC = () => {
       </div>
     </>}
     {tab==='resenas'&&<>
-      <section className="cd section-top"><div className="hd"><h2>Destino de tus carteles</h2><span className={'bd '+(reviewUrl||tenant?.reviewUrl?'ok':'am')}>{reviewUrl||tenant?.reviewUrl?'Configurado':'Falta configurar'}</span></div><label htmlFor="review-url">Link de tu ficha de Google Maps</label><div className="field-inline"><input className="field-grow" id="review-url" value={reviewUrl} onChange={e=>setReviewUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..."/><button className="btn p" onClick={saveReviewLink} disabled={savingLink}>{savingLink?'Guardando...':'Guardar'}</button></div><p className="hp">Si cambia tu enlace, lo actualizás acá y los carteles conservan sus códigos.</p></section>
+      <section className="cd section-top"><div className="hd"><h2>Destino de tus carteles</h2><span className={'bd '+(reviewUrl||tenant?.reviewUrl?'ok':'am')}>{reviewUrl||tenant?.reviewUrl?'Configurado':'Falta configurar'}</span></div>{isBusinessOwner?<><label htmlFor="review-url">Link de tu ficha de Google Maps</label><div className="field-inline"><input className="field-grow" id="review-url" value={reviewUrl} onChange={e=>setReviewUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..."/><button className="btn p" onClick={saveReviewLink} disabled={savingLink}>{savingLink?'Guardando...':'Guardar'}</button></div><p className="hp">Si cambia tu enlace, lo actualizás acá y los carteles conservan sus códigos.</p></>:<p className="hp">{tenant?.reviewUrl||'Todavía no hay un enlace configurado.'} · Solo el titular puede modificar este destino.</p>}</section>
       <section className="cd"><div className="hd"><h2>Perfil de Empresa en Google</h2><span className={'bd '+(google?.isConnected?'ok':'mu')}>{google?.isConnected?'Conectado':'Sin conectar'}</span></div>
         {!isProPlan?<><p className="hp">La conexión directa con Perfil de Empresa en Google está disponible en el plan Pro.</p><button className="btn p" onClick={()=>navigate('/precios')}>Ver opciones Pro <ArrowRight size={14}/></button></>:google?.isConnected?<><div className="row"><div className="t"><b>{google.businessName||tenant?.name}</b><small>{google.rating?google.rating.toFixed(1)+' estrellas · ':''}{google.reviewCount??0} reseñas registradas</small></div><span className="bd ok"><Check size={12}/> Conectado</span></div><p className="hp">Tábora consulta el promedio y la cantidad de reseñas; no almacena el texto de las opiniones.</p></>:<><p className="hp">Conectá el perfil para consultar el promedio de estrellas y la cantidad de reseñas desde Tábora.</p><button className="btn p" onClick={connectGoogle}>Conectar Google <ExternalLink size={14}/></button></>}
       </section>
@@ -213,22 +214,22 @@ export const BusinessDashboard: React.FC = () => {
       {isManufacturerAssociated?<section className="cd section-tinted-cyan"><h2>¿Necesitás otro cartel?</h2><p className="hp">{manufacturerDisplayName} te va a compartir un enlace único para vincularlo a tu comercio.</p></section>:monthlyOwnCarteles>=monthlyPosterLimit?<section className="cd section-tinted-cyan"><h2>Alcanzaste el límite mensual</h2><p className="hp">Este mes usaste tus {monthlyPosterLimit} carteles disponibles. Podés consultar las opciones para ampliar tu capacidad.</p><button className="btn s" onClick={()=>navigate('/precios')}>Ver opciones <ArrowRight size={14}/></button></section>:null}
     </>}
     {tab==='equipo'&&<section className="cd section-top">
-      <div className="hd"><h2>Tu equipo</h2><span className="bd vi">Cuenta principal</span></div>
-      <div className="row"><div className="av avatar-lavender">{(user?.name||'T').slice(0,1).toUpperCase()}</div><div className="t"><b>{user?.name||'Titular del comercio'}</b><small>{user?.email||tenant?.contactEmail} · Titular</small></div><span className="bd ok">Vos</span></div>
-      {!isProPlan?<div className="cd section-tinted-cyan"><h3>¿Trabajás con más personas?</h3><p className="hp">Podés sumar integrantes y organizar los accesos de tu comercio con las herramientas de equipo.</p><button className="btn s" onClick={()=>navigate('/precios')}>Conocer las funciones de equipo <ArrowRight size={14}/></button></div>:<>
-        <div className="hd"><h2>Personas del equipo</h2><button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={15}/> Invitar persona</button></div>
+      <div className="hd"><h2>Tu equipo</h2><span className="bd vi">{isBusinessOwner?'Cuenta principal':'Acceso de colaborador'}</span></div>
+      <div className="row"><div className="av avatar-lavender">{(user?.name||'T').slice(0,1).toUpperCase()}</div><div className="t"><b>{user?.name||'Usuario'}</b><small>{user?.email||tenant?.contactEmail} · {isBusinessOwner?'Titular':'Colaborador'}</small></div><span className="bd ok">Vos</span></div>
+      {!isProPlan&&isBusinessOwner?<div className="cd section-tinted-cyan"><h3>¿Trabajás con más personas?</h3><p className="hp">Podés sumar integrantes y organizar los accesos de tu comercio con las herramientas de equipo.</p><button className="btn s" onClick={()=>navigate('/precios')}>Conocer las funciones de equipo <ArrowRight size={14}/></button></div>:<>
+        <div className="hd"><h2>Personas del equipo</h2>{isBusinessOwner&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={15}/> Invitar persona</button>}</div>
         {staff.map(member=><div className="row" key={member.id}><div className="av avatar-lavender">{member.name.slice(0,1).toUpperCase()}</div><div className="t"><b>{member.name}</b><small>{member.role} · {member.scansThisMonth} toques este mes</small></div><span className="bd">{member.active===false?'Inactivo':'Activo'}</span></div>)}
         {!staff.length&&<div className="empty">Todavía no hay integrantes adicionales.</div>}
-        <div className="cd"><h2>Invitaciones pendientes</h2>{invites.map(invite=><div className="row" key={invite.id}><div className="t"><b>Colaborador</b><small>Vence {new Date(invite.expiresAt).toLocaleDateString('es-AR')}</small></div><button className="btn s dg" onClick={()=>revokeInvite(invite.id)}>Revocar</button></div>)}{!invites.length&&<div className="empty">No hay invitaciones pendientes.</div>}</div>
+        {isBusinessOwner&&<div className="cd"><h2>Invitaciones pendientes</h2>{invites.map(invite=><div className="row" key={invite.id}><div className="t"><b>Colaborador</b><small>Vence {new Date(invite.expiresAt).toLocaleDateString('es-AR')}</small></div><button className="btn s dg" onClick={()=>revokeInvite(invite.id)}>Revocar</button></div>)}{!invites.length&&<div className="empty">No hay invitaciones pendientes.</div>}</div>}
       </>}
     </section>}
     {tab==='cuenta'&&<><section className="cd section-top">
       <div className="hd"><h2>Datos del comercio</h2><span className="bd vi">Cuenta activa</span></div>
-      <div className="auth-field"><label htmlFor="business-name">Nombre del comercio</label><input id="business-name" value={businessName} onChange={e=>setBusinessName(e.target.value)}/></div>
+      {isBusinessOwner?<div className="auth-field"><label htmlFor="business-name">Nombre del comercio</label><input id="business-name" value={businessName} onChange={e=>setBusinessName(e.target.value)}/></div>:<div className="auth-field"><label>Nombre del comercio</label><div className="field-grow">{tenant?.name}</div><p className="hp">Solo el titular puede modificar los datos del comercio.</p></div>}
       <div className="row"><div className="t"><b>Usuario principal</b><small>{user?.name||'—'} · {user?.email||tenant?.contactEmail}</small></div></div>
       <div className="row"><div className="t"><b>Identificador del espacio</b><small className="m">{tenant?.slug||tenant?.id}</small></div></div>
       <div className="row"><div className="t"><b>Plan</b><small>{tenant?.plan||'Sin plan informado'}</small></div></div>
-      <div className="acts actions-spaced"><button className="btn p" onClick={saveAccount} disabled={savingAccount||!businessName.trim()}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>
+      {isBusinessOwner&&<div className="acts actions-spaced"><button className="btn p" onClick={saveAccount} disabled={savingAccount||!businessName.trim()}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>}
     </section>
     <section className="cd">
       <div className="hd"><h2>Sesión</h2></div>
