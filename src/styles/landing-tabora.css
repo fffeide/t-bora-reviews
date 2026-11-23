@@ -330,3 +330,12 @@
   opacity: 0; transition: opacity .25s var(--ease-soft);
 }
 @media (hover: hover) { .tb-button.tb-tilt:hover::after { opacity: 1; } }
+
+@media (max-width:760px) {
+  .tb-nav-links a.tb-nav-login { display:none !important; }
+  .tb-nav-links a.tb-nav-pricing {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:9px 13px; border:1px solid var(--line-2); border-radius:9999px;
+    color:var(--fg); font-size:12px; font-weight:600;
+  }
+}
