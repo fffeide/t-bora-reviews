@@ -243,6 +243,65 @@ try {
   }
   assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval') && !csp.includes('*'), 'CSP must not contain unsafe directives or wildcard sources.');
 
+  const initialManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(initialManufacturerIdentity.status, 200, 'Manufacturer admin must be able to load their identity.');
+  const savedManufacturerBrand = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({
+      name: 'QA Manufacturer Brand',
+      brandColor: '#123456',
+      brandLogo: 'data:image/png;base64,AA==',
+    }),
+  });
+  assert.equal(savedManufacturerBrand.status, 200, 'Manufacturer admin may save name, color and a validated logo.');
+  const savedManufacturerBrandBody = await savedManufacturerBrand.json();
+  assert.equal(savedManufacturerBrandBody.name, 'QA Manufacturer Brand');
+  assert.equal(savedManufacturerBrandBody.brandColor, '#123456');
+  assert.equal(savedManufacturerBrandBody.brandLogo, 'data:image/png;base64,AA==');
+
+  const identityOnlySave = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ name: 'QA Manufacturer Brand Updated', brandLogo: '' }),
+  });
+  assert.equal(identityOnlySave.status, 200, 'Manufacturer name/logo can be saved without sending a color.');
+  const identityOnlyBody = await identityOnlySave.json();
+  assert.equal(identityOnlyBody.brandColor, '#123456', 'Saving name/logo alone must preserve the previously saved accent color.');
+  assert.equal(identityOnlyBody.brandLogo, undefined, 'An empty logo value must clear the stored logo.');
+
+  const persistedManufacturerIdentity = await smokeFetch(baseUrl + '/api/me', {
+    headers: sessionHeaders(manufacturerToken),
+  });
+  assert.equal(persistedManufacturerIdentity.status, 200);
+  const persistedManufacturerTenant = (await persistedManufacturerIdentity.json()).tenant;
+  assert.equal(persistedManufacturerTenant.name, 'QA Manufacturer Brand Updated');
+  assert.equal(persistedManufacturerTenant.brandColor, '#123456', 'Manufacturer accent color must persist across identity reloads.');
+  assert.equal(persistedManufacturerTenant.brandLogo, undefined, 'Cleared manufacturer logo must remain cleared after reload.');
+
+  const businessBrandDenied = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(ownerToken, true),
+    body: JSON.stringify({ name: 'Cross-tenant edit' }),
+  });
+  assert.equal(businessBrandDenied.status, 403, 'A business owner cannot edit manufacturer identity.');
+
+  const manufacturerViewerBrandDenied = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerViewerToken, true),
+    body: JSON.stringify({ name: 'Viewer edit' }),
+  });
+  assert.equal(manufacturerViewerBrandDenied.status, 403, 'A manufacturer viewer cannot edit manufacturer identity.');
+
+  const invalidManufacturerLogo = await smokeFetch(baseUrl + '/api/manufacturer/brand', {
+    method: 'PATCH',
+    headers: sessionHeaders(manufacturerToken, true),
+    body: JSON.stringify({ brandLogo: 'https://example.com/logo.png' }),
+  });
+  assert.equal(invalidManufacturerLogo.status, 400, 'Manufacturer logo must be a validated PNG, JPG or WebP data URL.');
+
   const privacyPage = await smokeFetch(baseUrl + '/privacy');
   assert.equal(privacyPage.status, 200, 'The /privacy SPA route must load.');
   assert.equal(privacyPage.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
