@@ -96,7 +96,7 @@ Se ejecutaron pruebas transaccionales con usuarios y datos sintéticos; cada pru
 | Fabricante sin comercios vinculados | 0 | 0 | 1 | Correcto |
 | Fabricante con comercio A vinculado | 1 (cartel asignado) | 0 | 2 (fabricante + comercio vinculado) | Correcto |
 
-Esto confirma el aislamiento básico entre comercios y que el fabricante puede ver sus carteles vinculados sin acceder a los escaneos privados del comercio. No reemplaza todavía una batería completa de pruebas de escritura, invitaciones, staff, alertas, Google OAuth ni recorridos E2E.
+Esto confirma el aislamiento básico entre comercios y que el fabricante puede ver sus carteles vinculados sin acceder a los escaneos privados del comercio. También se ejecutó una prueba transaccional de escritura: `authenticated` no pudo elevar su membresía a `platform_admin` ni insertar escaneos; sí pudo cambiar su propio `display_name` y el titular pudo cambiar el destino de Google de su cartel. La transacción se revirtió y se verificó que no quedaron usuarios, tenants ni carteles de prueba. No reemplaza todavía pruebas de invitaciones, staff, alertas, Google OAuth ni recorridos E2E.
 
 ## Adaptador de Worker preparado (todavía inactivo)
 
