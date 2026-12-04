@@ -15,6 +15,7 @@ import {
 export interface SupabaseSessionBindings extends SupabaseBindings {
   SUPABASE_SESSION_SECRET?: string;
   COOKIE_INSECURE?: string;
+  SUPABASE_COOKIE_DOMAIN?: string;
 }
 
 export interface StoredSupabaseSession {
@@ -98,7 +99,8 @@ export async function unsealSupabaseSession(
 
 function cookieOptions(env: SupabaseSessionBindings, maxAge: number): string {
   const local = env.COOKIE_INSECURE === '1';
-  const domain = local ? '' : 'Domain=.tabora.ar; ';
+  const configuredDomain = env.SUPABASE_COOKIE_DOMAIN?.trim();
+  const domain = !local && configuredDomain && /^\\.?[a-z0-9.-]+$/i.test(configuredDomain) ? `Domain=${configuredDomain}; ` : '';
   const secure = local ? '' : 'Secure; ';
   return `${domain}Path=/; Max-Age=${maxAge}; HttpOnly; ${secure}SameSite=Lax`;
 }
