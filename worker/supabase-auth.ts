@@ -45,6 +45,7 @@ interface PendingInvitation {
   role: string;
   otp_type: 'email';
   created_user: boolean;
+  business_name?: string;
 }
 
 interface ProfileRow {
@@ -266,6 +267,7 @@ async function handleRequestCode(c: any) {
   const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
   if (invitationToken) {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const businessName = typeof body?.businessName === 'string' ? body.businessName.trim() : '';
     if (!EMAIL_RE.test(email) || email.length > 254 || name.length < 2 || name.length > 100 ||
         !/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
       return jsonError(c, 400, 'INVALID_INVITATION_DETAILS', 'Ingresá tu nombre, un correo válido y revisá el enlace.');
@@ -276,10 +278,13 @@ async function handleRequestCode(c: any) {
     const tokenHash = await digest(invitationToken);
     const invitation = await loadInvitationByHash(c.env, tokenHash);
     if (!invitation) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    const manufacturerBusinessInvite = invitation.tenant.type === 'manufacturer' && invitation.role === 'business_owner';
     const allowed = (invitation.tenant.type === 'business' && invitation.role === 'business_staff') ||
-      (invitation.tenant.type === 'manufacturer' && ['manufacturer_staff', 'manufacturer_viewer'].includes(invitation.role));
-    if (!allowed) {
-      return jsonError(c, 409, 'INVITATION_FLOW_REQUIRED', 'Esta invitación requiere el flujo de vinculación de comercios y todavía no está habilitada en el nuevo sistema.');
+      (invitation.tenant.type === 'manufacturer' && ['manufacturer_staff', 'manufacturer_viewer'].includes(invitation.role)) ||
+      manufacturerBusinessInvite;
+    if (!allowed) return jsonError(c, 409, 'INVITATION_INVALID', 'La invitación no tiene un rol válido para este espacio.');
+    if (manufacturerBusinessInvite && (businessName.length < 2 || businessName.length > 120)) {
+      return jsonError(c, 400, 'INVALID_INVITATION_DETAILS', 'Ingresá el nombre de tu comercio.');
     }
 
     const existingProfiles = await supabaseServiceRest<Array<{
@@ -287,10 +292,26 @@ async function handleRequestCode(c: any) {
     }>>(c.env, `profiles?select=id,email,email_verified_at,display_name&email=eq.${encodeURIComponent(email)}&limit=1`);
     let profile = existingProfiles[0];
     if (profile) {
-      const memberships = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
-        c.env, `memberships?select=tenant_id,role&user_id=eq.${encodeURIComponent(profile.id)}&tenant_id=eq.${encodeURIComponent(invitation.tenant_id)}&limit=1`,
-      );
-      if (memberships.length) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+      if (manufacturerBusinessInvite) {
+        const memberships = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
+          c.env, `memberships?select=tenant_id,role&user_id=eq.${encodeURIComponent(profile.id)}`,
+        );
+        const tenantIds = [...new Set(memberships.map((item) => item.tenant_id))];
+        const tenantRows = tenantIds.length ? await supabaseServiceRest<Array<{ id: string; type: string }>>(
+          c.env, `tenants?select=id,type&id=in.(${tenantIds.map(encodeURIComponent).join(',')})`,
+        ) : [];
+        const businessIds = new Set(tenantRows.filter((item) => item.type === 'business').map((item) => item.id));
+        const hasBusinessOwner = memberships.some((item) => businessIds.has(item.tenant_id) && item.role === 'business_owner');
+        const hasBusinessStaff = memberships.some((item) => businessIds.has(item.tenant_id) && item.role === 'business_staff');
+        if (hasBusinessStaff && !hasBusinessOwner) {
+          return jsonError(c, 403, 'BUSINESS_OWNER_REQUIRED', 'Aceptá el enlace desde la cuenta titular de tu comercio.');
+        }
+      } else {
+        const memberships = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
+          c.env, `memberships?select=tenant_id,role&user_id=eq.${encodeURIComponent(profile.id)}&tenant_id=eq.${encodeURIComponent(invitation.tenant_id)}&limit=1`,
+        );
+        if (memberships.length) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+      }
     }
 
     let createdUser = false;
@@ -298,7 +319,7 @@ async function handleRequestCode(c: any) {
       try {
         const created = await createSupabaseAuthUser(c.env, email, {
           full_name: name,
-          business_name: invitation.tenant.name,
+          business_name: manufacturerBusinessInvite ? businessName : invitation.tenant.name,
           activity: 'negocio',
         });
         createdUser = true;
@@ -323,6 +344,7 @@ async function handleRequestCode(c: any) {
     const pending: PendingInvitation = {
       token_hash: tokenHash, user_id: profile.id, tenant_id: invitation.tenant_id,
       role: invitation.role, otp_type: otpType, created_user: createdUser,
+      ...(manufacturerBusinessInvite ? { business_name: businessName } : {}),
     };
     await c.env.KV.put(await pendingInvitationKey(email), JSON.stringify(pending), { expirationTtl: AUTH_CODE_TTL_SECONDS });
     return c.json({ success: true, message: 'Te enviamos un código para aceptar la invitación.' }, 200, { 'Cache-Control': 'no-store' });
