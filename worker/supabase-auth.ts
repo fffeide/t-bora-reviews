@@ -719,7 +719,7 @@ async function handleListTenantInvitations(c: any, kind: 'business' | 'manufactu
 async function handleCreateManufacturerBusinessInvitation(c: any) {
   const actor = await resolveInvitationActor(c);
   if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
-  if (actor.identity.tenant.type !== 'manufacturer' || actor.identity.user.role !== 'manufacturer_admin') {
+  if (actor.identity.tenant.type !== 'manufacturer' || !['manufacturer_admin', 'manufacturer_staff'].includes(actor.identity.user.role)) {
     return jsonError(c, 403, 'FORBIDDEN', 'Solo el titular del fabricante puede crear enlaces para nuevos comercios.');
   }
   const token = makeInvitationToken();
