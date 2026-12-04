@@ -397,7 +397,8 @@ async function handleInvitationPreview(c: any) {
   if (!tenant || tenant.status !== 'active') return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
   return c.json({
     valid: true, tenantName: tenant.name, tenantType: tenant.type, role: invitation.role,
-    roleLabel: invitation.role === 'manufacturer_staff' ? 'Administrador del taller'
+    roleLabel: invitation.role === 'business_owner' && tenant.type === 'manufacturer' ? `Alta de comercio asociado a ${tenant.name}`
+      : invitation.role === 'manufacturer_staff' ? 'Administrador del taller'
       : invitation.role === 'manufacturer_viewer' ? 'Lector del taller' : 'Colaborador del comercio',
     expiresAt: invitation.expires_at,
   }, 200, { 'Cache-Control': 'no-store' });
