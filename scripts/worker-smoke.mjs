@@ -27,6 +27,7 @@ const supabaseSchema = readFileSync(new URL('../supabase/migrations/202612040147
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204020000_harden_column_permissions.sql', import.meta.url), 'utf8');
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204021500_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
 const supabaseApiExposure = readFileSync(new URL('../supabase/migrations/20261204023000_expose_reviews_data_api_schema.sql', import.meta.url), 'utf8');
+const supabaseRoleRls = readFileSync(new URL('../supabase/migrations/20261204024500_align_rls_with_product_roles.sql', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
@@ -37,6 +38,8 @@ assert.ok(supabaseSchema.includes('enable row level security') && !supabaseSchem
 assert.ok(supabaseHardening.includes('Only the business can change the Google destination') && supabaseHardening.includes('revoke all on public.google_business_connections from authenticated'), 'Supabase hardening must protect cartel ownership and Google credentials.');
 assert.ok(supabaseSecurity.includes('revoke all on function public.handle_new_auth_user()') && supabaseSecurity.includes('google_connections_server_only'), 'Supabase security migration must block direct trigger RPC and keep Google credentials server-only.');
 assert.ok(supabaseApiExposure.includes("pgrst.db_schemas = 'public, storage, graphql_public'") && !supabaseApiExposure.includes('private'), 'Only the secured public API schema should be exposed; private helpers must remain internal.');
+assert.ok(supabaseRoleRls.includes("Only the business owner can change the Google destination") && supabaseRoleRls.includes("has_tenant_role(business_id,array['business_owner'])"), 'Only business owners may create posters or change Google destinations.');
+assert.ok(supabaseRoleRls.includes('profiles_select_platform_admin') && supabaseRoleRls.includes("t.type='manufacturer'"), 'Platform admins may inspect profiles and invitation roles must match tenant type.');
 assert.ok(workerSource.includes("import type { SupabaseBindings } from './supabase'"), 'Worker bindings must accept optional Supabase configuration without enabling the migration.');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
