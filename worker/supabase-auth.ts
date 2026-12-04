@@ -27,6 +27,7 @@ import {
 
 interface SupabaseAuthEnv extends SupabaseSessionBindings {
   KV: KVNamespace;
+  APP_BASE_URL?: string;
   SUPABASE_AUTH_ENABLED?: string;
 }
 
@@ -364,7 +365,170 @@ async function handleOnboarded(c: any) {
   return c.json({ user: identity.user }, 200, { 'Cache-Control': 'no-store' });
 }
 
+
+async function resolveInvitationActor(c: any) {
+  const resolved = await resolveSupabaseSession(c.req.raw, c.env);
+  if (!resolved) return null;
+  const identity = await loadIdentity(c.env, resolved.user.id, resolved.session.activeTenantId);
+  return identity ? { resolved, identity } : null;
+}
+
+function makeInvitationToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+
+async function hashInvitationToken(token: string): Promise<string> {
+  return digest(token);
+}
+
+async function handleInvitationPreview(c: any) {
+  const token = c.req.param('token') || '';
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+  const rows = await supabaseServiceRest<any[]>(c.env,
+    `tenant_invitations?select=id,tenant_id,role,expires_at,used_at,revoked_at&token_hash=eq.${await hashInvitationToken(token)}&limit=1`);
+  const invitation = rows[0];
+  if (!invitation || invitation.used_at || invitation.revoked_at || new Date(invitation.expires_at).getTime() <= Date.now()) {
+    return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+  }
+  const tenants = await supabaseServiceRest<TenantRow[]>(c.env,
+    `tenants?select=id,name,type,status&id=eq.${encodeURIComponent(invitation.tenant_id)}&limit=1`);
+  const tenant = tenants[0];
+  if (!tenant || tenant.status !== 'active') return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+  return c.json({
+    valid: true, tenantName: tenant.name, tenantType: tenant.type, role: invitation.role,
+    roleLabel: invitation.role === 'manufacturer_staff' ? 'Administrador del taller'
+      : invitation.role === 'manufacturer_viewer' ? 'Lector del taller' : 'Colaborador del comercio',
+    expiresAt: invitation.expires_at,
+  }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleInvitationAccept(c: any) {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Ingresá para aceptar esta invitación.');
+  const token = c.req.param('token') || '';
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación no existe o venció.');
+  const result = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(c.env,
+    'rpc/accept_tenant_invitation', {
+      method: 'POST',
+      body: JSON.stringify({ p_token_hash: await hashInvitationToken(token), p_user_id: actor.resolved.user.id }),
+    });
+  const accepted = result[0];
+  if (!accepted) return jsonError(c, 409, 'INVITATION_UNAVAILABLE', 'La invitación venció, ya fue utilizada o no corresponde a tu cuenta.');
+  const identity = await loadIdentity(c.env, actor.resolved.user.id, accepted.tenant_id);
+  if (!identity || identity.activeTenantId !== accepted.tenant_id) {
+    return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
+  }
+  c.header('Set-Cookie', await setSupabaseSessionCookie(c.env, {
+    access_token: actor.resolved.session.accessToken,
+    refresh_token: actor.resolved.session.refreshToken,
+    token_type: 'bearer',
+    expires_in: Math.max(0, actor.resolved.session.expiresAt - Math.floor(Date.now() / 1000)),
+    expires_at: actor.resolved.session.expiresAt,
+    user: actor.resolved.user,
+  }, accepted.tenant_id));
+  return c.json({ ...identity, user: identity.user, tenant: identity.tenant }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleCreateTenantInvitation(c: any, kind: 'business' | 'manufacturer') {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  const role = actor.identity.user.role;
+  const tenantType = actor.identity.tenant.type;
+  const allowed = kind === 'business'
+    ? tenantType === 'business' && role === 'business_owner' ? ['business_staff'] : []
+    : tenantType === 'manufacturer' && role === 'manufacturer_admin' ? ['manufacturer_staff', 'manufacturer_viewer'] : [];
+  if (!allowed.length) return jsonError(c, 403, 'FORBIDDEN', 'No tenés permisos para administrar invitaciones de este espacio.');
+  const body = await c.req.json().catch(() => null) as any;
+  const expiresInHours = Number(body?.expiresInHours);
+  const invitationRole = kind === 'business' ? 'business_staff' : body?.role;
+  if (!allowed.includes(invitationRole) || ![0.25, 1, 24, 72, 168].includes(expiresInHours)) {
+    return jsonError(c, 400, 'INVALID_INVITATION', 'Elegí un rol y un vencimiento válidos.');
+  }
+  const token = makeInvitationToken();
+  const id = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString();
+  await supabaseServiceRest(c.env, 'tenant_invitations', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      id, tenant_id: actor.identity.activeTenantId, created_by_user_id: actor.resolved.user.id,
+      role: invitationRole, token_hash: await hashInvitationToken(token), expires_at: expiresAt,
+    }),
+  });
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\\/$/, '');
+  return c.json({
+    success: true, inviteUrl: `${baseUrl}/invitacion/${token}`, expiresAt,
+    role: invitationRole,
+  }, 201, { 'Cache-Control': 'no-store' });
+}
+
+async function handleListTenantInvitations(c: any, kind: 'business' | 'manufacturer') {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  const allowed = kind === 'business'
+    ? actor.identity.tenant.type === 'business' && actor.identity.user.role === 'business_owner'
+    : actor.identity.tenant.type === 'manufacturer' && actor.identity.user.role === 'manufacturer_admin';
+  if (!allowed) return jsonError(c, 403, 'FORBIDDEN', 'No tenés permisos para consultar estas invitaciones.');
+  const roles = kind === 'business' ? 'business_staff' : 'manufacturer_staff,manufacturer_viewer';
+  const rows = await supabaseServiceRest<any[]>(c.env,
+    `tenant_invitations?select=id,role,expires_at,created_at&tenant_id=eq.${encodeURIComponent(actor.identity.activeTenantId)}&role=in.(${roles})&used_at=is.null&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=created_at.desc&limit=50`);
+  return c.json(rows.map((row) => ({
+    id: row.id,
+    role: kind === 'business' ? 'staff' : row.role === 'manufacturer_staff' ? 'admin' : 'viewer',
+    expiresAt: row.expires_at, createdAt: row.created_at,
+  })), 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufacturer') {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  const allowed = kind === 'business'
+    ? actor.identity.tenant.type === 'business' && actor.identity.user.role === 'business_owner'
+    : actor.identity.tenant.type === 'manufacturer' && actor.identity.user.role === 'manufacturer_admin';
+  if (!allowed) return jsonError(c, 403, 'FORBIDDEN', 'No tenés permisos para revocar estas invitaciones.');
+  const id = c.req.param('id');
+  const rows = await supabaseServiceRest<any[]>(c.env,
+    `tenant_invitations?id=eq.${encodeURIComponent(id)}&tenant_id=eq.${encodeURIComponent(actor.identity.activeTenantId)}&used_at=is.null&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ revoked_at: new Date().toISOString() }),
+    });
+  if (!rows.length) return jsonError(c, 404, 'NOT_FOUND', 'La invitación no existe, venció o ya fue utilizada.');
+  return c.json({ success: true }, 200, { 'Cache-Control': 'no-store' });
+}
+
 export function registerSupabaseAuthRoutes<T extends SupabaseAuthEnv>(app: Hono<{ Bindings: T }>) {
+  app.use('/api/auth/invitations/:token', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET') return handleInvitationPreview(c);
+    if (c.req.method === 'POST' && new URL(c.req.url).pathname.endsWith('/accept')) return handleInvitationAccept(c);
+    return jsonError(c, 503, 'SUPABASE_AUTH_ROUTE_NOT_READY', 'Esta función todavía no está habilitada.');
+  });
+
+  app.use('/api/business/users/invitations', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'POST') return handleCreateTenantInvitation(c, 'business');
+    if (c.req.method === 'GET') return handleListTenantInvitations(c, 'business');
+    return next();
+  });
+  app.use('/api/business/users/invitations/:id', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'DELETE') return handleRevokeTenantInvitation(c, 'business');
+    return next();
+  });
+  app.use('/api/manufacturer/users/invitations', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'POST') return handleCreateTenantInvitation(c, 'manufacturer');
+    if (c.req.method === 'GET') return handleListTenantInvitations(c, 'manufacturer');
+    return next();
+  });
+  app.use('/api/manufacturer/users/invitations/:id', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'DELETE') return handleRevokeTenantInvitation(c, 'manufacturer');
+    return next();
+  });
+
   app.use('/api/auth/*', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     const path = new URL(c.req.url).pathname;
