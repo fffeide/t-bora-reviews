@@ -34,6 +34,7 @@ const supabaseServerOnly = readFileSync(new URL('../supabase/migrations/20261204
 const supabasePolicyMerge = readFileSync(new URL('../supabase/migrations/20261204015551_merge_profile_select_policy.sql', import.meta.url), 'utf8');
 const supabaseBootstrapMigration = readFileSync(new URL('../supabase/migrations/20261204204746_bootstrap_verified_initial_tenant.sql', import.meta.url), 'utf8');
 const supabaseInvitationsMigration = readFileSync(new URL('../supabase/migrations/20261204223905_supabase_tenant_invitations.sql', import.meta.url), 'utf8');
+const supabaseManufacturerInvitationMigration = readFileSync(new URL('../supabase/migrations/20261204230213_accept_manufacturer_business_invitation.sql', import.meta.url), 'utf8');
 const supabaseMigrationPlan = readFileSync(new URL('../docs/MIGRACION_SUPABASE.md', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
@@ -44,6 +45,8 @@ assert.ok(supabaseBootstrapMigration.includes('auth.users') && supabaseBootstrap
 assert.ok(supabaseBootstrapMigration.includes('from anon, authenticated') && supabaseBootstrapMigration.includes('to service_role'), 'Initial tenant bootstrap RPC must be executable only by the server service role.');
 assert.ok(supabaseInvitationsMigration.includes('accept_tenant_invitation') && supabaseInvitationsMigration.includes('pg_advisory_xact_lock') && supabaseInvitationsMigration.includes('used_by_user_id'), 'Invitation acceptance must be atomic, one-time and bound to the verified user.');
 assert.ok(supabaseInvitationsMigration.includes('from public, anon, authenticated') && supabaseInvitationsMigration.includes('to service_role'), 'Invitation acceptance RPC must be service-role only.');
+assert.ok(supabaseManufacturerInvitationMigration.includes('accept_manufacturer_business_invitation') && supabaseManufacturerInvitationMigration.includes('pg_advisory_xact_lock') && supabaseManufacturerInvitationMigration.includes('insert into public.cartels'), 'Manufacturer invitations must atomically link or create a business and its first cartel.');
+assert.ok(supabaseManufacturerInvitationMigration.includes('from public, anon, authenticated') && supabaseManufacturerInvitationMigration.includes('to service_role'), 'Manufacturer business invitation RPC must be service-role only.');
 assert.ok(supabaseSessionSource.includes("name: 'AES-GCM'") && supabaseSessionSource.includes('SUPABASE_SESSION_SECRET'), 'Supabase browser sessions must be authenticated and encrypted with a Worker secret.');
 assert.ok(supabaseSessionSource.includes('HttpOnly') && supabaseSessionSource.includes('SameSite=Lax') && supabaseSessionSource.includes('Secure;'), 'Supabase session cookies must be HttpOnly, SameSite=Lax and Secure outside local development.');
 assert.ok(supabaseSessionSource.includes('refreshSupabaseSession') && supabaseSessionSource.includes('getSupabaseAuthUser'), 'Supabase sessions must rotate refresh tokens and validate the user with Auth.');
@@ -56,6 +59,7 @@ assert.ok(supabaseAuthSource.includes('handleInvitationPreview') && supabaseAuth
 assert.ok(supabaseAuthSource.includes('pendingInvitationKey') && supabaseAuthSource.includes('invitation-code') && supabaseAuthSource.includes('INVITATION_CHALLENGE_MISSING'), 'Email-first team invitations must keep a short-lived, email-bound challenge in KV.');
 assert.ok(supabaseAuthSource.includes('pendingInvite.otp_type') && supabaseAuthSource.includes('pendingInvite.user_id') && supabaseAuthSource.includes('rpc/accept_tenant_invitation'), 'Invitation OTP must verify the intended Auth user before atomically consuming the invitation.');
 assert.ok(supabaseAuthSource.includes('created_user') && supabaseAuthSource.includes('deleteSupabaseAuthUser'), 'A newly created unverified Auth user must be cleaned up if invitation email delivery fails.');
+assert.ok(supabaseAuthSource.includes('handleCreateManufacturerBusinessInvitation') && supabaseAuthSource.includes('handleAcceptManufacturerBusinessInvitation') && supabaseAuthSource.includes('accept_manufacturer_business_invitation'), 'Manufacturer business invitations must create a link and atomically add the first poster for a verified business owner.');
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
 assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
 
