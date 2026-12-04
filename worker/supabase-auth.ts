@@ -38,6 +38,15 @@ interface PendingSignup {
   phone?: string;
 }
 
+interface PendingInvitation {
+  token_hash: string;
+  user_id: string;
+  tenant_id: string;
+  role: string;
+  otp_type: 'signup' | 'email';
+  created_user: boolean;
+}
+
 interface ProfileRow {
   id: string;
   email: string;
@@ -97,6 +106,24 @@ async function rateAllowed(env: SupabaseAuthEnv, email: string, action: string, 
 
 async function pendingSignupKey(email: string): Promise<string> {
   return `supabase-auth:signup:${await digest(email)}`;
+}
+
+async function pendingInvitationKey(email: string): Promise<string> {
+  return `supabase-auth:invitation:${await digest(email)}`;
+}
+
+async function loadInvitationByHash(env: SupabaseBindings, tokenHash: string) {
+  const rows = await supabaseServiceRest<Array<{
+    id: string; tenant_id: string; role: string; expires_at: string; used_at: string | null; revoked_at: string | null;
+  }>>(env, `tenant_invitations?select=id,tenant_id,role,expires_at,used_at,revoked_at&token_hash=eq.${tokenHash}&limit=1`);
+  const invitation = rows[0];
+  if (!invitation || invitation.used_at || invitation.revoked_at || new Date(invitation.expires_at).getTime() <= Date.now()) return null;
+  const tenants = await supabaseServiceRest<Array<{ id: string; name: string; type: string; status: string }>>(
+    env, `tenants?select=id,name,type,status&id=eq.${encodeURIComponent(invitation.tenant_id)}&limit=1`,
+  );
+  const tenant = tenants[0];
+  if (!tenant || tenant.status !== 'active') return null;
+  return { ...invitation, tenant };
 }
 
 function asPendingSignup(value: unknown): PendingSignup | null {
@@ -236,6 +263,71 @@ async function handleRegister(c: any) {
 async function handleRequestCode(c: any) {
   const body = await c.req.json().catch(() => null) as any;
   const email = normalizeEmail(body?.email);
+  const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+  if (invitationToken) {
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (!EMAIL_RE.test(email) || email.length > 254 || name.length < 2 || name.length > 100 ||
+        !/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+      return jsonError(c, 400, 'INVALID_INVITATION_DETAILS', 'Ingresá tu nombre, un correo válido y revisá el enlace.');
+    }
+    if (!await rateAllowed(c.env, email, 'invitation-code')) {
+      return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+    }
+    const tokenHash = await digest(invitationToken);
+    const invitation = await loadInvitationByHash(c.env, tokenHash);
+    if (!invitation) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+    const allowed = (invitation.tenant.type === 'business' && invitation.role === 'business_staff') ||
+      (invitation.tenant.type === 'manufacturer' && ['manufacturer_staff', 'manufacturer_viewer'].includes(invitation.role));
+    if (!allowed) {
+      return jsonError(c, 409, 'INVITATION_FLOW_REQUIRED', 'Esta invitación requiere el flujo de vinculación de comercios y todavía no está habilitada en el nuevo sistema.');
+    }
+
+    const existingProfiles = await supabaseServiceRest<Array<{
+      id: string; email: string; email_verified_at: string | null; display_name: string;
+    }>>(c.env, `profiles?select=id,email,email_verified_at,display_name&email=eq.${encodeURIComponent(email)}&limit=1`);
+    let profile = existingProfiles[0];
+    if (profile) {
+      const memberships = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
+        c.env, `memberships?select=tenant_id,role&user_id=eq.${encodeURIComponent(profile.id)}&tenant_id=eq.${encodeURIComponent(invitation.tenant_id)}&limit=1`,
+      );
+      if (memberships.length) return jsonError(c, 409, 'ALREADY_MEMBER', 'Esta cuenta ya tiene acceso a ese espacio.');
+    }
+
+    let createdUser = false;
+    if (!profile) {
+      try {
+        const created = await createSupabaseAuthUser(c.env, email, {
+          full_name: name,
+          business_name: invitation.tenant.name,
+          activity: 'negocio',
+        });
+        createdUser = true;
+        profile = { id: created.id, email, email_verified_at: null, display_name: name };
+      } catch (error) {
+        if (!(error instanceof SupabaseRequestError) || error.status !== 422) throw error;
+        const retry = await supabaseServiceRest<Array<{
+          id: string; email: string; email_verified_at: string | null; display_name: string;
+        }>>(c.env, `profiles?select=id,email,email_verified_at,display_name&email=eq.${encodeURIComponent(email)}&limit=1`);
+        profile = retry[0];
+        if (!profile) return jsonError(c, 409, 'ACCOUNT_RETRY_REQUIRED', 'Esta cuenta ya existe. Volvé a ingresar con tu correo para continuar.');
+      }
+    }
+
+    const otpType = profile.email_verified_at ? 'email' : 'signup';
+    try {
+      await requestSupabaseEmailOtp(c.env, email, false);
+    } catch {
+      if (createdUser) await deleteSupabaseAuthUser(c.env, profile.id).catch(() => undefined);
+      return jsonError(c, 503, 'EMAIL_UNAVAILABLE', 'No pudimos enviar el código. Intentá más tarde.');
+    }
+    const pending: PendingInvitation = {
+      token_hash: tokenHash, user_id: profile.id, tenant_id: invitation.tenant_id,
+      role: invitation.role, otp_type: otpType, created_user: createdUser,
+    };
+    await c.env.KV.put(await pendingInvitationKey(email), JSON.stringify(pending), { expirationTtl: AUTH_CODE_TTL_SECONDS });
+    return c.json({ success: true, message: 'Te enviamos un código para aceptar la invitación.' }, 200, { 'Cache-Control': 'no-store' });
+  }
+
   if (!EMAIL_RE.test(email) || email.length > 254) {
     return c.json({ success: true, message: 'Si el correo corresponde a una cuenta, te enviaremos un código.' }, 200, { 'Cache-Control': 'no-store' });
   }
@@ -248,7 +340,6 @@ async function handleRequestCode(c: any) {
   try {
     await requestSupabaseEmailOtp(c.env, email, false);
   } catch (error) {
-    // Do not reveal whether an email is registered.
     if (!(error instanceof SupabaseRequestError)) throw error;
   }
   return c.json({
@@ -267,6 +358,52 @@ async function handleVerifyCode(c: any) {
   }
   if (!await rateAllowed(c.env, email, 'verify-code', 8)) {
     return jsonError(c, 429, 'RATE_LIMITED', 'Demasiados intentos. Esperá 15 minutos y volvé a probar.');
+  }
+
+  const invitationToken = typeof body?.invitationToken === 'string' ? body.invitationToken.trim() : '';
+  if (invitationToken) {
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(invitationToken)) {
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    const inviteKey = await pendingInvitationKey(email);
+    const pendingInvite = await c.env.KV.get<PendingInvitation>(inviteKey, 'json');
+    const tokenHash = await digest(invitationToken);
+    if (!pendingInvite || pendingInvite.token_hash !== tokenHash) {
+      return jsonError(c, 400, 'INVITATION_CHALLENGE_MISSING', 'Pedí un código nuevo desde el enlace de invitación.');
+    }
+    const invitation = await loadInvitationByHash(c.env, tokenHash);
+    if (!invitation || invitation.tenant_id !== pendingInvite.tenant_id || invitation.role !== pendingInvite.role) {
+      await c.env.KV.delete(inviteKey);
+      return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación ya fue utilizada, venció o fue revocada.');
+    }
+    let invitationSession;
+    try {
+      invitationSession = await verifySupabaseEmailOtp(c.env, email, code, pendingInvite.otp_type);
+    } catch {
+      return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
+    }
+    if (invitationSession.user.id !== pendingInvite.user_id) {
+      await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
+      return jsonError(c, 403, 'INVITATION_ACCOUNT_MISMATCH', 'El código no corresponde a la cuenta que recibió esta invitación.');
+    }
+    const accepted = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
+      c.env, 'rpc/accept_tenant_invitation', {
+        method: 'POST',
+        body: JSON.stringify({ p_token_hash: tokenHash, p_user_id: invitationSession.user.id }),
+      },
+    );
+    if (!accepted[0] || accepted[0].tenant_id !== pendingInvite.tenant_id) {
+      await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
+      return jsonError(c, 409, 'INVITATION_UNAVAILABLE', 'La invitación venció, ya fue utilizada o no corresponde a esta cuenta.');
+    }
+    const identity = await loadIdentity(c.env, invitationSession.user.id, accepted[0].tenant_id);
+    if (!identity) {
+      await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
+      return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
+    }
+    await c.env.KV.delete(inviteKey);
+    c.header('Set-Cookie', await setSupabaseSessionCookie(c.env, invitationSession, identity.activeTenantId));
+    return c.json({ user: identity.user, tenant: identity.tenant }, 200, { 'Cache-Control': 'no-store' });
   }
 
   const key = await pendingSignupKey(email);
