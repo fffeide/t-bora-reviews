@@ -715,6 +715,31 @@ async function handleListTenantInvitations(c: any, kind: 'business' | 'manufactu
   })), 200, { 'Cache-Control': 'no-store' });
 }
 
+async function handleCreateManufacturerBusinessInvitation(c: any) {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  if (actor.identity.tenant.type !== 'manufacturer' || actor.identity.user.role !== 'manufacturer_admin') {
+    return jsonError(c, 403, 'FORBIDDEN', 'Solo el titular del fabricante puede crear enlaces para nuevos comercios.');
+  }
+  const token = makeInvitationToken();
+  const invitationId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  await supabaseServiceRest(c.env, 'tenant_invitations', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      id: invitationId, tenant_id: actor.identity.activeTenantId,
+      created_by_user_id: actor.resolved.user.id, role: 'business_owner',
+      token_hash: await hashInvitationToken(token), expires_at: expiresAt,
+    }),
+  });
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
+  return c.json({
+    success: true, invitationId, inviteUrl: `${baseUrl}/invitacion/${token}`,
+    expiresAt, role: 'business_owner',
+  }, 201, { 'Cache-Control': 'no-store' });
+}
+
 async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufacturer') {
   const actor = await resolveInvitationActor(c);
   if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
@@ -734,6 +759,11 @@ async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufact
 }
 
 export function registerSupabaseAuthRoutes<T extends SupabaseAuthEnv>(app: Hono<{ Bindings: T }>) {
+  app.use('/api/manufacturer/business-invitations', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'POST') return handleCreateManufacturerBusinessInvitation(c);
+    return jsonError(c, 503, 'SUPABASE_AUTH_ROUTE_NOT_READY', 'Esta función todavía no está habilitada.');
+  });
   app.use('/api/manufacturer/business-invitations/*', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'POST' && new URL(c.req.url).pathname.endsWith('/accept')) {
