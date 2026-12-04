@@ -33,6 +33,7 @@ const supabaseRoleRls = readFileSync(new URL('../supabase/migrations/20261204015
 const supabaseServerOnly = readFileSync(new URL('../supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql', import.meta.url), 'utf8');
 const supabasePolicyMerge = readFileSync(new URL('../supabase/migrations/20261204015551_merge_profile_select_policy.sql', import.meta.url), 'utf8');
 const supabaseBootstrapMigration = readFileSync(new URL('../supabase/migrations/20261204204746_bootstrap_verified_initial_tenant.sql', import.meta.url), 'utf8');
+const supabaseInvitationsMigration = readFileSync(new URL('../supabase/migrations/20261204213000_supabase_tenant_invitations.sql', import.meta.url), 'utf8');
 const supabaseMigrationPlan = readFileSync(new URL('../docs/MIGRACION_SUPABASE.md', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
@@ -41,6 +42,8 @@ assert.ok(supabaseSource.includes('requestSupabaseEmailOtp') && supabaseSource.i
 assert.ok(supabaseSource.includes('auth/v1/admin/users') && supabaseSource.includes('bootstrap_initial_tenant'), 'New registrations must create Auth users server-side and bootstrap their first tenant through the transactional RPC.');
 assert.ok(supabaseBootstrapMigration.includes('auth.users') && supabaseBootstrapMigration.includes('email_confirmed_at') && supabaseBootstrapMigration.includes('pg_advisory_xact_lock'), 'Initial tenant bootstrap must require a verified Auth user and serialize retries.');
 assert.ok(supabaseBootstrapMigration.includes('from anon, authenticated') && supabaseBootstrapMigration.includes('to service_role'), 'Initial tenant bootstrap RPC must be executable only by the server service role.');
+assert.ok(supabaseInvitationsMigration.includes('accept_tenant_invitation') && supabaseInvitationsMigration.includes('pg_advisory_xact_lock') && supabaseInvitationsMigration.includes('used_by_user_id'), 'Invitation acceptance must be atomic, one-time and bound to the verified user.');
+assert.ok(supabaseInvitationsMigration.includes('from public, anon, authenticated') && supabaseInvitationsMigration.includes('to service_role'), 'Invitation acceptance RPC must be service-role only.');
 assert.ok(supabaseSessionSource.includes("name: 'AES-GCM'") && supabaseSessionSource.includes('SUPABASE_SESSION_SECRET'), 'Supabase browser sessions must be authenticated and encrypted with a Worker secret.');
 assert.ok(supabaseSessionSource.includes('HttpOnly') && supabaseSessionSource.includes('SameSite=Lax') && supabaseSessionSource.includes('Secure;'), 'Supabase session cookies must be HttpOnly, SameSite=Lax and Secure outside local development.');
 assert.ok(supabaseSessionSource.includes('refreshSupabaseSession') && supabaseSessionSource.includes('getSupabaseAuthUser'), 'Supabase sessions must rotate refresh tokens and validate the user with Auth.');
@@ -49,6 +52,7 @@ assert.ok(supabaseAuthSource.includes('createSupabaseAuthUser') && supabaseAuthS
 assert.ok(supabaseAuthSource.includes("pending ? 'signup' : 'email'") && supabaseAuthSource.includes('bootstrapSupabaseInitialTenant'), 'Registration OTP must verify as signup and create the initial tenant only after verification.');
 assert.ok(supabaseAuthSource.includes('resolveSupabaseSession') && supabaseAuthSource.includes('signOutSupabaseSession'), 'Supabase /me and logout must validate and revoke the encrypted session.');
 assert.ok(supabaseAuthSource.includes("/api/auth/active-tenant") && supabaseAuthSource.includes("/api/auth/tenants"), "The Supabase auth surface must support listing and switching a user workspaces.");
+assert.ok(supabaseAuthSource.includes('handleInvitationPreview') && supabaseAuthSource.includes('handleInvitationAccept') && supabaseAuthSource.includes('handleCreateTenantInvitation'), 'Invitation preview, acceptance and management must use the Supabase server adapter.');
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
 assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
 
