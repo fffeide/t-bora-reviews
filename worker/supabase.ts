@@ -179,6 +179,19 @@ export async function refreshSupabaseSession(
   return jsonOrThrow<SupabaseAuthSession>(response);
 }
 
+/** Revoke the current Supabase session server-side. */
+export async function signOutSupabaseSession(env: SupabaseBindings, accessToken: string): Promise<void> {
+  const response = await request(env, 'anon', 'auth/v1/logout', { method: 'POST' }, accessToken);
+  await jsonOrThrow<unknown>(response);
+}
+
+/** Delete an unverified account when the first OTP email could not be sent. */
+export async function deleteSupabaseAuthUser(env: SupabaseBindings, userId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new Error('INVALID_AUTH_USER_ID');
+  const response = await request(env, 'service', `auth/v1/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  await jsonOrThrow<unknown>(response);
+}
+
 /** Resolve and validate a user's access token against Supabase Auth. */
 export async function getSupabaseAuthUser(
   env: SupabaseBindings,
