@@ -1,32 +1,36 @@
 # Plan de migración — Tábora Reviews a Supabase
 
-**Estado:** base de staging creada; aplicación y datos de producción todavía no migrados.  
+**Estado:** base nueva vacía; se aprobó reiniciar Reviews sin importar datos de D1.  
 **Proyecto:** `tabora-reviews` · `nufzevuflnunipemqwbo`  
 **Región:** São Paulo (`sa-east-1`) · PostgreSQL 17  
 **Repositorio:** `fffeide/t-bora-reviews`
 
 ## Objetivo
 
-Mover gradualmente la persistencia y autenticación de Tábora Reviews desde Cloudflare D1 hacia Supabase, sin interrumpir los carteles físicos, las URLs cortas ni el servicio de redirección.
+Construir Tábora Reviews sobre Supabase desde cero. No se migran usuarios, comercios, carteles, escaneos, invitaciones, sesiones ni ningún otro dato de D1. La aplicación nueva comienza con la base vacía y el alta de cuentas desde cero.
 
 ## Arquitectura objetivo
 
 - **Supabase PostgreSQL:** fuente de verdad para usuarios, organizaciones, membresías, carteles, escaneos, equipos, invitaciones, métricas y auditoría.
 - **Supabase Auth:** OTP por email y sesiones. Resend será el SMTP transaccional.
 - **Cloudflare Worker:** se conserva inicialmente como API/edge adapter y como redirección pública de `r.tabora.ar`. No se cambian los códigos cortos ni DNS en esta fase.
-- **D1:** permanece intacta como fuente de producción y respaldo hasta completar reconciliación, pruebas E2E y un corte controlado.
+- **D1:** queda como sistema anterior, sin importar sus datos. No se modifica ni elimina durante el desarrollo. La transición de tráfico se hará únicamente después de validar la aplicación nueva.
 - **Google Business Profile:** OAuth y refresh tokens permanecen exclusivamente en operaciones server-side; nunca se exponen al cliente.
 
 ## Decisiones de modelado
 
-- Los IDs históricos de `tenants`, `cartels`, `scans` y `business_staff` se conservan como `text`; los códigos cortos no se regeneran.
-- Las identidades nuevas usan UUID de Supabase Auth. `profiles.legacy_user_id` vincula cada usuario histórico de D1 con su UUID nuevo; no se asume que los IDs antiguos puedan importarse directamente en Auth.
+- Los IDs de negocio se generan nuevos en Supabase. No se preservan IDs ni códigos cortos de D1, porque no se importan carteles ni organizaciones.
+- Las identidades nuevas usan UUID de Supabase Auth. No se vinculan con usuarios antiguos ni se utiliza `profiles.legacy_user_id` para importar cuentas.
 - Las membresías son por usuario + tenant, permitiendo varios espacios de trabajo por cuenta.
 - El esquema incluye solo Reviews. No se crean `marketplace_listings`, `wholesale_orders` ni tablas de Mercado Tábora.
 - Los desafíos OTP, sesiones, magic links y rate limits propios de D1 no se copian como tablas de negocio: se reemplazan gradualmente por Supabase Auth y controles de abuso en el Worker/KV.
-- La migración de usuarios debe preservar correo verificado, nombre, estado, onboarding y memberships; la estrategia de invitación/reautenticación se definirá antes de mover cuentas reales.
+- Cada cuenta se registra y verifica de nuevo con Supabase Auth. Los roles y espacios de trabajo se crean desde el alta nueva o desde herramientas internas autorizadas.
 
-## Correspondencia principal
+## Correspondencia histórica (referencia técnica; no implica importación)
+
+La siguiente tabla solo sirve para trasladar la lógica del código y comprender el esquema anterior. **No se copiarán filas de ninguna de estas tablas.**
+
+
 
 | D1 actual | Supabase |
 |---|---|
@@ -133,13 +137,15 @@ El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supab
 - Usar contexto JWT del usuario y RLS para operaciones de usuario; para operaciones privilegiadas, validar rol y tenant en servidor antes de usar service role.
 - Migrar endpoints por dominio, no reemplazar todo el Worker de una vez.
 
-### 4. Datos y pruebas
-- Cargar primero un snapshot anonimizado de staging.
-- Migrar tenants, perfiles, memberships, carteles, staff, scans, invitaciones, alertas y configuración.
-- Comparar conteos, IDs, short codes, ownership, destinos, lineage y métricas.
-- Probar aislamiento: comercio A no accede a B; fabricante no ve analítica privada; staff no puede cambiar el destino/propiedad; administración no suplanta usuarios.
-- Probar redirección QR/NFC con los mismos códigos y URL final.
-- La política de edición de fabricantes durante las primeras 24 horas se conserva porque está aprobada en el PRD; el trigger `guard_cartel_update` ya impide cambiar IDs, tenant/comercio, fabricante, código corto y fecha de creación, y reserva el cambio de destino Google al comercio.
+### 4. Arranque limpio y pruebas
+- Confirmar que las 14 tablas de Supabase estén vacías antes del primer registro real.
+- Crear una cuenta nueva desde el flujo público de Supabase Auth; no crear usuarios importados ni copiar credenciales.
+- Crear desde cero el primer tenant y su membership después de verificar el OTP.
+- Probar registro, OTP, login, refresh, logout, recuperación y alta de espacios de trabajo.
+- Probar carteles nuevos, generación de códigos nuevos, redirección QR/NFC y cambio de destino.
+- Probar invitaciones nuevas, vencimiento, revocación, roles y aislamiento multi-tenant.
+- Probar Google OAuth desde cero. No copiar conexiones ni refresh tokens antiguos.
+- No mostrar datos demo, registros ficticios ni referencias a carteles antiguos.
 
 ### 5. Corte
 - Definir ventana y congelamiento de escrituras.
@@ -151,3 +157,15 @@ El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supab
 ## Límites de esta fase
 
 No se importaron usuarios ni datos de producción. No se cambiaron variables del Worker, frontend, DNS, OAuth en producción ni el destino de ningún cartel. No se ejecutó `db push` ni se desplegó el Worker. El proyecto Supabase está preparado como staging de esquema, no como reemplazo productivo todavía.
+
+
+## Decisión de producto — 2026-12-04: reinicio limpio
+
+El usuario confirmó expresamente que **no quiere migrar datos**. La implementación nueva debe tratar Supabase como una plataforma vacía. Esto reemplaza los apartados anteriores que proponían snapshot, export, checksum, importación, reconciliación de filas o asociación de usuarios históricos.
+
+- No importar ningún registro de D1, ni siquiera los registros que pertenezcan al usuario.
+- No crear usuarios Auth a partir de usuarios D1.
+- No conservar carteles, short codes, escaneos, invitaciones, membresías, alertas, perfiles, conexiones Google ni sesiones antiguas.
+- Los datos de D1 permanecen intactos mientras se desarrolla y valida la versión nueva; no se borran como parte de esta decisión.
+- La cuenta inicial se crea con el registro normal de Supabase Auth. Los datos nuevos empiezan desde cero.
+- La app no se considera migrada hasta que todos los endpoints de negocio dejen de depender de D1 y las pruebas limpias pasen.

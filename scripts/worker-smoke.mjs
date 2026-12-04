@@ -30,10 +30,12 @@ const supabaseApiExposure = readFileSync(new URL('../supabase/migrations/2026120
 const supabaseRoleRls = readFileSync(new URL('../supabase/migrations/20261204015515_align_rls_with_product_roles.sql', import.meta.url), 'utf8');
 const supabaseServerOnly = readFileSync(new URL('../supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql', import.meta.url), 'utf8');
 const supabasePolicyMerge = readFileSync(new URL('../supabase/migrations/20261204015551_merge_profile_select_policy.sql', import.meta.url), 'utf8');
+const supabaseMigrationPlan = readFileSync(new URL('../docs/MIGRACION_SUPABASE.md', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.ok(supabaseSource.includes('requestSupabaseEmailOtp') && supabaseSource.includes('verifySupabaseEmailOtp') && supabaseSource.includes('refreshSupabaseSession'), 'Supabase adapter must cover OTP request, verification and refresh.');
+assert.ok(supabaseMigrationPlan.includes('no quiere migrar datos') && supabaseMigrationPlan.includes('No importar ningún registro de D1'), 'The approved Supabase rollout must start empty and never import D1 rows.');
 assert.ok(supabaseSource.includes('supabaseUserRest') && supabaseSource.includes('accessToken'), 'User-scoped PostgREST requests must forward the Supabase access token for RLS.');
 assert.ok(supabaseSource.includes('SUPABASE_SERVICE_ROLE_KEY') && supabaseSource.includes('supabaseServiceRest'), 'Service-role access must remain a server-only Worker binding.');
 assert.ok(supabaseSchema.includes('enable row level security') && !supabaseSchema.includes('create table public.marketplace_listings'), 'Supabase baseline must enable RLS and exclude the legacy marketplace.');
