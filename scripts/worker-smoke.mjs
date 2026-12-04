@@ -25,6 +25,7 @@ const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), '
 const supabaseSource = readFileSync(new URL('../worker/supabase.ts', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204020000_harden_column_permissions.sql', import.meta.url), 'utf8');
+const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204021500_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
@@ -33,6 +34,7 @@ assert.ok(supabaseSource.includes('supabaseUserRest') && supabaseSource.includes
 assert.ok(supabaseSource.includes('SUPABASE_SERVICE_ROLE_KEY') && supabaseSource.includes('supabaseServiceRest'), 'Service-role access must remain a server-only Worker binding.');
 assert.ok(supabaseSchema.includes('enable row level security') && !supabaseSchema.includes('create table public.marketplace_listings'), 'Supabase baseline must enable RLS and exclude the legacy marketplace.');
 assert.ok(supabaseHardening.includes('Only the business can change the Google destination') && supabaseHardening.includes('revoke all on public.google_business_connections from authenticated'), 'Supabase hardening must protect cartel ownership and Google credentials.');
+assert.ok(supabaseSecurity.includes('revoke all on function public.handle_new_auth_user()') && supabaseSecurity.includes('google_connections_server_only'), 'Supabase security migration must block direct trigger RPC and keep Google credentials server-only.');
 assert.ok(workerSource.includes("import type { SupabaseBindings } from './supabase'"), 'Worker bindings must accept optional Supabase configuration without enabling the migration.');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
