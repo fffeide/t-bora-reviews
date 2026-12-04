@@ -53,6 +53,9 @@ assert.ok(supabaseAuthSource.includes("pending ? 'signup' : 'email'") && supabas
 assert.ok(supabaseAuthSource.includes('resolveSupabaseSession') && supabaseAuthSource.includes('signOutSupabaseSession'), 'Supabase /me and logout must validate and revoke the encrypted session.');
 assert.ok(supabaseAuthSource.includes("/api/auth/active-tenant") && supabaseAuthSource.includes("/api/auth/tenants"), "The Supabase auth surface must support listing and switching a user workspaces.");
 assert.ok(supabaseAuthSource.includes('handleInvitationPreview') && supabaseAuthSource.includes('handleInvitationAccept') && supabaseAuthSource.includes('handleCreateTenantInvitation'), 'Invitation preview, acceptance and management must use the Supabase server adapter.');
+assert.ok(supabaseAuthSource.includes('pendingInvitationKey') && supabaseAuthSource.includes('invitation-code') && supabaseAuthSource.includes('INVITATION_CHALLENGE_MISSING'), 'Email-first team invitations must keep a short-lived, email-bound challenge in KV.');
+assert.ok(supabaseAuthSource.includes('pendingInvite.otp_type') && supabaseAuthSource.includes('pendingInvite.user_id') && supabaseAuthSource.includes('rpc/accept_tenant_invitation'), 'Invitation OTP must verify the intended Auth user before atomically consuming the invitation.');
+assert.ok(supabaseAuthSource.includes('created_user') && supabaseAuthSource.includes('deleteSupabaseAuthUser'), 'A newly created unverified Auth user must be cleaned up if invitation email delivery fails.');
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
 assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
 
