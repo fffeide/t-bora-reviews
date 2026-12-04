@@ -85,6 +85,14 @@ Validación posterior:
 - `business_alerts` permite al cliente solo lectura y marcar `read_at`; las altas quedan en servidor.
 - Supabase Security Advisor: sin hallazgos de seguridad ni warnings de performance; quedan avisos informativos de índices sin uso porque el staging todavía no tiene datos.
 
+## Adaptador de Worker preparado (todavía inactivo)
+
+- Se agregó `worker/supabase.ts` con llamadas server-side para OTP, verificación, refresh, validación de usuario y PostgREST.
+- El adaptador distingue las llamadas con access token de usuario (sujetas a RLS) de las llamadas service-role (solo servidor).
+- `worker/index.ts` acepta bindings Supabase opcionales, pero ninguna ruta de producción usa todavía el adaptador.
+- Se agregaron comprobaciones estáticas al smoke test para el adaptador y las migraciones.
+- No se configuraron secretos ni se habilitó un proveedor de autenticación nuevo; el login D1 sigue siendo el único flujo activo.
+
 ## Etapas pendientes
 
 La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL está versionado en `supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql`. Se verificaron los grants efectivos después de aplicarla; la base continúa vacía.
