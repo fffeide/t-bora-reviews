@@ -615,6 +615,56 @@ async function handleInvitationAccept(c: any) {
   return c.json({ ...identity, user: identity.user, tenant: identity.tenant }, 200, { 'Cache-Control': 'no-store' });
 }
 
+async function handleAcceptManufacturerBusinessInvitation(c: any) {
+  const actor = await resolveInvitationActor(c);
+  if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  if (actor.identity.tenant.type !== 'business' || actor.identity.user.role !== 'business_owner') {
+    return jsonError(c, 403, 'BUSINESS_OWNER_REQUIRED', 'Aceptá el enlace desde la cuenta titular de tu comercio.');
+  }
+  const parts = new URL(c.req.url).pathname.split('/').filter(Boolean);
+  const token = parts[parts.length - 1] === 'accept' ? parts[parts.length - 2] || '' : '';
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+    return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
+  }
+  const linked = await supabaseServiceRest<Array<{
+    tenant_id: string; cartel_id: string; short_code: string; manufacturer_name: string;
+  }>>(c.env, 'rpc/accept_manufacturer_business_invitation', {
+    method: 'POST',
+    body: JSON.stringify({ p_token_hash: await digest(token), p_user_id: actor.resolved.user.id, p_business_name: null }),
+  });
+  const result = linked[0];
+  if (!result) return jsonError(c, 409, 'BUSINESS_ALREADY_LINKED', 'No pudimos vincular este comercio. Puede que ya pertenezca a otro fabricante o que el enlace haya vencido.');
+  const identity = await loadIdentity(c.env, actor.resolved.user.id, result.tenant_id);
+  if (!identity) return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar el acceso al comercio.');
+  const rows = await supabaseServiceRest<Array<{
+    id: string; tenant_id: string; business_id: string; manufacturer_id: string | null;
+    short_code: string; name: string; location_description: string | null; target_url: string;
+    status: string; nfc_enabled: boolean; qr_enabled: boolean; created_at: string;
+  }>>(c.env, `cartels?select=id,tenant_id,business_id,manufacturer_id,short_code,name,location_description,target_url,status,nfc_enabled,qr_enabled,created_at&id=eq.${encodeURIComponent(result.cartel_id)}&limit=1`);
+  const row = rows[0];
+  if (!row) return jsonError(c, 500, 'CARTEL_NOT_FOUND', 'El cartel se creó, pero no pudimos recuperar sus datos.');
+  c.header('Set-Cookie', await setSupabaseSessionCookie(c.env, {
+    access_token: actor.resolved.session.accessToken,
+    refresh_token: actor.resolved.session.refreshToken,
+    token_type: 'bearer',
+    expires_in: Math.max(0, actor.resolved.session.expiresAt - Math.floor(Date.now() / 1000)),
+    expires_at: actor.resolved.session.expiresAt,
+    user: actor.resolved.user,
+  }, result.tenant_id));
+  return c.json({
+    success: true,
+    manufacturerName: result.manufacturer_name,
+    user: identity.user,
+    tenant: identity.tenant,
+    cartel: {
+      id: row.id, tenantId: row.tenant_id, businessId: row.business_id, manufacturerId: row.manufacturer_id || undefined,
+      shortCode: row.short_code, name: row.name, locationDescription: row.location_description || '',
+      targetUrl: row.target_url, status: row.status, nfcEnabled: row.nfc_enabled, qrEnabled: row.qr_enabled,
+      createdAt: row.created_at,
+    },
+  }, 200, { 'Cache-Control': 'no-store' });
+}
+
 async function handleCreateTenantInvitation(c: any, kind: 'business' | 'manufacturer') {
   const actor = await resolveInvitationActor(c);
   if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
@@ -684,6 +734,14 @@ async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufact
 }
 
 export function registerSupabaseAuthRoutes<T extends SupabaseAuthEnv>(app: Hono<{ Bindings: T }>) {
+  app.use('/api/manufacturer/business-invitations/*', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'POST' && new URL(c.req.url).pathname.endsWith('/accept')) {
+      return handleAcceptManufacturerBusinessInvitation(c);
+    }
+    return jsonError(c, 503, 'SUPABASE_AUTH_ROUTE_NOT_READY', 'Esta función todavía no está habilitada.');
+  });
+
   app.use('/api/auth/invitations/*', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'GET') return handleInvitationPreview(c);
