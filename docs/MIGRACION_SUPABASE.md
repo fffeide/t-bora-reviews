@@ -67,6 +67,7 @@ La API de listado de D1 reportó metadatos de `num_tables=0`, pero la consulta d
 3. `20261204021500_secure_auth_trigger_and_index_foreign_keys`: elimina ejecución RPC del trigger de Auth y agrega índices de claves foráneas.
 4. `20261204023000_expose_reviews_data_api_schema`: expone `public`, `storage` y `graphql_public` en PostgREST; `private` sigue fuera del API.
 5. `20261204024500_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
+6. `20261204015417_tighten_server_only_table_permissions`: revoca escrituras directas desde `anon`/`authenticated` en identidades, membresías, OAuth state, métricas, auditoría y escaneos; conserva solo las operaciones explícitamente necesarias para el cliente.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
@@ -76,9 +77,13 @@ Validación posterior:
 - `authenticated` no puede leer refresh tokens de Google.
 - `authenticated` no puede cambiar planes, códigos cortos ni el estado de verificación de email.
 - Puede editar su propio nombre visible.
+- `authenticated` no puede insertar ni modificar membresías, escribir escaneos, crear auditorías ni acceder a estados OAuth; esas operaciones quedan en el servidor.
+- `business_alerts` permite al cliente solo lectura y marcar `read_at`; las altas quedan en servidor.
 - Supabase Security Advisor: sin hallazgos de seguridad después del hardening; quedan avisos informativos de índices sin uso porque el staging todavía no tiene datos.
 
 ## Etapas pendientes
+
+La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL está versionado en `supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql`. Se verificaron los grants efectivos después de aplicarla; la base continúa vacía.
 
 ### 1. Inventario y reconciliación
 - Inspeccionar el esquema real de D1 de producción y comparar con las 22 migraciones del repositorio.
