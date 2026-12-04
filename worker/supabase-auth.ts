@@ -379,7 +379,7 @@ export function registerSupabaseAuthRoutes<T extends SupabaseAuthEnv>(app: Hono<
     return handleMe(c);
   });
 
-  app.use('/api/users/*/onboarded', async (c: any, next: any) => {
+  app.use('/api/users/:id/onboarded', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method !== 'POST') return next();
     return handleOnboarded(c);
