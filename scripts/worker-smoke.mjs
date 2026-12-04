@@ -82,6 +82,7 @@ assert.equal(loginSource.includes("searchParams.has('pass')"), false, 'Login mus
 assert.ok(loginSource.includes('autoComplete="one-time-code"'), 'OTP input must support native one-time-code autofill.');
 assert.ok(loginSource.includes('requestEmailCode') && loginSource.includes('verifyEmailCode'), 'Login must use email code authentication.');
 assert.ok(invitationSource.includes('autoComplete="one-time-code"'), 'Team invitation acceptance must support native OTP autofill.');
+assert.ok(invitationSource.includes('Aceptá tu invitación') && invitationSource.includes('Invitación aceptada'), 'Invitation UI must distinguish team access from manufacturer-to-business poster linking.');
 assert.ok(invitationSource.includes('invitationToken') && invitationSource.includes('verifyEmailCode') && invitationSource.includes('code, token'), 'Invitation acceptance must bind email-code verification to its invitation token.');
 assert.ok(readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8').includes('i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL'), 'Invitation OTP lookup must be bound to the unexpired invitation token.');
 assert.ok(manufacturerStaffSource.includes('expiresInHours') && manufacturerStaffSource.includes('createManufacturerInvite'), 'Manufacturer team invites must have a role and explicit expiry.');
