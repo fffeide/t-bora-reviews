@@ -90,7 +90,7 @@
 
 ## Migración a Supabase — avance de staging
 
-- [x] **S0.11 — Probar aislamiento RLS básico.** Pruebas transaccionales sintéticas: comercio A/B solo ve sus propios carteles y escaneos; fabricante ve carteles del comercio vinculado, pero no sus escaneos privados. Todos los fixtures se revirtieron con `ROLLBACK`.
+- [x] **S0.11 — Probar aislamiento RLS básico.** Pruebas transaccionales sintéticas: comercio A/B solo ve sus propios carteles y escaneos; fabricante ve carteles del comercio vinculado, pero no sus escaneos privados. Se verificó además que el cliente no puede elevar roles ni insertar escaneos, mientras que el titular sí puede editar el destino de su cartel. Todos los fixtures se revirtieron con `ROLLBACK` y se verificó que no quedaron filas.
 - [ ] **S0.12 — Configurar SMTP de Resend en Supabase Auth.** Requiere cargar la credencial SMTP como secreto directamente en el Dashboard y configurar OTP de seis dígitos; no compartir la clave en chat ni versionarla.
 - [ ] **S0.13 — Integrar OTP de Supabase en Worker detrás de flag de staging.** Mantener D1 como fuente de negocio y sesión compatible hasta completar pruebas de registro, login, invitaciones, refresh y logout.
 
