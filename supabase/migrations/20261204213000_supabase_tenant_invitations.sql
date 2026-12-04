@@ -30,8 +30,8 @@ begin
     return;
   end if;
 
-  select i.*, t.type
-    into invitation, tenant_type
+  select i
+    into invitation
   from public.tenant_invitations i
   join public.tenants t on t.id = i.tenant_id
   where i.token_hash = p_token_hash
@@ -44,6 +44,8 @@ begin
   if not found then
     return;
   end if;
+
+  select t.type into tenant_type from public.tenants t where t.id = invitation.tenant_id;
 
   -- Linked-business invitations need a separate atomic workflow that creates
   -- a new business tenant and its first poster. Never downgrade them to staff.
