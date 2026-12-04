@@ -65,10 +65,12 @@ La API de listado de D1 reportó metadatos de `num_tables=0`, pero la consulta d
 1. `20261204014718_initial_reviews_schema`: 14 tablas, claves, índices, trigger de perfil y políticas RLS.
 2. `20261204020000_harden_column_permissions`: permisos por columna; credenciales Google solo server-side; IDs y propiedad de carteles inmutables; solo el comercio puede cambiar el destino de Google.
 3. `20261204021500_secure_auth_trigger_and_index_foreign_keys`: elimina ejecución RPC del trigger de Auth y agrega índices de claves foráneas.
+4. `20261204023000_expose_reviews_data_api_schema`: expone `public`, `storage` y `graphql_public` en PostgREST; `private` sigue fuera del API.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
 - 24 políticas RLS instaladas (incluye políticas explícitas para tablas server-only).
+- PostgREST tiene expuestos los esquemas estándar; `private` no está expuesto. Las tablas siguen protegidas por grants mínimos y RLS.
 - `anon` no puede leer carteles.
 - `authenticated` no puede leer refresh tokens de Google.
 - `authenticated` no puede cambiar planes, códigos cortos ni el estado de verificación de email.
