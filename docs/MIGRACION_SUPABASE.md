@@ -76,7 +76,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 6. `20261204015515_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
 7. `20261204015551_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política.
 8. `20261204204746_bootstrap_verified_initial_tenant`: RPC transaccional para crear el primer tenant y membership solo después de verificar el email; ejecutable únicamente por `service_role`.
-9. `20261204213000_supabase_tenant_invitations`: RPC atómico para consumir invitaciones de equipo y crear membership; bloquea usos repetidos, verifica email y solo es ejecutable por `service_role`.
+9. `20261204223905_supabase_tenant_invitations`: RPC atómico para consumir invitaciones de equipo y crear membership; bloquea usos repetidos, verifica email y solo es ejecutable por `service_role`.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
