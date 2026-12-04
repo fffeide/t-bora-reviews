@@ -14,8 +14,9 @@
 - [x] **S0.4 — Documentar arquitectura y etapas.** Ver `docs/MIGRACION_SUPABASE.md`.
 - [x] **S0.5 — Inventariar D1 de producción.** Confirmadas migraciones aplicadas hasta 0020, datos agregados y cero referencias huérfanas; 0021/0022 siguen pendientes. Falta todavía exportar y hacer checksums antes de cargar datos.
 - [x] **S0.10 — Cerrar permisos de escritura server-only.** Revocados grants directos de `anon`/`authenticated` sobre membresías, OAuth state, auditorías, métricas y escrituras de escaneos; verificación posterior sin hallazgos de seguridad.
-- [ ] **S0.6 — Preparar Auth de staging.** SMTP Resend, OTP, callbacks, compatibilidad de sesiones y pruebas de seguridad.
-- [ ] **S0.7 — Implementar adaptador Supabase en Worker.** Migrar endpoints por dominio con RLS; mantener D1 como fuente productiva hasta validar.
+- [ ] **S0.6 — Preparar Auth de staging.** La configuración exacta de SMTP Resend, OTP de 6 dígitos/10 minutos y URLs quedó documentada en `docs/CONFIGURACION_AUTH_SUPABASE.md`; falta cargar SMTP y ajustar Auth en el Dashboard.
+- [x] **S0.7a — Crear la base del adaptador Worker.** OTP, verify, refresh, get-user y REST con token de usuario o service role; bindings opcionales y smoke checks. Aún no se usa en rutas.
+- [ ] **S0.7b — Integrar autenticación y endpoints.** Cookies seguras, rotación de refresh, registro/login/invitaciones y migración por dominio; mantener D1 como fuente productiva hasta validar.
 - [ ] **S0.8 — Migrar datos de prueba y validar.** Comparar IDs, relaciones, short codes, métricas y aislamiento multi-tenant.
 - [ ] **S0.9 — Preparar corte y rollback.** Sin cambio productivo hasta que todas las pruebas y reconciliaciones pasen.
 
