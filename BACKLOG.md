@@ -12,12 +12,12 @@
 - [x] **S0.2 — Crear esquema inicial Reviews.** 14 tablas PostgreSQL con IDs históricos de negocio en texto, perfiles vinculados a Supabase Auth y tablas del marketplace excluidas.
 - [x] **S0.3 — Aplicar RLS y permisos mínimos.** RLS habilitado en todas las tablas; credenciales Google y escrituras administrativas reservadas al servidor; permisos sensibles restringidos por columna.
 - [x] **S0.4 — Documentar arquitectura y etapas.** Ver `docs/MIGRACION_SUPABASE.md`.
-- [x] **S0.5 — Inventariar D1 de producción.** Confirmadas migraciones aplicadas hasta 0020, datos agregados y cero referencias huérfanas; 0021/0022 siguen pendientes. Falta todavía exportar y hacer checksums antes de cargar datos.
+- [x] **S0.5 — Decidir el tratamiento de D1.** El usuario confirmó el 2026-12-04 que no quiere migrar datos. No habrá export, checksum, import ni asociación de identidades históricas.
 - [x] **S0.10 — Cerrar permisos de escritura server-only.** Revocados grants directos de `anon`/`authenticated` sobre membresías, OAuth state, auditorías, métricas y escrituras de escaneos; verificación posterior sin hallazgos de seguridad.
 - [ ] **S0.6 — Preparar Auth de staging.** La configuración exacta de SMTP Resend, OTP de 6 dígitos/10 minutos y URLs quedó documentada en `docs/CONFIGURACION_AUTH_SUPABASE.md`; falta cargar SMTP y ajustar Auth en el Dashboard.
 - [x] **S0.7a — Crear la base del adaptador Worker.** OTP, verify, refresh, get-user y REST con token de usuario o service role; bindings opcionales y smoke checks. Aún no se usa en rutas.
 - [ ] **S0.7b — Integrar autenticación y endpoints.** Cookies seguras, rotación de refresh, registro/login/invitaciones y migración por dominio; mantener D1 como fuente productiva hasta validar.
-- [ ] **S0.8 — Migrar datos de prueba y validar.** Comparar IDs, relaciones, short codes, métricas y aislamiento multi-tenant.
+- [ ] **S0.8 — Arranque limpio y QA.** Confirmar base vacía, crear cuenta nueva, tenant y carteles desde cero; validar flujos y aislamiento sin importar registros de D1.
 - [ ] **S0.9 — Preparar corte y rollback.** Sin cambio productivo hasta que todas las pruebas y reconciliaciones pasen.
 
 
@@ -88,11 +88,11 @@
 - [ ] **F6.4 — Evaluar QR individual para personal y canales adicionales** si se confirma su prioridad.
 - [ ] **F6.5 — Evaluar automatizaciones y funciones avanzadas** sin incorporar review gating ni funciones excluidas por el PRD.
 
-## Migración a Supabase — avance de staging
+## Reinicio limpio sobre Supabase — avance de staging
 
 - [x] **S0.11 — Probar aislamiento RLS básico.** Pruebas transaccionales sintéticas: comercio A/B solo ve sus propios carteles y escaneos; fabricante ve carteles del comercio vinculado, pero no sus escaneos privados. Se verificó además que el cliente no puede elevar roles ni insertar escaneos, mientras que el titular sí puede editar el destino de su cartel. Todos los fixtures se revirtieron con `ROLLBACK` y se verificó que no quedaron filas.
 - [ ] **S0.12 — Configurar SMTP de Resend en Supabase Auth.** Requiere cargar la credencial SMTP como secreto directamente en el Dashboard y configurar OTP de seis dígitos; no compartir la clave en chat ni versionarla.
-- [ ] **S0.13 — Integrar OTP de Supabase en Worker detrás de flag de staging.** Mantener D1 como fuente de negocio y sesión compatible hasta completar pruebas de registro, login, invitaciones, refresh y logout.
+- [ ] **S0.13 — Integrar OTP y sesiones Supabase en Worker.** Implementar Auth y sesiones nuevas; D1 no será fuente de datos de la aplicación nueva.
 
 ## En curso
 
@@ -121,3 +121,12 @@
 El MVP termina al completar **B0 a B5** y superar todos los recorridos E2E del PRD en staging. Las tareas **F6** quedan fuera de la primera entrega, salvo que se cambie expresamente el PRD y se vuelva a aprobar el alcance.
 
 **Importante:** este backlog no autoriza merges, cambios de código, migraciones ni despliegues. Cada sprint se propone y aprueba por separado. Las tareas se toman de a una o en grupos pequeños, y no se avanza al sprint siguiente hasta que el usuario pruebe el resultado.
+
+
+## Decisión aprobada — 2026-12-04: sin migración de datos
+
+- [x] No importar usuarios, tenants, memberships, carteles, scans, invitaciones, alertas, métricas, sesiones ni conexiones OAuth desde D1.
+- [x] Mantener D1 intacta durante desarrollo y QA; no borrar ni modificar producción.
+- [ ] Reescribir los endpoints de negocio para Supabase; el Worker todavía contiene dependencias D1 y no puede cambiarse el proveedor de Auth de forma aislada.
+- [ ] Dar de alta la primera cuenta desde Supabase Auth y crear un tenant nuevo al verificar el correo.
+- [ ] Completar QA E2E sobre base vacía antes del corte de tráfico.
