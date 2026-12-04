@@ -109,9 +109,12 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - El adaptador distingue las llamadas con access token de usuario (sujetas a RLS) de las llamadas service-role (solo servidor).
 - La función `public.bootstrap_initial_tenant` valida que el usuario exista en `auth.users`, tenga `email_confirmed_at` y use el mismo email; bloquea ejecuciones concurrentes por usuario y crea tenant + membership en una sola transacción.
 - Se verificó que `anon` y `authenticated` no pueden ejecutar el RPC; `service_role` sí. La base sigue vacía.
-- `worker/index.ts` acepta bindings Supabase opcionales, pero ninguna ruta de producción usa todavía el adaptador.
-- Se agregaron comprobaciones estáticas al smoke test para el adaptador y las migraciones.
-- No se configuraron secretos ni se habilitó un proveedor de autenticación nuevo; el login D1 sigue siendo el único flujo activo.
+- `worker/supabase-auth-session.ts` agrega cookie cifrada AES-GCM y refresh rotativo; el dominio de cookie ahora es configurable para separar staging de producción.
+- `worker/supabase-auth.ts` implementa registro, OTP, verificación, bootstrap del primer tenant, `/api/me`, logout, listado/cambio de tenant y marcado de onboarding. Usa KV solo para rate limits y el estado temporal de altas pendientes; no lee ni escribe D1.
+- `worker/index.ts` registra el interceptor Supabase antes de las rutas D1. Solo se activa con `SUPABASE_AUTH_ENABLED=true`; si está apagado, las rutas antiguas siguen funcionando. Si está encendido, las rutas auth aún no migradas fallan cerradas con 503 y no caen en D1.
+- El frontend conserva el contrato HTTP actual; se amplió el normalizador de roles para aceptar `manufacturer_staff` y `manufacturer_viewer`.
+- Se agregaron comprobaciones estáticas para OTP, sesiones, tenant switching, bandera de activación y ausencia de referencias a D1 en el nuevo módulo.
+- El flujo sigue inactivo: no se configuraron secretos, SMTP, dominios ni despliegues. El login D1 continúa siendo el único flujo activo.
 
 ## Etapas pendientes
 
@@ -124,10 +127,12 @@ No aplica al reinicio limpio. No se harán snapshots para importación, exportac
 
 **Bloqueo operativo:** el proyecto todavía no tiene SMTP personalizado configurado. El SMTP compartido de Supabase solo entrega a direcciones autorizadas del equipo y no sirve para usuarios reales. Antes de probar OTP hay que cargar una API key SMTP de Resend desde el Dashboard, sin compartirla por chat ni guardarla en GitHub. Referencia: https://supabase.com/docs/guides/auth/auth-smtp.
 
-El repositorio contiene `worker/supabase.ts` para OTP, verificación, refresh, validación de usuario y PostgREST. La rama `supabase-auth-foundation` agrega `worker/supabase-auth-session.ts`: cookie cifrada con AES-GCM, `HttpOnly`, `Secure` fuera de desarrollo local y `SameSite=Lax`; también rota refresh tokens y valida la identidad contra Supabase Auth. Este módulo aún no está conectado a las rutas activas porque el resto del Worker sigue dependiendo de D1.
+El repositorio contiene `worker/supabase.ts` para OTP, verificación, refresh, validación de usuario, cierre de sesión, creación/eliminación de usuarios no verificados y PostgREST. `worker/supabase-auth-session.ts` cifra la sesión con AES-GCM y la guarda en cookie `HttpOnly`, `Secure` fuera de desarrollo local y `SameSite=Lax`; rota refresh tokens y valida identidad contra Supabase Auth. `worker/supabase-auth.ts` implementa el contrato de registro/login por OTP, `/api/me`, logout, listado/cambio de tenant y onboarding. El interceptor se registra antes de las rutas D1 y queda apagado salvo `SUPABASE_AUTH_ENABLED=true`. Las rutas de invitaciones, magic links y el resto de la API todavía no están migradas; al activar el flag no hacen fallback a D1.
 - Configurar SMTP personalizado de Resend en Supabase Auth y OTP de 6 dígitos.
 - Configurar URL de sitio, redirects y Google OAuth callback.
 - Crear el secreto `SUPABASE_SESSION_SECRET` en Cloudflare Worker (mínimo 32 caracteres aleatorios); nunca guardarlo en GitHub ni compartirlo por chat.
+- Configurar `SUPABASE_COOKIE_DOMAIN=.tabora.ar` solo en el entorno productivo que comparta sesión entre subdominios; staging debe omitirlo para usar cookie host-only.
+- Mantener `SUPABASE_AUTH_ENABLED` apagado hasta que invitaciones y todos los endpoints de negocio estén migrados y probados.
 - Integrar OTP y sesión cifrada en staging; no activar el proveedor nuevo mientras endpoints de negocio sigan dependiendo de D1.
 - Probar expiración, reutilización, intentos máximos, refresh/rotación, logout y sesiones múltiples.
 - No asociar cuentas por email histórico ni migrar usuarios: cada persona se registra desde cero.
