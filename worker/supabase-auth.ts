@@ -383,7 +383,7 @@ async function hashInvitationToken(token: string): Promise<string> {
 }
 
 async function handleInvitationPreview(c: any) {
-  const token = c.req.param('token') || '';
+  const token = new URL(c.req.url).pathname.split('/').pop() || '';
   if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'Esta invitación no existe o venció.');
   const rows = await supabaseServiceRest<any[]>(c.env,
     `tenant_invitations?select=id,tenant_id,role,expires_at,used_at,revoked_at&token_hash=eq.${await hashInvitationToken(token)}&limit=1`);
@@ -406,7 +406,7 @@ async function handleInvitationPreview(c: any) {
 async function handleInvitationAccept(c: any) {
   const actor = await resolveInvitationActor(c);
   if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Ingresá para aceptar esta invitación.');
-  const token = c.req.param('token') || '';
+  const pathParts = new URL(c.req.url).pathname.split('/').filter(Boolean);\n  const token = pathParts[pathParts.length - 1] === 'accept' ? pathParts[pathParts.length - 2] || '' : pathParts[pathParts.length - 1] || '';
   if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación no existe o venció.');
   const result = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(c.env,
     'rpc/accept_tenant_invitation', {
@@ -499,7 +499,7 @@ async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufact
 }
 
 export function registerSupabaseAuthRoutes<T extends SupabaseAuthEnv>(app: Hono<{ Bindings: T }>) {
-  app.use('/api/auth/invitations/:token', async (c: any, next: any) => {
+  app.use('/api/auth/invitations/*', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'GET') return handleInvitationPreview(c);
     if (c.req.method === 'POST' && new URL(c.req.url).pathname.endsWith('/accept')) return handleInvitationAccept(c);
