@@ -62,25 +62,28 @@ La API de listado de D1 reportó metadatos de `num_tables=0`, pero la consulta d
 
 ## Migraciones aplicadas al proyecto nuevo
 
+El historial remoto de Supabase y los nombres locales de los archivos deben coincidir exactamente para que un futuro `supabase db push` no intente repetir DDL ya aplicado. Se sincronizaron los archivos con las versiones registradas en Supabase:
+
 1. `20261204014718_initial_reviews_schema`: 14 tablas, claves, índices, trigger de perfil y políticas RLS.
-2. `20261204020000_harden_column_permissions`: permisos por columna; credenciales Google solo server-side; IDs y propiedad de carteles inmutables; solo el comercio puede cambiar el destino de Google.
-3. `20261204021500_secure_auth_trigger_and_index_foreign_keys`: elimina ejecución RPC del trigger de Auth y agrega índices de claves foráneas.
-4. `20261204023000_expose_reviews_data_api_schema`: expone `public`, `storage` y `graphql_public` en PostgREST; `private` sigue fuera del API.
-5. `20261204024500_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
-6. `20261204030000_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política para evitar evaluación duplicada.
-6. `20261204015417_tighten_server_only_table_permissions`: revoca escrituras directas desde `anon`/`authenticated` en identidades, membresías, OAuth state, métricas, auditoría y escaneos; conserva solo las operaciones explícitamente necesarias para el cliente.
+2. `20261204014828_harden_column_permissions`: permisos por columna; credenciales Google solo server-side; IDs y propiedad de carteles inmutables.
+3. `20261204015230_secure_auth_trigger_and_index_foreign_keys`: elimina ejecución RPC del trigger de Auth y agrega índices de claves foráneas.
+4. `20261204015417_tighten_server_only_table_permissions`: limita escrituras de perfiles, memberships, OAuth, métricas, auditoría, escaneos y alertas al servidor o a columnas explícitas.
+5. `20261204015427_expose_reviews_data_api_schema`: expone `public`, `storage` y `graphql_public` en PostgREST; `private` sigue fuera del API.
+6. `20261204015515_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
+7. `20261204015551_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
 - 24 políticas RLS instaladas (incluye políticas explícitas para tablas server-only).
 - PostgREST tiene expuestos los esquemas estándar; `private` no está expuesto. Las tablas siguen protegidas por grants mínimos y RLS.
-- `anon` no puede leer carteles.
+- `anon` no puede leer carteles ni ejecutar el trigger de perfiles.
 - `authenticated` no puede leer refresh tokens de Google.
 - `authenticated` no puede cambiar planes, códigos cortos ni el estado de verificación de email.
+- El titular es el único que puede cambiar el destino de Google o crear carteles; fabricante solo puede editar campos permitidos durante las primeras 24 horas.
 - Puede editar su propio nombre visible.
-- `authenticated` no puede insertar ni modificar membresías, escribir escaneos, crear auditorías ni acceder a estados OAuth; esas operaciones quedan en el servidor.
+- `authenticated` no puede insertar ni modificar memberships, escribir escaneos, crear auditorías ni acceder a estados OAuth; esas operaciones quedan en el servidor.
 - `business_alerts` permite al cliente solo lectura y marcar `read_at`; las altas quedan en servidor.
-- Supabase Security Advisor: sin hallazgos de seguridad después del hardening; quedan avisos informativos de índices sin uso porque el staging todavía no tiene datos.
+- Supabase Security Advisor: sin hallazgos de seguridad ni warnings de performance; quedan avisos informativos de índices sin uso porque el staging todavía no tiene datos.
 
 ## Etapas pendientes
 
