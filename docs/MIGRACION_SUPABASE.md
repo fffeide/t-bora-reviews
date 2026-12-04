@@ -45,6 +45,21 @@ Mover gradualmente la persistencia y autenticación de Tábora Reviews desde Clo
 | `platform_audit_logs` | `public.platform_audit_logs` |
 | `privacy_deletion_audit` | `public.privacy_deletion_audit` |
 
+
+## Estado observado de D1 de producción (solo lectura)
+
+Inspección de `tabora-reviews-db` realizada el 2026-12-04. Se consultó `sqlite_master`, `d1_migrations` y conteos agregados; no se modificó ninguna fila.
+
+- Migraciones registradas: `0001` a `0020`; `0021_tenant_business_profile_fields` y `0022_user_onboarding_state` no aparecen aplicadas.
+- Conteos actuales: 3 usuarios, 3 tenants (2 comercios y 1 fabricante), 3 memberships, 3 carteles, 2 escaneos, 20 invitaciones, 1 alerta.
+- También: 0 business_staff, 0 configuraciones de reportes, 0 conexiones Google, 0 métricas Google, 0 registros de auditoría de plataforma y 0 registros de auditoría de borrado.
+- Autenticación efímera: 1 sesión, 17 desafíos OTP, 0 magic links y 0 rate-limit rows. No se migrarán sesiones ni desafíos OTP; el corte requerirá volver a iniciar sesión con Supabase Auth.
+- Invitaciones: 18 no usadas y no revocadas; 5 de esas ya vencieron al momento de la consulta. El proceso de datos debe conservar estado y fechas, pero no reactivar invitaciones vencidas.
+- Integridad: cero memberships huérfanas, cero carteles sin tenant/comercio, cero escaneos sin cartel, cero invitaciones sin creador/tenant, cero carteles sin lineage y cero referencias de staff inexistentes.
+- Los 3 IDs de usuario tienen formato UUID, pero no se presupone que Auth permita fijar esos IDs mediante el flujo público de creación. La tabla `profiles.legacy_user_id` conserva el vínculo sin acoplarse a detalles internos de Auth.
+
+La API de listado de D1 reportó metadatos de `num_tables=0`, pero la consulta directa a `sqlite_master` confirmó el esquema y las tablas existentes. Para esta auditoría se tomó como fuente el resultado directo de SQL.
+
 ## Migraciones aplicadas al proyecto nuevo
 
 1. `20261204014718_initial_reviews_schema`: 14 tablas, claves, índices, trigger de perfil y políticas RLS.
