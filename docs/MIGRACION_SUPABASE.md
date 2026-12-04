@@ -85,6 +85,19 @@ Validación posterior:
 - `business_alerts` permite al cliente solo lectura y marcar `read_at`; las altas quedan en servidor.
 - Supabase Security Advisor: sin hallazgos de seguridad ni warnings de performance; quedan avisos informativos de índices sin uso porque el staging todavía no tiene datos.
 
+## Pruebas RLS ejecutadas en staging
+
+Se ejecutaron pruebas transaccionales con usuarios y datos sintéticos; cada prueba terminó con `ROLLBACK`, por lo que no dejó filas de prueba persistidas:
+
+| Actor | Carteles visibles | Escaneos visibles | Tenants visibles | Resultado |
+|---|---:|---:|---:|---|
+| Comercio A | 1 (solo A) | 1 (solo A) | 1 | Correcto |
+| Comercio B | 1 (solo B) | 1 (solo B) | 1 | Correcto |
+| Fabricante sin comercios vinculados | 0 | 0 | 1 | Correcto |
+| Fabricante con comercio A vinculado | 1 (cartel asignado) | 0 | 2 (fabricante + comercio vinculado) | Correcto |
+
+Esto confirma el aislamiento básico entre comercios y que el fabricante puede ver sus carteles vinculados sin acceder a los escaneos privados del comercio. No reemplaza todavía una batería completa de pruebas de escritura, invitaciones, staff, alertas, Google OAuth ni recorridos E2E.
+
 ## Adaptador de Worker preparado (todavía inactivo)
 
 - Se agregó `worker/supabase.ts` con llamadas server-side para OTP, verificación, refresh, validación de usuario y PostgREST.
@@ -104,6 +117,8 @@ La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL e
 - Definir snapshot/export de D1 y checksum de cada conjunto.
 
 ### 2. Autenticación
+
+**Bloqueo operativo:** el proyecto todavía no tiene SMTP personalizado configurado. El SMTP compartido de Supabase solo entrega a direcciones autorizadas del equipo y no sirve para usuarios reales. Antes de probar OTP hay que cargar una API key SMTP de Resend desde el Dashboard, sin compartirla por chat ni guardarla en GitHub. Referencia: https://supabase.com/docs/guides/auth/auth-smtp.
 
 El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supabase Auth (solicitar/verificar OTP, refrescar sesión y validar access token) y PostgREST. Todavía no está conectado a las rutas de autenticación: `worker/auth.ts` sigue usando OTP, sesiones y usuarios de D1. La integración se hará detrás de un flag de staging, manteniendo D1 como fuente de negocio hasta completar el corte.
 - Configurar SMTP de Resend en Supabase Auth y OTP de 6 dígitos.
