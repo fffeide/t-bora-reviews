@@ -75,6 +75,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 5. `20261204015427_expose_reviews_data_api_schema`: expone `public`, `storage` y `graphql_public` en PostgREST; `private` sigue fuera del API.
 6. `20261204015515_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
 7. `20261204015551_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política.
+8. `20261204204746_bootstrap_verified_initial_tenant`: RPC transaccional para crear el primer tenant y membership solo después de verificar el email; ejecutable únicamente por `service_role`.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
@@ -104,8 +105,10 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 
 ## Adaptador de Worker preparado (todavía inactivo)
 
-- Se agregó `worker/supabase.ts` con llamadas server-side para OTP, verificación, refresh, validación de usuario y PostgREST.
+- Se agregó `worker/supabase.ts` con llamadas server-side para crear usuarios Auth sin verificar, OTP, verificación, refresh, validación de usuario, bootstrap transaccional del tenant inicial y PostgREST.
 - El adaptador distingue las llamadas con access token de usuario (sujetas a RLS) de las llamadas service-role (solo servidor).
+- La función `public.bootstrap_initial_tenant` valida que el usuario exista en `auth.users`, tenga `email_confirmed_at` y use el mismo email; bloquea ejecuciones concurrentes por usuario y crea tenant + membership en una sola transacción.
+- Se verificó que `anon` y `authenticated` no pueden ejecutar el RPC; `service_role` sí. La base sigue vacía.
 - `worker/index.ts` acepta bindings Supabase opcionales, pero ninguna ruta de producción usa todavía el adaptador.
 - Se agregaron comprobaciones estáticas al smoke test para el adaptador y las migraciones.
 - No se configuraron secretos ni se habilitó un proveedor de autenticación nuevo; el login D1 sigue siendo el único flujo activo.
