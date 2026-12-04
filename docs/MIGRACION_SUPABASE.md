@@ -76,6 +76,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 6. `20261204015515_align_rls_with_product_roles`: restringe alta de carteles y cambio de destino al titular, valida roles de invitación por tipo de tenant y permite a plataforma consultar perfiles.
 7. `20261204015551_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política.
 8. `20261204204746_bootstrap_verified_initial_tenant`: RPC transaccional para crear el primer tenant y membership solo después de verificar el email; ejecutable únicamente por `service_role`.
+9. `20261204213000_supabase_tenant_invitations`: RPC atómico para consumir invitaciones de equipo y crear membership; bloquea usos repetidos, verifica email y solo es ejecutable por `service_role`.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
@@ -127,13 +128,15 @@ No aplica al reinicio limpio. No se harán snapshots para importación, exportac
 
 **Bloqueo operativo:** el proyecto todavía no tiene SMTP personalizado configurado. El SMTP compartido de Supabase solo entrega a direcciones autorizadas del equipo y no sirve para usuarios reales. Antes de probar OTP hay que cargar una API key SMTP de Resend desde el Dashboard, sin compartirla por chat ni guardarla en GitHub. Referencia: https://supabase.com/docs/guides/auth/auth-smtp.
 
-El repositorio contiene `worker/supabase.ts` para OTP, verificación, refresh, validación de usuario, cierre de sesión, creación/eliminación de usuarios no verificados y PostgREST. `worker/supabase-auth-session.ts` cifra la sesión con AES-GCM y la guarda en cookie `HttpOnly`, `Secure` fuera de desarrollo local y `SameSite=Lax`; rota refresh tokens y valida identidad contra Supabase Auth. `worker/supabase-auth.ts` implementa el contrato de registro/login por OTP, `/api/me`, logout, listado/cambio de tenant y onboarding. El interceptor se registra antes de las rutas D1 y queda apagado salvo `SUPABASE_AUTH_ENABLED=true`. Las rutas de invitaciones, magic links y el resto de la API todavía no están migradas; al activar el flag no hacen fallback a D1.
+El repositorio contiene `worker/supabase.ts` para OTP, verificación, refresh, validación de usuario, cierre de sesión, creación/eliminación de usuarios no verificados y PostgREST. `worker/supabase-auth-session.ts` cifra la sesión con AES-GCM y la guarda en cookie `HttpOnly`, `Secure` fuera de desarrollo local y `SameSite=Lax`; rota refresh tokens y valida identidad contra Supabase Auth. `worker/supabase-auth.ts` implementa el contrato de registro/login por OTP, `/api/me`, logout, listado/cambio de tenant y onboarding. El interceptor se registra antes de las rutas D1 y queda apagado salvo `SUPABASE_AUTH_ENABLED=true`. La aceptación de invitaciones para cuentas ya autenticadas y la administración de invitaciones de equipo ya están implementadas en la rama. Siguen pendientes el flujo email-first de invitaciones (OTP ligado al token), las invitaciones de fabricante que crean/vinculan un comercio y su primer cartel, magic links y el resto de la API. Esas variantes deben permanecer bloqueadas hasta su migración; al activar el flag no deben hacer fallback a D1.
 - Configurar SMTP personalizado de Resend en Supabase Auth y OTP de 6 dígitos.
 - Configurar URL de sitio, redirects y Google OAuth callback.
 - Crear el secreto `SUPABASE_SESSION_SECRET` en Cloudflare Worker (mínimo 32 caracteres aleatorios); nunca guardarlo en GitHub ni compartirlo por chat.
 - Configurar `SUPABASE_COOKIE_DOMAIN=.tabora.ar` solo en el entorno productivo que comparta sesión entre subdominios; staging debe omitirlo para usar cookie host-only.
 - Mantener `SUPABASE_AUTH_ENABLED` apagado hasta que invitaciones y todos los endpoints de negocio estén migrados y probados.
 - Integrar OTP y sesión cifrada en staging; no activar el proveedor nuevo mientras endpoints de negocio sigan dependiendo de D1.
+- Invitaciones de equipo: vista previa pública, creación/listado/revocación por titulares y aceptación atómica para usuarios que ya iniciaron sesión. El RPC rechaza el rol `business_owner` de invitación a fabricante porque ese flujo debe crear un comercio y su primer cartel en una única transacción.
+- Pendiente: migrar el flujo de aceptación por OTP para usuarios sin sesión, la vinculación fabricante→comercio con cartel inicial y las rutas de administración de integrantes.
 - Probar expiración, reutilización, intentos máximos, refresh/rotación, logout y sesiones múltiples.
 - No asociar cuentas por email histórico ni migrar usuarios: cada persona se registra desde cero.
 
