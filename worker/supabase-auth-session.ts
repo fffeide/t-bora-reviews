@@ -35,6 +35,12 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 function base64UrlDecode(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('INVALID_SESSION_COOKIE');
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
@@ -70,9 +76,9 @@ export async function unsealSupabaseSession(
     const [encodedIv, encodedCiphertext, extra] = value.split('.');
     if (!encodedIv || !encodedCiphertext || extra !== undefined) return null;
     const plaintext = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: base64UrlDecode(encodedIv) },
+      { name: 'AES-GCM', iv: toArrayBuffer(base64UrlDecode(encodedIv)) },
       await sessionKey(env),
-      base64UrlDecode(encodedCiphertext),
+      toArrayBuffer(base64UrlDecode(encodedCiphertext)),
     );
     const parsed = JSON.parse(new TextDecoder().decode(plaintext)) as Partial<StoredSupabaseSession>;
     if (
