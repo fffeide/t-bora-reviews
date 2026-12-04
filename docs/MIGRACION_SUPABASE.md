@@ -1,0 +1,98 @@
+# Plan de migración — Tábora Reviews a Supabase
+
+**Estado:** base de staging creada; aplicación y datos de producción todavía no migrados.  
+**Proyecto:** `tabora-reviews` · `nufzevuflnunipemqwbo`  
+**Región:** São Paulo (`sa-east-1`) · PostgreSQL 17  
+**Repositorio:** `fffeide/t-bora-reviews`
+
+## Objetivo
+
+Mover gradualmente la persistencia y autenticación de Tábora Reviews desde Cloudflare D1 hacia Supabase, sin interrumpir los carteles físicos, las URLs cortas ni el servicio de redirección.
+
+## Arquitectura objetivo
+
+- **Supabase PostgreSQL:** fuente de verdad para usuarios, organizaciones, membresías, carteles, escaneos, equipos, invitaciones, métricas y auditoría.
+- **Supabase Auth:** OTP por email y sesiones. Resend será el SMTP transaccional.
+- **Cloudflare Worker:** se conserva inicialmente como API/edge adapter y como redirección pública de `r.tabora.ar`. No se cambian los códigos cortos ni DNS en esta fase.
+- **D1:** permanece intacta como fuente de producción y respaldo hasta completar reconciliación, pruebas E2E y un corte controlado.
+- **Google Business Profile:** OAuth y refresh tokens permanecen exclusivamente en operaciones server-side; nunca se exponen al cliente.
+
+## Decisiones de modelado
+
+- Los IDs históricos de `tenants`, `cartels`, `scans` y `business_staff` se conservan como `text`; los códigos cortos no se regeneran.
+- Las identidades nuevas usan UUID de Supabase Auth. `profiles.legacy_user_id` vincula cada usuario histórico de D1 con su UUID nuevo; no se asume que los IDs antiguos puedan importarse directamente en Auth.
+- Las membresías son por usuario + tenant, permitiendo varios espacios de trabajo por cuenta.
+- El esquema incluye solo Reviews. No se crean `marketplace_listings`, `wholesale_orders` ni tablas de Mercado Tábora.
+- Los desafíos OTP, sesiones, magic links y rate limits propios de D1 no se copian como tablas de negocio: se reemplazan gradualmente por Supabase Auth y controles de abuso en el Worker/KV.
+- La migración de usuarios debe preservar correo verificado, nombre, estado, onboarding y memberships; la estrategia de invitación/reautenticación se definirá antes de mover cuentas reales.
+
+## Correspondencia principal
+
+| D1 actual | Supabase |
+|---|---|
+| `users` | `auth.users` + `public.profiles` |
+| `memberships` | `public.memberships` |
+| `tenants` | `public.tenants` |
+| `cartels` | `public.cartels` |
+| `scans` | `public.scans` |
+| `business_staff` | `public.business_staff` |
+| `tenant_invitations` | `public.tenant_invitations` |
+| `business_alerts` | `public.business_alerts` |
+| `business_report_settings` | `public.business_report_settings` |
+| `google_oauth_states` | `public.google_oauth_states` |
+| `google_business_connections` | `public.google_business_connections` (solo servidor) |
+| `google_review_metrics` | `public.google_review_metrics` |
+| `platform_audit_logs` | `public.platform_audit_logs` |
+| `privacy_deletion_audit` | `public.privacy_deletion_audit` |
+
+## Migraciones aplicadas al proyecto nuevo
+
+1. `20261204014718_initial_reviews_schema`: 14 tablas, claves, índices, trigger de perfil y políticas RLS.
+2. `20261204020000_harden_column_permissions`: permisos por columna; credenciales Google solo server-side; IDs y propiedad de carteles inmutables; solo el comercio puede cambiar el destino de Google.
+
+Validación posterior:
+- 14/14 tablas con RLS habilitado.
+- 22 políticas RLS instaladas.
+- `anon` no puede leer carteles.
+- `authenticated` no puede leer refresh tokens de Google.
+- `authenticated` no puede cambiar planes, códigos cortos ni el estado de verificación de email.
+- Puede editar su propio nombre visible.
+
+## Etapas pendientes
+
+### 1. Inventario y reconciliación
+- Inspeccionar el esquema real de D1 de producción y comparar con las 22 migraciones del repositorio.
+- Confirmar qué migraciones están efectivamente aplicadas en producción; no asumir que el estado de Git equivale al de D1.
+- Contar filas, detectar huérfanos, códigos duplicados, fechas inválidas y referencias entre carteles reemplazados.
+- Definir snapshot/export de D1 y checksum de cada conjunto.
+
+### 2. Autenticación
+- Configurar SMTP de Resend en Supabase Auth y OTP de 6 dígitos.
+- Configurar URL de sitio, redirects y Google OAuth callback.
+- Implementar compatibilidad de sesiones/cookies en el Worker.
+- Diseñar migración de usuarios passwordless: asociación por email verificado, enlace de cuenta y resolución de duplicados.
+- Probar expiración, reutilización, intentos máximos, logout, revocación y sesiones múltiples.
+
+### 3. Adaptador de datos
+- Incorporar cliente Supabase server-side en el Worker.
+- Usar clave service role solo en secretos del Worker, nunca en frontend.
+- Usar contexto JWT del usuario y RLS para operaciones de usuario; para operaciones privilegiadas, validar rol y tenant en servidor antes de usar service role.
+- Migrar endpoints por dominio, no reemplazar todo el Worker de una vez.
+
+### 4. Datos y pruebas
+- Cargar primero un snapshot anonimizado de staging.
+- Migrar tenants, perfiles, memberships, carteles, staff, scans, invitaciones, alertas y configuración.
+- Comparar conteos, IDs, short codes, ownership, destinos, lineage y métricas.
+- Probar aislamiento: comercio A no accede a B; fabricante no ve analítica privada; staff no puede cambiar el destino/propiedad; administración no suplanta usuarios.
+- Probar redirección QR/NFC con los mismos códigos y URL final.
+
+### 5. Corte
+- Definir ventana y congelamiento de escrituras.
+- Hacer export final, migrar delta y verificar checksums.
+- Cambiar el Worker a Supabase con rollback listo.
+- Mantener D1 intacta y de solo lectura durante el período de observación.
+- No borrar D1, KV, secretos ni rutas antiguas hasta aprobación explícita y estabilidad verificada.
+
+## Límites de esta fase
+
+No se importaron usuarios ni datos de producción. No se cambiaron variables del Worker, frontend, DNS, OAuth en producción ni el destino de ningún cartel. No se ejecutó `db push` ni se desplegó el Worker. El proyecto Supabase está preparado como staging de esquema, no como reemplazo productivo todavía.
