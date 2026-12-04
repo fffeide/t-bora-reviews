@@ -334,6 +334,7 @@ async function handleRequestCode(c: any) {
       }
     }
 
+    if (!profile) return jsonError(c, 409, 'ACCOUNT_RETRY_REQUIRED', 'No pudimos encontrar tu cuenta. Volvé a solicitar el código.');
     const otpType: 'email' = 'email';
     try {
       await requestSupabaseEmailOtp(c.env, email, false);
