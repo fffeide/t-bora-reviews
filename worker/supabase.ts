@@ -1,0 +1,154 @@
+/**
+ * Server-side Supabase REST/Auth adapter for the Cloudflare Worker.
+ * Keep SUPABASE_SERVICE_ROLE_KEY in Worker secrets only. User data calls
+ * should use the caller's access token so PostgreSQL RLS remains effective.
+ */
+export interface SupabaseBindings {
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
+
+export type SupabaseOtpType = 'email' | 'signup' | 'invite' | 'magiclink' | 'recovery';
+
+export interface SupabaseAuthSession {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  expires_at?: number;
+  user: {
+    id: string;
+    email?: string;
+    email_confirmed_at?: string | null;
+    user_metadata?: Record<string, unknown>;
+  };
+}
+
+export class SupabaseRequestError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string) {
+    super(`SUPABASE_HTTP_${status}:${code}`);
+    this.name = 'SupabaseRequestError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function config(env: SupabaseBindings, keyKind: 'anon' | 'service') {
+  const rawUrl = env.SUPABASE_URL?.trim();
+  const key = keyKind === 'anon' ? env.SUPABASE_ANON_KEY : env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!rawUrl || !key) throw new Error('SUPABASE_NOT_CONFIGURED');
+  const url = new URL(rawUrl);
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+    throw new Error('SUPABASE_URL_MUST_USE_HTTPS');
+  }
+  return { baseUrl: url.origin, key };
+}
+
+async function request(
+  env: SupabaseBindings,
+  keyKind: 'anon' | 'service',
+  endpoint: string,
+  init: RequestInit = {},
+  accessToken?: string,
+): Promise<Response> {
+  const { baseUrl, key } = config(env, keyKind);
+  const url = new URL(endpoint.replace(/^\/+/, ''), `${baseUrl}/`);
+  if (url.origin !== baseUrl) throw new Error('SUPABASE_ENDPOINT_ORIGIN_INVALID');
+
+  const headers = new Headers(init.headers);
+  headers.set('apikey', key);
+  headers.set('Authorization', `Bearer ${accessToken || key}`);
+  headers.set('Accept', 'application/json');
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+
+  return fetch(url.toString(), { ...init, headers });
+}
+
+async function jsonOrThrow<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    let code = 'UNKNOWN';
+    try {
+      const body = await response.clone().json() as Record<string, unknown>;
+      const candidate = body.error_code ?? body.code ?? body.error;
+      if (typeof candidate === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(candidate)) code = candidate;
+    } catch {
+      // Do not include response bodies, tokens, or user data in thrown errors.
+    }
+    throw new SupabaseRequestError(response.status, code);
+  }
+  if (response.status === 204) return undefined as T;
+  return await response.json() as T;
+}
+
+/** Ask Supabase Auth to send its configured email OTP template through SMTP. */
+export async function requestSupabaseEmailOtp(
+  env: SupabaseBindings,
+  email: string,
+  createUser: boolean,
+): Promise<void> {
+  const response = await request(env, 'anon', 'auth/v1/otp', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: createUser }),
+  });
+  await jsonOrThrow<unknown>(response);
+}
+
+/** Verify a one-time email code and receive the Supabase access/refresh token pair. */
+export async function verifySupabaseEmailOtp(
+  env: SupabaseBindings,
+  email: string,
+  token: string,
+  type: SupabaseOtpType = 'email',
+): Promise<SupabaseAuthSession> {
+  const response = await request(env, 'anon', 'auth/v1/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), token, type }),
+  });
+  return jsonOrThrow<SupabaseAuthSession>(response);
+}
+
+/** Rotate a refresh token. Callers must persist both returned tokens atomically. */
+export async function refreshSupabaseSession(
+  env: SupabaseBindings,
+  refreshToken: string,
+): Promise<SupabaseAuthSession> {
+  const response = await request(env, 'anon', 'auth/v1/token?grant_type=refresh_token', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  return jsonOrThrow<SupabaseAuthSession>(response);
+}
+
+/** Resolve and validate a user's access token against Supabase Auth. */
+export async function getSupabaseAuthUser(
+  env: SupabaseBindings,
+  accessToken: string,
+): Promise<SupabaseAuthSession['user']> {
+  const response = await request(env, 'anon', 'auth/v1/user', { method: 'GET' }, accessToken);
+  return jsonOrThrow<SupabaseAuthSession['user']>(response);
+}
+
+/** Call PostgREST as the signed-in user; database grants and RLS remain in force. */
+export async function supabaseUserRest<T>(
+  env: SupabaseBindings,
+  accessToken: string,
+  resource: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const response = await request(env, 'anon', `rest/v1/${resource.replace(/^\/+/, '')}`, init, accessToken);
+  return jsonOrThrow<T>(response);
+}
+
+/** Server-only PostgREST call. Authorization must be checked in Worker code first. */
+export async function supabaseServiceRest<T>(
+  env: SupabaseBindings,
+  resource: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const response = await request(env, 'service', `rest/v1/${resource.replace(/^\/+/, '')}`, init);
+  return jsonOrThrow<T>(response);
+}
