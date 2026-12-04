@@ -6,6 +6,19 @@
 
 ## Por hacer
 
+## Migración a Supabase (staging)
+
+- [x] **S0.1 — Crear proyecto regional.** Proyecto `tabora-reviews` en São Paulo (`sa-east-1`); el proyecto Virginia quedó pausado y Proyecto Bondi no se modificó.
+- [x] **S0.2 — Crear esquema inicial Reviews.** 14 tablas PostgreSQL con IDs históricos de negocio en texto, perfiles vinculados a Supabase Auth y tablas del marketplace excluidas.
+- [x] **S0.3 — Aplicar RLS y permisos mínimos.** RLS habilitado en todas las tablas; credenciales Google y escrituras administrativas reservadas al servidor; permisos sensibles restringidos por columna.
+- [x] **S0.4 — Documentar arquitectura y etapas.** Ver `docs/MIGRACION_SUPABASE.md`.
+- [ ] **S0.5 — Reconciliar D1 de producción.** Comparar esquema aplicado real, datos y migraciones antes de exportar.
+- [ ] **S0.6 — Preparar Auth de staging.** SMTP Resend, OTP, callbacks, compatibilidad de sesiones y pruebas de seguridad.
+- [ ] **S0.7 — Implementar adaptador Supabase en Worker.** Migrar endpoints por dominio con RLS; mantener D1 como fuente productiva hasta validar.
+- [ ] **S0.8 — Migrar datos de prueba y validar.** Comparar IDs, relaciones, short codes, métricas y aislamiento multi-tenant.
+- [ ] **S0.9 — Preparar corte y rollback.** Sin cambio productivo hasta que todas las pruebas y reconciliaciones pasen.
+
+
 ### 0. Preparación y decisiones que bloquean el MVP
 
 - [x] **B0.1 — Confirmar el entorno de trabajo.** Identificar rama, commit, estado del PR y diferencias entre producción y preview. No desplegar ni tocar recursos de producción durante QA.
