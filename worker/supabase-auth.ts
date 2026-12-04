@@ -375,7 +375,7 @@ async function resolveInvitationActor(c: any) {
 
 function makeInvitationToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function hashInvitationToken(token: string): Promise<string> {
@@ -406,7 +406,8 @@ async function handleInvitationPreview(c: any) {
 async function handleInvitationAccept(c: any) {
   const actor = await resolveInvitationActor(c);
   if (!actor) return jsonError(c, 401, 'UNAUTHENTICATED', 'Ingresá para aceptar esta invitación.');
-  const pathParts = new URL(c.req.url).pathname.split('/').filter(Boolean);\n  const token = pathParts[pathParts.length - 1] === 'accept' ? pathParts[pathParts.length - 2] || '' : pathParts[pathParts.length - 1] || '';
+  const pathParts = new URL(c.req.url).pathname.split('/').filter(Boolean);
+  const token = pathParts[pathParts.length - 1] === 'accept' ? pathParts[pathParts.length - 2] || '' : pathParts[pathParts.length - 1] || '';
   if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return jsonError(c, 404, 'INVITATION_NOT_FOUND', 'La invitación no existe o venció.');
   const result = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(c.env,
     'rpc/accept_tenant_invitation', {
@@ -456,7 +457,7 @@ async function handleCreateTenantInvitation(c: any, kind: 'business' | 'manufact
       role: invitationRole, token_hash: await hashInvitationToken(token), expires_at: expiresAt,
     }),
   });
-  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\\/$/, '');
+  const baseUrl = (c.env.APP_BASE_URL || 'https://reviews.tabora.ar').replace(/\/$/, '');
   return c.json({
     success: true, inviteUrl: `${baseUrl}/invitacion/${token}`, expiresAt,
     role: invitationRole,
