@@ -93,6 +93,8 @@ La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL e
 - Definir snapshot/export de D1 y checksum de cada conjunto.
 
 ### 2. Autenticación
+
+El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supabase Auth (solicitar/verificar OTP, refrescar sesión y validar access token) y PostgREST. Todavía no está conectado a las rutas de autenticación: `worker/auth.ts` sigue usando OTP, sesiones y usuarios de D1. La integración se hará detrás de un flag de staging, manteniendo D1 como fuente de negocio hasta completar el corte.
 - Configurar SMTP de Resend en Supabase Auth y OTP de 6 dígitos.
 - Configurar URL de sitio, redirects y Google OAuth callback.
 - Implementar compatibilidad de sesiones/cookies en el Worker.
@@ -111,6 +113,7 @@ La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL e
 - Comparar conteos, IDs, short codes, ownership, destinos, lineage y métricas.
 - Probar aislamiento: comercio A no accede a B; fabricante no ve analítica privada; staff no puede cambiar el destino/propiedad; administración no suplanta usuarios.
 - Probar redirección QR/NFC con los mismos códigos y URL final.
+- La política de edición de fabricantes durante las primeras 24 horas se conserva porque está aprobada en el PRD; el trigger `guard_cartel_update` ya impide cambiar IDs, tenant/comercio, fabricante, código corto y fecha de creación, y reserva el cambio de destino Google al comercio.
 
 ### 5. Corte
 - Definir ventana y congelamiento de escrituras.
