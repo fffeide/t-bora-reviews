@@ -28,6 +28,8 @@ const supabaseHardening = readFileSync(new URL('../supabase/migrations/202612040
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204015230_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
 const supabaseApiExposure = readFileSync(new URL('../supabase/migrations/20261204015427_expose_reviews_data_api_schema.sql', import.meta.url), 'utf8');
 const supabaseRoleRls = readFileSync(new URL('../supabase/migrations/20261204015515_align_rls_with_product_roles.sql', import.meta.url), 'utf8');
+const supabaseServerOnly = readFileSync(new URL('../supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql', import.meta.url), 'utf8');
+const supabasePolicyMerge = readFileSync(new URL('../supabase/migrations/20261204015551_merge_profile_select_policy.sql', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
@@ -40,6 +42,8 @@ assert.ok(supabaseSecurity.includes('revoke all on function public.handle_new_au
 assert.ok(supabaseApiExposure.includes("pgrst.db_schemas = 'public, storage, graphql_public'") && !supabaseApiExposure.includes('private'), 'Only the secured public API schema should be exposed; private helpers must remain internal.');
 assert.ok(supabaseRoleRls.includes("Only the business owner can change the Google destination") && supabaseRoleRls.includes("has_tenant_role(business_id,array['business_owner'])"), 'Only business owners may create posters or change Google destinations.');
 assert.ok(supabaseRoleRls.includes('profiles_select_platform_admin') && supabaseRoleRls.includes("t.type='manufacturer'"), 'Platform admins may inspect profiles and invitation roles must match tenant type.');
+assert.ok(supabaseServerOnly.includes('REVOKE INSERT, UPDATE, DELETE') && supabaseServerOnly.includes('public.memberships'), 'Sensitive identity and tenant-membership writes must stay server-side.');
+assert.ok(supabasePolicyMerge.includes('profiles_select_self_or_platform_admin'), 'Profile read access must use one combined RLS policy.');
 assert.ok(workerSource.includes("import type { SupabaseBindings } from './supabase'"), 'Worker bindings must accept optional Supabase configuration without enabling the migration.');
 assert.equal(registerSource.includes('&pass='), false, 'Registration must never put passwords in navigation URLs.');
 assert.equal(loginSource.includes("searchParams.get('pass')"), false, 'Login must never preload passwords from URLs.');
