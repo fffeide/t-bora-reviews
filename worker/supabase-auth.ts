@@ -43,7 +43,7 @@ interface PendingInvitation {
   user_id: string;
   tenant_id: string;
   role: string;
-  otp_type: 'signup' | 'email';
+  otp_type: 'email';
   created_user: boolean;
 }
 
@@ -313,7 +313,7 @@ async function handleRequestCode(c: any) {
       }
     }
 
-    const otpType = profile.email_verified_at ? 'email' : 'signup';
+    const otpType: 'email' = 'email';
     try {
       await requestSupabaseEmailOtp(c.env, email, false);
     } catch {
@@ -410,7 +410,7 @@ async function handleVerifyCode(c: any) {
   const pending = asPendingSignup(await c.env.KV.get(key, 'json'));
   let session;
   try {
-    session = await verifySupabaseEmailOtp(c.env, email, code, pending ? 'signup' : 'email');
+    session = await verifySupabaseEmailOtp(c.env, email, code, 'email');
   } catch {
     return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
   }
