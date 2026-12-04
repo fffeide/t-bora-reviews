@@ -107,7 +107,12 @@ function asPendingSignup(value: unknown): PendingSignup | null {
     !['fabricante', 'negocio'].includes(String(data.activity)) ||
     (data.phone !== undefined && typeof data.phone !== 'string')
   ) return null;
-  return data as PendingSignup;
+  return {
+    full_name: data.full_name,
+    business_name: data.business_name,
+    activity: data.activity as PendingSignup['activity'],
+    ...(typeof data.phone === 'string' ? { phone: data.phone } : {}),
+  };
 }
 
 async function loadIdentity(env: SupabaseBindings, userId: string, activeTenantId?: string) {
