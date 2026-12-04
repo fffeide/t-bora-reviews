@@ -24,6 +24,7 @@ const workerSource = readFileSync(new URL('../worker/index.ts', import.meta.url)
 const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8');
 const supabaseSource = readFileSync(new URL('../worker/supabase.ts', import.meta.url), 'utf8');
 const supabaseSessionSource = readFileSync(new URL('../worker/supabase-auth-session.ts', import.meta.url), 'utf8');
+const supabaseAuthSource = readFileSync(new URL('../worker/supabase-auth.ts', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204014828_harden_column_permissions.sql', import.meta.url), 'utf8');
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204015230_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
@@ -43,6 +44,14 @@ assert.ok(supabaseBootstrapMigration.includes('from anon, authenticated') && sup
 assert.ok(supabaseSessionSource.includes("name: 'AES-GCM'") && supabaseSessionSource.includes('SUPABASE_SESSION_SECRET'), 'Supabase browser sessions must be authenticated and encrypted with a Worker secret.');
 assert.ok(supabaseSessionSource.includes('HttpOnly') && supabaseSessionSource.includes('SameSite=Lax') && supabaseSessionSource.includes('Secure;'), 'Supabase session cookies must be HttpOnly, SameSite=Lax and Secure outside local development.');
 assert.ok(supabaseSessionSource.includes('refreshSupabaseSession') && supabaseSessionSource.includes('getSupabaseAuthUser'), 'Supabase sessions must rotate refresh tokens and validate the user with Auth.');
+assert.ok(supabaseAuthSource.includes("SUPABASE_AUTH_ENABLED === 'true'") && supabaseAuthSource.includes('SUPABASE_AUTH_ROUTE_NOT_READY'), 'Supabase auth must be opt-in and fail closed for unmigrated legacy auth routes.');
+assert.ok(supabaseAuthSource.includes('createSupabaseAuthUser') && supabaseAuthSource.includes('requestSupabaseEmailOtp'), 'Supabase registration must create an unverified Auth user and send the configured email OTP.');
+assert.ok(supabaseAuthSource.includes("pending ? 'signup' : 'email'") && supabaseAuthSource.includes('bootstrapSupabaseInitialTenant'), 'Registration OTP must verify as signup and create the initial tenant only after verification.');
+assert.ok(supabaseAuthSource.includes('resolveSupabaseSession') && supabaseAuthSource.includes('signOutSupabaseSession'), 'Supabase /me and logout must validate and revoke the encrypted session.');
+assert.ok(supabaseAuthSource.includes('/api/auth/active-tenant') && supabaseAuthSource.includes('/api/auth/tenants'), 'The Supabase auth surface must support listing and switching a user's workspaces.');
+assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
+assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
+
 assert.ok(supabaseMigrationPlan.includes('no quiere migrar datos') && supabaseMigrationPlan.includes('No importar ningún registro de D1'), 'The approved Supabase rollout must start empty and never import D1 rows.');
 assert.ok(supabaseSource.includes('supabaseUserRest') && supabaseSource.includes('accessToken'), 'User-scoped PostgREST requests must forward the Supabase access token for RLS.');
 assert.ok(supabaseSource.includes('SUPABASE_SERVICE_ROLE_KEY') && supabaseSource.includes('supabaseServiceRest'), 'Service-role access must remain a server-only Worker binding.');
