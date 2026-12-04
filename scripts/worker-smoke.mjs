@@ -48,7 +48,7 @@ assert.ok(supabaseAuthSource.includes("SUPABASE_AUTH_ENABLED === 'true'") && sup
 assert.ok(supabaseAuthSource.includes('createSupabaseAuthUser') && supabaseAuthSource.includes('requestSupabaseEmailOtp'), 'Supabase registration must create an unverified Auth user and send the configured email OTP.');
 assert.ok(supabaseAuthSource.includes("pending ? 'signup' : 'email'") && supabaseAuthSource.includes('bootstrapSupabaseInitialTenant'), 'Registration OTP must verify as signup and create the initial tenant only after verification.');
 assert.ok(supabaseAuthSource.includes('resolveSupabaseSession') && supabaseAuthSource.includes('signOutSupabaseSession'), 'Supabase /me and logout must validate and revoke the encrypted session.');
-assert.ok(supabaseAuthSource.includes('/api/auth/active-tenant') && supabaseAuthSource.includes('/api/auth/tenants'), 'The Supabase auth surface must support listing and switching a user's workspaces.');
+assert.ok(supabaseAuthSource.includes("/api/auth/active-tenant") && supabaseAuthSource.includes("/api/auth/tenants"), "The Supabase auth surface must support listing and switching a user workspaces.");
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
 assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
 
