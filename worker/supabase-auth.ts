@@ -408,24 +408,48 @@ async function handleVerifyCode(c: any) {
       await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
       return jsonError(c, 403, 'INVITATION_ACCOUNT_MISMATCH', 'El código no corresponde a la cuenta que recibió esta invitación.');
     }
-    const accepted = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
-      c.env, 'rpc/accept_tenant_invitation', {
+    let acceptedTenantId = '';
+    let linkedCartel: { id: string; shortCode: string } | undefined;
+    if (pendingInvite.role === 'business_owner') {
+      const linked = await supabaseServiceRest<Array<{
+        tenant_id: string; cartel_id: string; short_code: string; manufacturer_name: string; business_name: string;
+      }>>(c.env, 'rpc/accept_manufacturer_business_invitation', {
         method: 'POST',
-        body: JSON.stringify({ p_token_hash: tokenHash, p_user_id: invitationSession.user.id }),
-      },
-    );
-    if (!accepted[0] || accepted[0].tenant_id !== pendingInvite.tenant_id) {
-      await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
-      return jsonError(c, 409, 'INVITATION_UNAVAILABLE', 'La invitación venció, ya fue utilizada o no corresponde a esta cuenta.');
+        body: JSON.stringify({
+          p_token_hash: tokenHash, p_user_id: invitationSession.user.id,
+          p_business_name: pendingInvite.business_name || null,
+        }),
+      });
+      if (!linked[0]) {
+        await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
+        return jsonError(c, 409, 'BUSINESS_ALREADY_LINKED', 'No pudimos vincular este comercio. Puede que ya pertenezca a otro fabricante o que el enlace haya vencido.');
+      }
+      acceptedTenantId = linked[0].tenant_id;
+      linkedCartel = { id: linked[0].cartel_id, shortCode: linked[0].short_code };
+    } else {
+      const accepted = await supabaseServiceRest<Array<{ tenant_id: string; role: string }>>(
+        c.env, 'rpc/accept_tenant_invitation', {
+          method: 'POST',
+          body: JSON.stringify({ p_token_hash: tokenHash, p_user_id: invitationSession.user.id }),
+        },
+      );
+      if (!accepted[0] || accepted[0].tenant_id !== pendingInvite.tenant_id) {
+        await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
+        return jsonError(c, 409, 'INVITATION_UNAVAILABLE', 'La invitación venció, ya fue utilizada o no corresponde a esta cuenta.');
+      }
+      acceptedTenantId = accepted[0].tenant_id;
     }
-    const identity = await loadIdentity(c.env, invitationSession.user.id, accepted[0].tenant_id);
+    const identity = await loadIdentity(c.env, invitationSession.user.id, acceptedTenantId);
     if (!identity) {
       await signOutSupabaseSession(c.env, invitationSession.access_token).catch(() => undefined);
       return jsonError(c, 500, 'INVITATION_ACCEPT_FAILED', 'No pudimos activar tu acceso. Pedí una nueva invitación.');
     }
     await c.env.KV.delete(inviteKey);
     c.header('Set-Cookie', await setSupabaseSessionCookie(c.env, invitationSession, identity.activeTenantId));
-    return c.json({ user: identity.user, tenant: identity.tenant }, 200, { 'Cache-Control': 'no-store' });
+    return c.json({
+      user: identity.user, tenant: identity.tenant,
+      ...(linkedCartel ? { cartel: linkedCartel } : {}),
+    }, 200, { 'Cache-Control': 'no-store' });
   }
 
   const key = await pendingSignupKey(email);
