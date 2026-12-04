@@ -88,6 +88,12 @@
 - [ ] **F6.4 — Evaluar QR individual para personal y canales adicionales** si se confirma su prioridad.
 - [ ] **F6.5 — Evaluar automatizaciones y funciones avanzadas** sin incorporar review gating ni funciones excluidas por el PRD.
 
+## Migración a Supabase — avance de staging
+
+- [x] **S0.11 — Probar aislamiento RLS básico.** Pruebas transaccionales sintéticas: comercio A/B solo ve sus propios carteles y escaneos; fabricante ve carteles del comercio vinculado, pero no sus escaneos privados. Todos los fixtures se revirtieron con `ROLLBACK`.
+- [ ] **S0.12 — Configurar SMTP de Resend en Supabase Auth.** Requiere cargar la credencial SMTP como secreto directamente en el Dashboard y configurar OTP de seis dígitos; no compartir la clave en chat ni versionarla.
+- [ ] **S0.13 — Integrar OTP de Supabase en Worker detrás de flag de staging.** Mantener D1 como fuente de negocio y sesión compatible hasta completar pruebas de registro, login, invitaciones, refresh y logout.
+
 ## En curso
 
 **Sprint 2 — Alta independiente y creación de carteles**
