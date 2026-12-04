@@ -115,21 +115,19 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 La migración `tighten_server_only_table_permissions` quedó aplicada y su SQL está versionado en `supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql`. Se verificaron los grants efectivos después de aplicarla; la base continúa vacía.
 
 ### 1. Inventario y reconciliación
-- Inspeccionar el esquema real de D1 de producción y comparar con las 22 migraciones del repositorio.
-- Confirmar qué migraciones están efectivamente aplicadas en producción; no asumir que el estado de Git equivale al de D1.
-- Contar filas, detectar huérfanos, códigos duplicados, fechas inválidas y referencias entre carteles reemplazados.
-- Definir snapshot/export de D1 y checksum de cada conjunto.
+No aplica al reinicio limpio. No se harán snapshots para importación, exportaciones, checksums ni reconciliación de filas de D1. D1 solo se conserva intacta como referencia del sistema anterior mientras se desarrolla y valida la nueva aplicación.
 
 ### 2. Autenticación
 
 **Bloqueo operativo:** el proyecto todavía no tiene SMTP personalizado configurado. El SMTP compartido de Supabase solo entrega a direcciones autorizadas del equipo y no sirve para usuarios reales. Antes de probar OTP hay que cargar una API key SMTP de Resend desde el Dashboard, sin compartirla por chat ni guardarla en GitHub. Referencia: https://supabase.com/docs/guides/auth/auth-smtp.
 
-El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supabase Auth (solicitar/verificar OTP, refrescar sesión y validar access token) y PostgREST. Todavía no está conectado a las rutas de autenticación: `worker/auth.ts` sigue usando OTP, sesiones y usuarios de D1. La integración se hará detrás de un flag de staging, manteniendo D1 como fuente de negocio hasta completar el corte.
-- Configurar SMTP de Resend en Supabase Auth y OTP de 6 dígitos.
+El repositorio contiene `worker/supabase.ts` para OTP, verificación, refresh, validación de usuario y PostgREST. La rama `supabase-auth-foundation` agrega `worker/supabase-auth-session.ts`: cookie cifrada con AES-GCM, `HttpOnly`, `Secure` fuera de desarrollo local y `SameSite=Lax`; también rota refresh tokens y valida la identidad contra Supabase Auth. Este módulo aún no está conectado a las rutas activas porque el resto del Worker sigue dependiendo de D1.
+- Configurar SMTP personalizado de Resend en Supabase Auth y OTP de 6 dígitos.
 - Configurar URL de sitio, redirects y Google OAuth callback.
-- Implementar compatibilidad de sesiones/cookies en el Worker.
-- Diseñar migración de usuarios passwordless: asociación por email verificado, enlace de cuenta y resolución de duplicados.
-- Probar expiración, reutilización, intentos máximos, logout, revocación y sesiones múltiples.
+- Crear el secreto `SUPABASE_SESSION_SECRET` en Cloudflare Worker (mínimo 32 caracteres aleatorios); nunca guardarlo en GitHub ni compartirlo por chat.
+- Integrar OTP y sesión cifrada en staging; no activar el proveedor nuevo mientras endpoints de negocio sigan dependiendo de D1.
+- Probar expiración, reutilización, intentos máximos, refresh/rotación, logout y sesiones múltiples.
+- No asociar cuentas por email histórico ni migrar usuarios: cada persona se registra desde cero.
 
 ### 3. Adaptador de datos
 - Incorporar cliente Supabase server-side en el Worker.
@@ -147,12 +145,13 @@ El repositorio ya contiene `worker/supabase.ts` con llamadas server-side a Supab
 - Probar Google OAuth desde cero. No copiar conexiones ni refresh tokens antiguos.
 - No mostrar datos demo, registros ficticios ni referencias a carteles antiguos.
 
-### 5. Corte
-- Definir ventana y congelamiento de escrituras.
-- Hacer export final, migrar delta y verificar checksums.
-- Cambiar el Worker a Supabase con rollback listo.
-- Mantener D1 intacta y de solo lectura durante el período de observación.
-- No borrar D1, KV, secretos ni rutas antiguas hasta aprobación explícita y estabilidad verificada.
+### 5. Corte limpio
+- Validar staging de punta a punta antes de modificar rutas o dominios productivos.
+- Definir una ventana de corte y cambiar el Worker para que use Supabase como única fuente de datos nueva.
+- No exportar ni importar delta, usuarios, carteles, códigos, scans, invitaciones ni conexiones desde D1.
+- Mantener D1 intacta y fuera del tráfico nuevo durante el período de observación; no borrarla.
+- Los códigos QR/NFC antiguos no existirán en la base nueva y no se conservará su redirección. Los carteles nuevos recibirán códigos nuevos.
+- Preparar rollback técnico sin reactivar ni mezclar datos antiguos con la base limpia.
 
 ## Límites de esta fase
 
