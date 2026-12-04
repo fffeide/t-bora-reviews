@@ -12,7 +12,7 @@
 - [x] **S0.2 — Crear esquema inicial Reviews.** 14 tablas PostgreSQL con IDs históricos de negocio en texto, perfiles vinculados a Supabase Auth y tablas del marketplace excluidas.
 - [x] **S0.3 — Aplicar RLS y permisos mínimos.** RLS habilitado en todas las tablas; credenciales Google y escrituras administrativas reservadas al servidor; permisos sensibles restringidos por columna.
 - [x] **S0.4 — Documentar arquitectura y etapas.** Ver `docs/MIGRACION_SUPABASE.md`.
-- [ ] **S0.5 — Reconciliar D1 de producción.** Comparar esquema aplicado real, datos y migraciones antes de exportar.
+- [x] **S0.5 — Inventariar D1 de producción.** Confirmadas migraciones aplicadas hasta 0020, datos agregados y cero referencias huérfanas; 0021/0022 siguen pendientes. Falta todavía exportar y hacer checksums antes de cargar datos.
 - [ ] **S0.6 — Preparar Auth de staging.** SMTP Resend, OTP, callbacks, compatibilidad de sesiones y pruebas de seguridad.
 - [ ] **S0.7 — Implementar adaptador Supabase en Worker.** Migrar endpoints por dominio con RLS; mantener D1 como fuente productiva hasta validar.
 - [ ] **S0.8 — Migrar datos de prueba y validar.** Comparar IDs, relaciones, short codes, métricas y aislamiento multi-tenant.
