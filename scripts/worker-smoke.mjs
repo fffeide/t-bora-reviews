@@ -31,11 +31,15 @@ const supabaseApiExposure = readFileSync(new URL('../supabase/migrations/2026120
 const supabaseRoleRls = readFileSync(new URL('../supabase/migrations/20261204015515_align_rls_with_product_roles.sql', import.meta.url), 'utf8');
 const supabaseServerOnly = readFileSync(new URL('../supabase/migrations/20261204015417_tighten_server_only_table_permissions.sql', import.meta.url), 'utf8');
 const supabasePolicyMerge = readFileSync(new URL('../supabase/migrations/20261204015551_merge_profile_select_policy.sql', import.meta.url), 'utf8');
+const supabaseBootstrapMigration = readFileSync(new URL('../supabase/migrations/20261204204746_bootstrap_verified_initial_tenant.sql', import.meta.url), 'utf8');
 const supabaseMigrationPlan = readFileSync(new URL('../docs/MIGRACION_SUPABASE.md', import.meta.url), 'utf8');
 const invitationMigration = readFileSync(new URL('../migrations/0019_tenant_profile_and_manufacturer_invites.sql', import.meta.url), 'utf8');
 const manufacturerLinkMigration = readFileSync(new URL('../migrations/0020_backfill_business_manufacturer_links.sql', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.ok(supabaseSource.includes('requestSupabaseEmailOtp') && supabaseSource.includes('verifySupabaseEmailOtp') && supabaseSource.includes('refreshSupabaseSession'), 'Supabase adapter must cover OTP request, verification and refresh.');
+assert.ok(supabaseSource.includes('auth/v1/admin/users') && supabaseSource.includes('bootstrap_initial_tenant'), 'New registrations must create Auth users server-side and bootstrap their first tenant through the transactional RPC.');
+assert.ok(supabaseBootstrapMigration.includes('auth.users') && supabaseBootstrapMigration.includes('email_confirmed_at') && supabaseBootstrapMigration.includes('pg_advisory_xact_lock'), 'Initial tenant bootstrap must require a verified Auth user and serialize retries.');
+assert.ok(supabaseBootstrapMigration.includes('from anon, authenticated') && supabaseBootstrapMigration.includes('to service_role'), 'Initial tenant bootstrap RPC must be executable only by the server service role.');
 assert.ok(supabaseSessionSource.includes("name: 'AES-GCM'") && supabaseSessionSource.includes('SUPABASE_SESSION_SECRET'), 'Supabase browser sessions must be authenticated and encrypted with a Worker secret.');
 assert.ok(supabaseSessionSource.includes('HttpOnly') && supabaseSessionSource.includes('SameSite=Lax') && supabaseSessionSource.includes('Secure;'), 'Supabase session cookies must be HttpOnly, SameSite=Lax and Secure outside local development.');
 assert.ok(supabaseSessionSource.includes('refreshSupabaseSession') && supabaseSessionSource.includes('getSupabaseAuthUser'), 'Supabase sessions must rotate refresh tokens and validate the user with Auth.');
