@@ -2,8 +2,9 @@ import { Hono } from 'hono';
 import { authenticateRequest, clearedSessionCookie, getAuthRequestId, registerAuthRoutes, setAuthRequestId } from './auth';
 import { sendSecurityAlert } from './email';
 import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
+import type { SupabaseBindings } from './supabase';
 
-type Env = {
+type Env = SupabaseBindings & {
   DB: D1Database;
   KV: KVNamespace;
   ASSETS: Fetcher;
