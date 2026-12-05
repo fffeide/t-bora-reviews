@@ -556,7 +556,7 @@ async function handleBusinessReports(c: any) {
       if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede modificar los reportes.');
       const body = await c.req.json().catch(() => null) as any;
       const deliveryDay = ['monday','friday','sunday'].includes(body?.deliveryDay) ? body.deliveryDay : null;
-      const deliveryHour = typeof body?.deliveryHour === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(body.deliveryHour) ? body.deliveryHour : null;
+      const deliveryHour = typeof body?.deliveryHour === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(body.deliveryHour) ? body.deliveryHour : null;
       const channel = ['email','whatsapp','both'].includes(body?.channel) ? body.channel : null;
       const emailRecipient = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : '';
       const whatsappPhone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
