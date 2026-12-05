@@ -913,6 +913,14 @@ export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ 
   app.use('/api/business/stands', businessHandler);
   app.use('/api/business/stands/*', businessHandler);
 
+  const staffHandler = async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (['GET','POST','PATCH','DELETE'].includes(c.req.method)) return handleBusinessStaff(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta operación todavía no está migrada a Supabase.');
+  };
+  app.use('/api/business/staff', staffHandler);
+  app.use('/api/business/staff/*', staffHandler);
+
   app.use('/api/business/summary', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'GET') return handleBusinessSummary(c);
