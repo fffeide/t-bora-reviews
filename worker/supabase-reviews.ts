@@ -558,17 +558,23 @@ async function handleBusinessReports(c: any) {
       const deliveryDay = ['monday','friday','sunday'].includes(body?.deliveryDay) ? body.deliveryDay : null;
       const deliveryHour = typeof body?.deliveryHour === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(body.deliveryHour) ? body.deliveryHour : null;
       const channel = ['email','whatsapp','both'].includes(body?.channel) ? body.channel : null;
-      const emailRecipient = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : '';
+      const emailRecipient = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : (actor.identity.user.email || '');
       const whatsappPhone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
-      if (!deliveryDay || !deliveryHour || !channel || emailRecipient.length > 254 || whatsappPhone.length > 32) {
-        return error(c, 400, 'INVALID_REPORT_SETTINGS', 'Revisá el día, horario y canal de entrega.');
+      const emailValid = !['email', 'both'].includes(channel || '') || /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailRecipient);
+      const phoneValid = !['whatsapp', 'both'].includes(channel || '') || /^\\+?[0-9 ()-]{8,24}$/.test(whatsappPhone);
+      if (!deliveryDay || !deliveryHour || !channel || emailRecipient.length > 254 || whatsappPhone.length > 32 || !emailValid || !phoneValid) {
+        return error(c, 400, 'INVALID_REPORT_SETTINGS', 'Revisá el día, horario, correo y teléfono de entrega.');
       }
-      const rows = await supabaseServiceRest<Array<{ tenant_id: string }>>(c.env,
-        'business_report_settings?on_conflict=tenant_id&select=tenant_id', {
+      const rows = await supabaseServiceRest<Array<{ tenant_id: string; delivery_day: string; delivery_hour: string; channel: string; email_recipient: string; whatsapp_phone: string }>>(c.env,
+        'business_report_settings?on_conflict=tenant_id&select=tenant_id,delivery_day,delivery_hour,channel,email_recipient,whatsapp_phone', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
           body: JSON.stringify({ tenant_id: businessId, delivery_day: deliveryDay, delivery_hour: deliveryHour, channel, email_recipient: emailRecipient, whatsapp_phone: whatsappPhone, updated_at: now.toISOString() }),
         });
-      return c.json({ success: rows.length > 0 });
+      const saved = rows[0];
+      return c.json(saved ? {
+        deliveryDay: saved.delivery_day, deliveryHour: saved.delivery_hour, channel: saved.channel,
+        emailRecipient: saved.email_recipient, whatsappPhone: saved.whatsapp_phone,
+      } : error(c, 500, 'REPORT_SETTINGS_SAVE_FAILED', 'No pudimos guardar la configuración de reportes.'));
     }
   }
 
