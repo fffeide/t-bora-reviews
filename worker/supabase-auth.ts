@@ -389,7 +389,7 @@ async function handleVerifyCode(c: any) {
       return jsonError(c, 400, 'INVALID_CODE', 'El código no es válido o venció. Pedí uno nuevo.');
     }
     const inviteKey = await pendingInvitationKey(email);
-    const pendingInvite = await c.env.KV.get<PendingInvitation>(inviteKey, 'json');
+    const pendingInvite = await c.env.KV.get(inviteKey, 'json') as PendingInvitation | null;
     const tokenHash = await digest(invitationToken);
     if (!pendingInvite || pendingInvite.token_hash !== tokenHash) {
       return jsonError(c, 400, 'INVITATION_CHALLENGE_MISSING', 'Pedí un código nuevo desde el enlace de invitación.');
