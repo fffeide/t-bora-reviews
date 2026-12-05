@@ -26,8 +26,10 @@ const supabaseSource = readFileSync(new URL('../worker/supabase.ts', import.meta
 const supabaseSessionSource = readFileSync(new URL('../worker/supabase-auth-session.ts', import.meta.url), 'utf8');
 const supabaseAuthSource = readFileSync(new URL('../worker/supabase-auth.ts', import.meta.url), 'utf8');
 const supabaseReviewsSource = readFileSync(new URL('../worker/supabase-reviews.ts', import.meta.url), 'utf8');
-const supabaseCartelReplacement = readFileSync(new URL('../supabase/migrations/20261205001000_replace_cartel_atomic.sql', import.meta.url), 'utf8');
-const supabaseCartelReplacementHardening = readFileSync(new URL('../supabase/migrations/20261205002000_fix_replace_cartel_actor_validation.sql', import.meta.url), 'utf8');
+const supabaseCartelReplacement = readFileSync(new URL('../supabase/migrations/20261205011005_replace_cartel_atomic.sql', import.meta.url), 'utf8');
+const supabaseCartelReplacementHardening = readFileSync(new URL('../supabase/migrations/20261205011325_fix_replace_cartel_actor_validation.sql', import.meta.url), 'utf8');
+const supabaseCartelScanOperations = readFileSync(new URL('../supabase/migrations/20261205010953_supabase_cartel_scan_operations.sql', import.meta.url), 'utf8');
+const supabaseDropUnscopedReplacement = readFileSync(new URL('../supabase/migrations/20261205011504_drop_unscoped_replace_cartel.sql', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204014828_harden_column_permissions.sql', import.meta.url), 'utf8');
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204015230_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
@@ -79,6 +81,9 @@ assert.ok(supabaseReviewsSource.includes('recentScans') && supabaseReviewsSource
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseReviewsSource), false, 'Supabase cartel, scan and redirect routes must not access D1.');
 assert.ok(supabaseCartelReplacement.includes('for update') && supabaseCartelReplacement.includes('security definer') && supabaseCartelReplacement.includes('replaced_by_cartel_id') && supabaseCartelReplacement.includes('grant execute') && supabaseCartelReplacement.includes('to service_role'), 'Cartel replacement must be atomic, preserve the printed short code and be server-only.');
 assert.ok(supabaseCartelReplacementHardening.includes('p_actor_user_id') && supabaseCartelReplacementHardening.includes('public.memberships') && !supabaseCartelReplacementHardening.includes('private.has_tenant_role'), 'The service-role replacement RPC must validate the explicit actor membership rather than auth.uid().');
+assert.ok(supabaseCartelScanOperations.includes('record_cartel_scan') && supabaseCartelScanOperations.includes('business_cartel_scan_stats') && supabaseCartelScanOperations.includes('cartel_scan_detail'), 'Scan recording and business analytics must be transactional and server-only.');
+assert.ok(supabaseDropUnscopedReplacement.includes('drop function if exists public.replace_cartel') && supabaseDropUnscopedReplacement.includes('text,text,text,text,text,text,text,text,text'), 'The unused unscoped replacement overload must be removed.');
+assert.ok(supabaseReviewsSource.includes('rpc/record_cartel_scan') && supabaseReviewsSource.includes('first_scan'), 'Real redirects must record real scans and create a deduplicated first-interaction alert.');
 
 
 
