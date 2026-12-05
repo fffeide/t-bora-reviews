@@ -106,21 +106,15 @@ async function listBusinessCartels(env: ReviewsEnv, businessId: string, includeT
       + '&order=created_at.desc&limit=1000');
   if (!rows.length) return [];
   const visibleRows = includeTrash ? rows : rows.filter((row) => row.status !== 'trash' && row.status !== 'replaced');
-  const ids = [...new Set(rows.map((row) => row.id))];
-  const scans = await supabaseServiceRest<Array<{ cartel_id: string; created_at: string }>>(env,
-    'scans?select=cartel_id,created_at&is_test=eq.false&cartel_id=in.('
-      + ids.map((id) => encodeURIComponent(id)).join(',') + ')&order=created_at.desc&limit=10000');
-  const counts = new Map<string, number>();
-  const latest = new Map<string, string>();
-  const lineageById = new Map(rows.map((row) => [row.id, row.lineage_id || row.id]));
-  for (const scan of scans) {
-    const lineage = lineageById.get(scan.cartel_id) || scan.cartel_id;
-    counts.set(lineage, (counts.get(lineage) || 0) + 1);
-    if (!latest.has(lineage)) latest.set(lineage, scan.created_at);
-  }
+  const stats = await supabaseServiceRest<Array<{ lineage_id: string; scans_count: number; last_scanned_at: string | null }>>(
+    env, 'rpc/business_cartel_scan_stats', {
+      method: 'POST', body: JSON.stringify({ p_business_id: businessId }),
+    },
+  );
+  const byLineage = new Map(stats.map((item) => [item.lineage_id, item]));
   return visibleRows.map((row) => {
-    const lineage = row.lineage_id || row.id;
-    return mapCartel(row, counts.get(lineage) || 0, latest.get(lineage));
+    const summary = byLineage.get(row.lineage_id || row.id);
+    return mapCartel(row, Number(summary?.scans_count || 0), summary?.last_scanned_at || undefined);
   });
 }
 
@@ -313,44 +307,32 @@ async function handleBusinessStands(c: any) {
   if (method === 'GET' && suffix === 'detail') {
     const cartel = await readCartel(c.env, id, businessId);
     if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
-    const lineage = cartel.lineage_id || cartel.id;
-    const related = await supabaseServiceRest<Array<{ id: string }>>(c.env,
-      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId)
-        + '&or=(id.eq.' + encodeURIComponent(cartel.id) + ',lineage_id.eq.' + encodeURIComponent(lineage) + ')');
-    const relatedIds = related.map((row) => row.id);
-    const scans = relatedIds.length ? await supabaseServiceRest<Array<{ id: string; channel: string; created_at: string }>>(c.env,
-      'scans?select=id,channel,created_at&is_test=eq.false&cartel_id=in.(' + relatedIds.map(encodeURIComponent).join(',') + ')&order=created_at.desc&limit=5000') : [];
-    const now = new Date();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const monthly = scans.filter((scan) => new Date(scan.created_at) >= monthStart);
-    const hours = new Map<string, number>();
-    const days = new Map<number, number>();
-    for (const scan of scans) {
-      const date = new Date(scan.created_at);
-      const hour = String(date.getUTCHours()).padStart(2, '0');
-      hours.set(hour, (hours.get(hour) || 0) + 1);
-      days.set(date.getUTCDay(), (days.get(date.getUTCDay()) || 0) + 1);
-    }
-    const peakHour = [...hours.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const peakDay = [...days.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
+    const summary = await supabaseServiceRest<any>(c.env, 'rpc/cartel_scan_detail', {
+      method: 'POST',
+      body: JSON.stringify({ p_business_id: businessId, p_lineage_id: cartel.lineage_id || cartel.id }),
+    });
+    const timeline = (summary.timeline || []).map((scan: any) => ({
+      id: scan.id, cartelId: cartel.id, type: 'scan', title: 'Interacción registrada',
+      description: scan.channel === 'nfc' ? 'Acceso mediante chip NFC'
+        : scan.channel === 'qr' ? 'Acceso mediante código QR'
+        : 'Acceso mediante enlace sin canal identificado',
+      timestamp: scan.created_at,
+    }));
+    timeline.push({
+      id: 'created-' + cartel.id, cartelId: cartel.id, type: 'created',
+      title: 'Cartel creado', description: 'Enlace permanente de redirección asignado',
+      timestamp: cartel.created_at,
+    });
     return c.json({
-      cartel: mapCartel(cartel, scans.length, scans[0]?.created_at),
-      totalScans: scans.length, monthScans: monthly.length,
-      nfcScans: monthly.filter((scan) => scan.channel === 'nfc').length,
-      qrScans: monthly.filter((scan) => scan.channel === 'qr').length,
-      peakHour: peakHour ? peakHour + ':00 h' : 'Sin datos suficientes',
-      peakDay: peakDay !== undefined ? weekdays[peakDay] : 'Sin datos suficientes',
+      cartel: mapCartel(cartel, Number(summary.totalScans || 0)),
+      totalScans: Number(summary.totalScans || 0),
+      monthScans: Number(summary.monthScans || 0),
+      nfcScans: Number(summary.nfcScans || 0),
+      qrScans: Number(summary.qrScans || 0),
+      peakHour: summary.peakHour || 'Sin datos suficientes',
+      peakDay: summary.peakDay || 'Sin datos suficientes',
       privacyMessage: 'No registramos el dispositivo ni la ubicación del visitante. Guardamos el cartel, el canal y la fecha.',
-      timeline: [
-        ...scans.slice(0, 12).map((scan) => ({
-          id: scan.id, cartelId: cartel.id, type: 'scan',
-          title: 'Interacción registrada',
-          description: scan.channel === 'nfc' ? 'Acceso mediante chip NFC' : scan.channel === 'qr' ? 'Acceso mediante código QR' : 'Acceso mediante enlace sin canal identificado',
-          timestamp: scan.created_at,
-        })),
-        { id: 'created-' + cartel.id, cartelId: cartel.id, type: 'created', title: 'Cartel creado', description: 'Enlace permanente de redirección asignado', timestamp: cartel.created_at },
-      ],
+      timeline,
     });
   }
 
@@ -530,12 +512,11 @@ async function handleManufacturerStands(c: any) {
 }
 
 async function writePublicScan(c: any, cartelId: string, channel: 'nfc' | 'qr' | 'unknown', staffId?: string) {
-  const write = supabaseServiceRest(c.env, 'scans', {
+  const write = supabaseServiceRest(c.env, 'rpc/record_cartel_scan', {
     method: 'POST',
-    headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({
-      id: crypto.randomUUID(), cartel_id: cartelId, channel, is_test: false,
-      ...(staffId ? { staff_id: staffId } : {}),
+      p_scan_id: crypto.randomUUID(), p_cartel_id: cartelId,
+      p_channel: channel, p_staff_id: staffId || null,
     }),
   }).catch(() => undefined);
   if (c.executionCtx?.waitUntil) c.executionCtx.waitUntil(write);
