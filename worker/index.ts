@@ -4,6 +4,7 @@ import { sendSecurityAlert } from './email';
 import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
 import type { SupabaseBindings } from './supabase';
 import { registerSupabaseAuthRoutes } from './supabase-auth';
+import { registerSupabaseCartelRoutes } from './supabase-cartels';
 import { registerSupabaseReviewsRoutes } from './supabase-reviews';
 
 type Env = SupabaseBindings & {
@@ -97,6 +98,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 registerSupabaseAuthRoutes(app);
+registerSupabaseCartelRoutes(app);
 registerSupabaseReviewsRoutes(app);
 registerAuthRoutes(app);
 registerGoogleBusinessRoutes(app);
