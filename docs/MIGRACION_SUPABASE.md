@@ -119,11 +119,12 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - `worker/index.ts` registra el interceptor Supabase antes de las rutas D1. Solo se activa con `SUPABASE_AUTH_ENABLED=true`; si está apagado, las rutas antiguas siguen funcionando. Si está encendido, las rutas auth aún no migradas fallan cerradas con 503 y no caen en D1.
 - El frontend conserva el contrato HTTP actual; se amplió el normalizador de roles para aceptar `manufacturer_staff` y `manufacturer_viewer`.
 - Se agregaron comprobaciones estáticas para OTP, sesiones, tenant switching, bandera de activación y ausencia de referencias a D1 en el nuevo módulo.
-- Se agregó `worker/supabase-reviews.ts` para listar, crear, consultar, editar, retirar, probar y reemplazar carteles; listar carteles de fabricante sin métricas privadas; registrar escaneos de prueba y redirigir QR/NFC por short code.
+- Se agregó `worker/supabase-reviews.ts` para listar, crear, consultar, editar, retirar, probar y reemplazar carteles; listar carteles de fabricante sin métricas privadas; registrar escaneos de prueba y redirigir QR/NFC por short code. También migra los resúmenes de actividad del comercio y las métricas agregadas de red del fabricante.
 - El módulo mantiene `https://r.tabora.ar/<shortCode>?via=qr|nfc`, valida destinos HTTPS oficiales de Google y registra únicamente interacciones reales en `scans` con `is_test=false`; las pruebas se marcan `is_test=true`. No registra dispositivo ni ubicación ni afirma que se haya publicado una reseña.
 - El reemplazo usa la RPC transaccional `replace_cartel`: conserva el código impreso en el nuevo cartel y mantiene el historial por linaje. Fabricantes solo reciben metadatos de carteles, nunca métricas privadas de los comercios.
 - Las rutas se activan por separado con `SUPABASE_REVIEWS_ENABLED=true` y requieren `SUPABASE_AUTH_ENABLED=true`; ambas banderas siguen apagadas en producción. No se tocó DNS, D1 ni el Worker desplegado.
-- Todavía faltan los endpoints de resumen/métricas, alertas, staff y tareas de retención/limpieza. No se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva.
+- Las métricas del fabricante son agregadas por red: no incluyen conteos, tendencias ni detalle de escaneos por comercio; `topCartel` se devuelve vacío para no exponer actividad privada. Las métricas del comercio sí incluyen detalle de sus propios carteles.
+- Todavía faltan reportes históricos, alertas, gestión de staff y tareas de retención/limpieza. No se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva.
 - El flujo sigue inactivo: no se configuraron secretos, SMTP, dominios ni despliegues. El login D1 continúa siendo el único flujo activo.
 
 ## Etapas pendientes
