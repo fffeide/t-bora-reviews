@@ -161,8 +161,36 @@ async function handleBusinessStands(c: any) {
   if (auth.response) return auth.response;
   const actor = auth.actor;
 
-  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para acceder a estos carteles.');
   const businessId = actor.identity.activeTenantId;
+
+  if (method === 'POST' && suffix === 'replace' && canReadManufacturer(actor)) {
+    if (!canWriteManufacturer(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para reemplazar carteles de este fabricante.');
+    const body = await c.req.json().catch(() => null) as any;
+    const matches = await supabaseServiceRest<CartelRow[]>(c.env,
+      'cartels?select=*&manufacturer_id=eq.' + encodeURIComponent(businessId)
+        + '&or=(id.eq.' + encodeURIComponent(id) + ',short_code.eq.' + encodeURIComponent(id) + ')&status=eq.active&limit=1');
+    const cartel = matches[0];
+    if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel activo no encontrado en tu red.');
+    const name = typeof body?.name === 'string' ? body.name.trim() : cartel.name;
+    const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : (cartel.location_description || '');
+    const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : cartel.target_url;
+    const reason = ['broken', 'lost', 'chip_failure', 'design_update'].includes(body?.reason) ? body.reason : 'design_update';
+    if (!name || name.length > 100 || location.length > 160 || !validGoogleDestination(targetUrl)) {
+      return error(c, 400, 'INVALID_REPLACEMENT', 'Revisá el nombre, la ubicación y el enlace de Google.');
+    }
+    const result = await supabaseServiceRest<{ old: CartelRow; new: CartelRow }>(c.env, 'rpc/replace_cartel', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_cartel_id: cartel.id, p_actor_user_id: actor.resolved.user.id,
+        p_actor_tenant_id: businessId, p_actor_role: actor.identity.user.role,
+        p_name: name, p_location_description: location, p_target_url: targetUrl, p_reason: reason,
+      }),
+    });
+    if (!result?.new) return error(c, 409, 'REPLACEMENT_CONFLICT', 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.');
+    return c.json({ old: mapCartel(result.old), new: mapCartel(result.new) }, 201);
+  }
+
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para acceder a estos carteles.');
 
   if (!id && method === 'GET') {
     return c.json(await listBusinessCartels(c.env, businessId, c.req.query('includeTrash') === 'true'), 200, { 'Cache-Control': 'no-store' });
@@ -270,7 +298,7 @@ async function handleBusinessStands(c: any) {
     if (!name || name.length > 100 || location.length > 160 || !validGoogleDestination(targetUrl)) {
       return error(c, 400, 'INVALID_REPLACEMENT', 'Revisá el nombre, la ubicación y el enlace de Google.');
     }
-    const replaced = await supabaseServiceRest<Array<{ replace_cartel: { old: CartelRow; new: CartelRow } }>>(c.env, 'rpc/replace_cartel', {
+    const replaced = await supabaseServiceRest<{ old: CartelRow; new: CartelRow }>(c.env, 'rpc/replace_cartel', {
       method: 'POST',
       body: JSON.stringify({
         p_cartel_id: cartel.id, p_actor_user_id: actor.resolved.user.id,
@@ -278,9 +306,8 @@ async function handleBusinessStands(c: any) {
         p_name: name, p_location_description: location, p_target_url: targetUrl, p_reason: reason,
       }),
     });
-    const result = replaced[0]?.replace_cartel;
-    if (!result) return error(c, 409, 'REPLACEMENT_CONFLICT', 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.');
-    return c.json({ old: mapCartel(result.old), new: mapCartel(result.new) }, 201);
+    if (!replaced?.new) return error(c, 409, 'REPLACEMENT_CONFLICT', 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.');
+    return c.json({ old: mapCartel(replaced.old), new: mapCartel(replaced.new) }, 201);
   }
 
   if (method === 'GET' && suffix === 'detail') {
