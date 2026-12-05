@@ -209,22 +209,6 @@ async function loadIdentity(env: SupabaseBindings, userId: string, activeTenantI
   };
 }
 
-/** Resolve the active Supabase identity for other server-side feature modules. */
-export async function resolveSupabaseRequestIdentity(
-  request: Request,
-  env: SupabaseSessionBindings,
-) {
-  const resolved = await resolveSupabaseSession(request, env);
-  if (!resolved) return null;
-  const identity = await loadIdentity(env, resolved.session.userId, resolved.session.activeTenantId);
-  if (!identity) return null;
-  return {
-    ...identity,
-    accessToken: resolved.session.accessToken,
-    refreshedCookie: resolved.refreshedCookie,
-  };
-}
-
 function enabled(env: SupabaseAuthEnv): boolean {
   return env.SUPABASE_AUTH_ENABLED === 'true';
 }
