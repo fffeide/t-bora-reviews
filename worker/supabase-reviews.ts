@@ -405,6 +405,236 @@ async function readScans(env: ReviewsEnv, cartelIds: string[], days: number) {
   return all.slice(0, 20000);
 }
 
+async function readStaffScans(env: ReviewsEnv, staffIds: string[], since: string) {
+  const counts = new Map<string, number>();
+  for (let start = 0; start < staffIds.length; start += 100) {
+    const chunk = staffIds.slice(start, start + 100);
+    const endpoint = 'scans?select=staff_id&staff_id=not.is.null&is_test=eq.false&created_at=gte.'
+      + encodeURIComponent(since) + '&staff_id=in.(' + chunk.map(encodeURIComponent).join(',') + ')';
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const page = await supabaseServiceRest<Array<{ staff_id: string }>>(env, endpoint, {
+        headers: { 'Range-Unit': 'items', Range: offset + '-' + (offset + 999) },
+      });
+      for (const row of page) counts.set(row.staff_id, (counts.get(row.staff_id) || 0) + 1);
+      if (page.length < 1000) break;
+    }
+  }
+  return counts;
+}
+
+async function handleBusinessStaff(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para acceder al equipo de este comercio.');
+  const businessId = actor.identity.activeTenantId;
+  const parts = new URL(c.req.url).pathname.split('/').filter(Boolean);
+  const staffId = parts[3] ? decodeURIComponent(parts[3]) : '';
+
+  if (c.req.method === 'GET' && !staffId) {
+    const rows = await supabaseServiceRest<Array<{ id: string; tenant_id: string; name: string; role: string; short_code: string; active: boolean; created_at: string }>>(c.env,
+      'business_staff?select=id,tenant_id,name,role,short_code,active,created_at&tenant_id=eq.'
+        + encodeURIComponent(businessId) + '&active=eq.true&order=created_at.asc&limit=500');
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+    const counts = await readStaffScans(c.env, rows.map((row) => row.id), monthStart);
+    const ranked = rows.map((row) => ({
+      id: row.id, businessId: row.tenant_id, name: row.name, role: row.role, shortCode: row.short_code,
+      scansThisMonth: counts.get(row.id) || 0, active: row.active,
+    })).sort((a, b) => b.scansThisMonth - a.scansThisMonth);
+    return c.json(ranked.map((row, index) => ({ ...row, rank: index + 1 })), 200, { 'Cache-Control': 'no-store' });
+  }
+
+  if (!staffId && c.req.method === 'POST') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede administrar colaboradores.');
+    const body = await c.req.json().catch(() => null) as any;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const role = typeof body?.role === 'string' ? body.role.trim() : '';
+    if (!name || name.length > 80 || !role || role.length > 60) {
+      return error(c, 400, 'INVALID_STAFF', 'Revisá el nombre y el puesto del colaborador.');
+    }
+    let shortCode = '';
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const candidate = makeShortCode();
+      const [cartels, staff] = await Promise.all([
+        supabaseServiceRest<Array<{ id: string }>>(c.env, 'cartels?select=id&short_code=eq.' + candidate + '&limit=1'),
+        supabaseServiceRest<Array<{ id: string }>>(c.env, 'business_staff?select=id&short_code=eq.' + candidate + '&limit=1'),
+      ]);
+      if (!cartels.length && !staff.length) { shortCode = candidate; break; }
+    }
+    if (!shortCode) return error(c, 503, 'CODE_GENERATION_FAILED', 'No pudimos generar un enlace único. Intentá otra vez.');
+    const id = crypto.randomUUID();
+    const created = await supabaseServiceRest<Array<{ id: string; tenant_id: string; name: string; role: string; short_code: string; active: boolean }>>(c.env, 'business_staff', {
+      method: 'POST', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ id, tenant_id: businessId, name, role, short_code: shortCode, active: true }),
+    });
+    const row = created[0];
+    if (!row) return error(c, 500, 'STAFF_CREATE_FAILED', 'No pudimos crear el colaborador.');
+    return c.json({ id: row.id, businessId: row.tenant_id, name: row.name, role: row.role, shortCode: row.short_code, scansThisMonth: 0, rank: 1, active: true }, 201);
+  }
+
+  if (staffId && c.req.method === 'PATCH') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede editar colaboradores.');
+    const body = await c.req.json().catch(() => null) as any;
+    const current = await supabaseServiceRest<Array<{ id: string; name: string; role: string }>>(c.env,
+      'business_staff?select=id,name,role&id=eq.' + encodeURIComponent(staffId)
+        + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&active=eq.true&limit=1');
+    if (!current[0]) return error(c, 404, 'NOT_FOUND', 'Colaborador no encontrado o inactivo.');
+    const name = body?.name === undefined ? current[0].name : (typeof body.name === 'string' ? body.name.trim() : '');
+    const role = body?.role === undefined ? current[0].role : (typeof body.role === 'string' ? body.role.trim() : '');
+    if (!name || name.length > 80 || !role || role.length > 60) return error(c, 400, 'INVALID_STAFF', 'Revisá el nombre y el puesto del colaborador.');
+    const rows = await supabaseServiceRest<Array<{ id: string; tenant_id: string; name: string; role: string }>>(c.env,
+      'business_staff?id=eq.' + encodeURIComponent(staffId) + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&select=*', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ name, role, updated_at: new Date().toISOString() }),
+      });
+    return rows[0] ? c.json({ id: rows[0].id, businessId: rows[0].tenant_id, name: rows[0].name, role: rows[0].role }) : error(c, 404, 'NOT_FOUND', 'Colaborador no encontrado.');
+  }
+
+  if (staffId && c.req.method === 'DELETE') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede quitar colaboradores.');
+    const rows = await supabaseServiceRest<Array<{ id: string }>>(c.env,
+      'business_staff?id=eq.' + encodeURIComponent(staffId) + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&active=eq.true&select=id', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ active: false, updated_at: new Date().toISOString() }),
+      });
+    return rows.length ? c.json({ success: true }) : error(c, 404, 'NOT_FOUND', 'Colaborador no encontrado o ya inactivo.');
+  }
+
+  return error(c, 405, 'METHOD_NOT_ALLOWED', 'Método no permitido para esta ruta del equipo.');
+}
+
+async function handleBusinessAlerts(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver las alertas de este comercio.');
+  const businessId = actor.identity.activeTenantId;
+  if (c.req.method === 'GET') {
+    const rows = await supabaseServiceRest<Array<{ id: string; tenant_id: string; type: string; title: string; message: string; severity: string; read_at: string | null; created_at: string }>>(c.env,
+      'business_alerts?select=id,tenant_id,type,title,message,severity,read_at,created_at&tenant_id=eq.'
+        + encodeURIComponent(businessId) + '&order=created_at.desc&limit=100');
+    return c.json(rows.map((row) => ({
+      id: row.id, tenantId: row.tenant_id, type: row.type, title: row.title, message: row.message,
+      severity: row.severity, read: Boolean(row.read_at), createdAt: row.created_at,
+    })), 200, { 'Cache-Control': 'no-store' });
+  }
+  if (c.req.method === 'PATCH') {
+    const body = await c.req.json().catch(() => null) as any;
+    const alertId = typeof body?.alertId === 'string' ? body.alertId.trim() : '';
+    if (!alertId || body?.read !== true) return error(c, 400, 'INVALID_ALERT_UPDATE', 'La actualización de alerta no es válida.');
+    const rows = await supabaseServiceRest<Array<{ id: string }>>(c.env,
+      'business_alerts?id=eq.' + encodeURIComponent(alertId) + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&select=id', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ read_at: new Date().toISOString() }),
+      });
+    return rows.length ? c.body(null, 204) : error(c, 404, 'NOT_FOUND', 'Alerta no encontrada.');
+  }
+  return error(c, 405, 'METHOD_NOT_ALLOWED', 'Método no permitido para las alertas.');
+}
+
+async function handleBusinessReports(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver los reportes de este comercio.');
+  const businessId = actor.identity.activeTenantId;
+  const path = new URL(c.req.url).pathname;
+  const now = new Date();
+  if (path.endsWith('/settings')) {
+    if (c.req.method === 'GET') {
+      const rows = await supabaseServiceRest<Array<{ delivery_day: string; delivery_hour: string; channel: string; email_recipient: string; whatsapp_phone: string }>>(c.env,
+        'business_report_settings?select=delivery_day,delivery_hour,channel,email_recipient,whatsapp_phone&tenant_id=eq.'
+          + encodeURIComponent(businessId) + '&limit=1');
+      const row = rows[0];
+      return c.json({
+        deliveryDay: row?.delivery_day || 'monday', deliveryHour: row?.delivery_hour || '09:00',
+        channel: row?.channel || 'email', emailRecipient: row?.email_recipient || actor.identity.user.email,
+        whatsappPhone: row?.whatsapp_phone || '',
+      });
+    }
+    if (c.req.method === 'PATCH') {
+      if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede modificar los reportes.');
+      const body = await c.req.json().catch(() => null) as any;
+      const deliveryDay = ['monday','friday','sunday'].includes(body?.deliveryDay) ? body.deliveryDay : null;
+      const deliveryHour = typeof body?.deliveryHour === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(body.deliveryHour) ? body.deliveryHour : null;
+      const channel = ['email','whatsapp','both'].includes(body?.channel) ? body.channel : null;
+      const emailRecipient = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : '';
+      const whatsappPhone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
+      if (!deliveryDay || !deliveryHour || !channel || emailRecipient.length > 254 || whatsappPhone.length > 32) {
+        return error(c, 400, 'INVALID_REPORT_SETTINGS', 'Revisá el día, horario y canal de entrega.');
+      }
+      const rows = await supabaseServiceRest<Array<{ tenant_id: string }>>(c.env,
+        'business_report_settings?on_conflict=tenant_id&select=tenant_id', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify({ tenant_id: businessId, delivery_day: deliveryDay, delivery_hour: deliveryHour, channel, email_recipient: emailRecipient, whatsapp_phone: whatsappPhone, updated_at: now.toISOString() }),
+        });
+      return c.json({ success: rows.length > 0 });
+    }
+  }
+
+  const cartels = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId) + '&order=created_at.desc&limit=1000');
+  const scans = await readScans(c.env, cartels.map((row) => row.id), path.endsWith('/weekly-preview') ? 14 : 730);
+  const cartelById = new Map(cartels.map((row) => [row.id, row]));
+  const currentByLineage = new Map<string, CartelRow>();
+  for (const row of cartels) {
+    const lineage = row.lineage_id || row.id;
+    if (row.status === 'active' || !currentByLineage.has(lineage)) currentByLineage.set(lineage, row);
+  }
+  if (path.endsWith('/weekly-preview')) {
+    const current = scans.filter((scan) => new Date(scan.created_at).getTime() >= now.getTime() - 7 * 86400000);
+    const previous = scans.filter((scan) => {
+      const time = new Date(scan.created_at).getTime();
+      return time >= now.getTime() - 14 * 86400000 && time < now.getTime() - 7 * 86400000;
+    });
+    const topCounts = new Map<string, number>();
+    for (const scan of current) {
+      const source = cartelById.get(scan.cartel_id);
+      if (!source) continue;
+      const currentCartel = currentByLineage.get(source.lineage_id || source.id) || source;
+      topCounts.set(currentCartel.id, (topCounts.get(currentCartel.id) || 0) + 1);
+    }
+    const topId = [...topCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const top = topId ? currentByLineage.get([...currentByLineage.keys()].find((key) => currentByLineage.get(key)?.id === topId) || '') : null;
+    const quiet = cartels.filter((row) => row.status === 'active').sort((a, b) => {
+      const count = (id: string) => current.filter((scan) => {
+        const source = cartelById.get(scan.cartel_id);
+        return source && (source.lineage_id || source.id) === id;
+      }).length;
+      return count(a.lineage_id || a.id) - count(b.lineage_id || b.id);
+    })[0];
+    const delta = previous.length ? Math.round(((current.length - previous.length) / previous.length) * 100) : null;
+    const format = (date: Date) => date.toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const comparison = delta === null ? 'Todavía no hay una semana anterior con actividad para comparar.' : (delta >= 0 ? '+' : '') + delta + '% frente a la semana anterior.';
+    return c.json({
+      period: format(new Date(now.getTime() - 7 * 86400000)) + ' - ' + format(now),
+      line1: 'En los últimos 7 días se registraron ' + current.length + ' interacciones reales (' + current.filter((scan) => scan.channel === 'qr').length + ' QR y ' + current.filter((scan) => scan.channel === 'nfc').length + ' NFC). ' + comparison,
+      line2: top ? 'El cartel "' + top.name + '" fue el más activo con ' + (topCounts.get(top.id) || 0) + ' interacciones.' : 'Todavía no hay interacciones reales registradas en este período.',
+      line3: 'Las reseñas de Google no están conectadas: no calculamos ni inventamos reseñas potenciales.',
+      suggestedAction: quiet ? 'El cartel "' + quiet.name + '" fue el de menor actividad esta semana. Revisá su ubicación y que el QR/NFC esté visible.' : 'Activá tus carteles en los puntos donde tus clientes puedan verlos fácilmente.',
+    });
+  }
+  const byMonth = new Map<string, { total: number; nfc: number; qr: number; top: Map<string, number> }>();
+  for (const scan of scans) {
+    const month = scan.created_at.slice(0, 7);
+    const row = byMonth.get(month) || { total: 0, nfc: 0, qr: 0, top: new Map<string, number>() };
+    row.total += 1;
+    if (scan.channel === 'nfc') row.nfc += 1;
+    if (scan.channel === 'qr') row.qr += 1;
+    const source = cartelById.get(scan.cartel_id);
+    if (source) {
+      const currentCartel = currentByLineage.get(source.lineage_id || source.id) || source;
+      row.top.set(currentCartel.id, (row.top.get(currentCartel.id) || 0) + 1);
+    }
+    byMonth.set(month, row);
+  }
+  const reports = [...byMonth.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 24).map(([month, row]) => ({
+    id: month, businessId, month, totalScans: row.total, nfcScans: row.nfc, qrScans: row.qr,
+    ...(row.top.size ? { topCartelId: [...row.top.entries()].sort((a, b) => b[1] - a[1])[0][0] } : {}),
+  }));
+  return c.json(reports, 200, { 'Cache-Control': 'no-store' });
+}
+
 async function handleBusinessSummary(c: any) {
   const auth = await requireActor(c);
   if (auth.response) return auth.response;
@@ -585,6 +815,31 @@ export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ 
   app.use('/api/manufacturer/summary', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'GET') return handleManufacturerSummary(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
+
+  const staffHandler = async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (['GET', 'POST', 'PATCH', 'DELETE'].includes(c.req.method)) return handleBusinessStaff(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  };
+  app.use('/api/business/staff', staffHandler);
+  app.use('/api/business/staff/*', staffHandler);
+
+  app.use('/api/business/alerts', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET' || c.req.method === 'PATCH') return handleBusinessAlerts(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
+
+  app.use('/api/business/reports', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET') return handleBusinessReports(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
+  app.use('/api/business/reports/*', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET' || c.req.method === 'PATCH') return handleBusinessReports(c);
     return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
   });
 
