@@ -566,11 +566,18 @@ async function handleOnboarded(c: any) {
 }
 
 
-async function resolveInvitationActor(c: any) {
+export async function resolveSupabaseRouteActor(c: any) {
+  if (!enabled(c.env)) return null;
   const resolved = await resolveSupabaseSession(c.req.raw, c.env);
   if (!resolved) return null;
   const identity = await loadIdentity(c.env, resolved.user.id, resolved.session.activeTenantId);
-  return identity ? { resolved, identity } : null;
+  if (!identity) return null;
+  if (resolved.refreshedCookie) c.header('Set-Cookie', resolved.refreshedCookie);
+  return { resolved, identity };
+}
+
+async function resolveInvitationActor(c: any) {
+  return resolveSupabaseRouteActor(c);
 }
 
 function makeInvitationToken(): string {
