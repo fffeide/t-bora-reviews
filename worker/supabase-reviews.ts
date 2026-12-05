@@ -103,9 +103,9 @@ async function readCartel(env: ReviewsEnv, id: string, businessId: string): Prom
 async function listBusinessCartels(env: ReviewsEnv, businessId: string, includeTrash: boolean) {
   const rows = await supabaseServiceRest<CartelRow[]>(env,
     'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId)
-      + (includeTrash ? '' : '&status=not.in.(trash,replaced)')
-      + '&order=created_at.desc&limit=500');
+      + '&order=created_at.desc&limit=1000');
   if (!rows.length) return [];
+  const visibleRows = includeTrash ? rows : rows.filter((row) => row.status !== 'trash' && row.status !== 'replaced');
   const ids = [...new Set(rows.map((row) => row.id))];
   const scans = await supabaseServiceRest<Array<{ cartel_id: string; created_at: string }>>(env,
     'scans?select=cartel_id,created_at&is_test=eq.false&cartel_id=in.('
@@ -118,7 +118,7 @@ async function listBusinessCartels(env: ReviewsEnv, businessId: string, includeT
     counts.set(lineage, (counts.get(lineage) || 0) + 1);
     if (!latest.has(lineage)) latest.set(lineage, scan.created_at);
   }
-  return rows.map((row) => {
+  return visibleRows.map((row) => {
     const lineage = row.lineage_id || row.id;
     return mapCartel(row, counts.get(lineage) || 0, latest.get(lineage));
   });
@@ -315,7 +315,8 @@ async function handleBusinessStands(c: any) {
     if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
     const lineage = cartel.lineage_id || cartel.id;
     const related = await supabaseServiceRest<Array<{ id: string }>>(c.env,
-      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId) + '&lineage_id=eq.' + encodeURIComponent(lineage));
+      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId)
+        + '&or=(id.eq.' + encodeURIComponent(cartel.id) + ',lineage_id.eq.' + encodeURIComponent(lineage) + ')');
     const relatedIds = related.map((row) => row.id);
     const scans = relatedIds.length ? await supabaseServiceRest<Array<{ id: string; channel: string; created_at: string }>>(c.env,
       'scans?select=id,channel,created_at&is_test=eq.false&cartel_id=in.(' + relatedIds.map(encodeURIComponent).join(',') + ')&order=created_at.desc&limit=5000') : [];
