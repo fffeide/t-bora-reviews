@@ -80,6 +80,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 10. `20261204230213_accept_manufacturer_business_invitation`: RPC atómico para aceptar invitaciones fabricante→comercio, crear/reutilizar el tenant de negocio, vincularlo y emitir el primer cartel; solo `service_role`.
 11. `20261205000100_cartels_server_only_mutations`: elimina escrituras directas de `authenticated` sobre carteles; las mutaciones quedan exclusivamente en el Worker mediante `service_role`, después de validar identidad, rol y tenant.
 12. `20261205001000_replace_cartel_atomic`: reemplazo transaccional de carteles; conserva el short code físico en el nuevo cartel, archiva el anterior y valida el rol/tenant dentro de la RPC; solo `service_role`.
+13. `20261205002000_fix_replace_cartel_actor_validation`: endurece la RPC de reemplazo para validar la membership explícita del usuario que autorizó el Worker, sin depender de `auth.uid()` dentro de una llamada `service_role`.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
@@ -112,7 +113,7 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - Se agregó `worker/supabase.ts` con llamadas server-side para crear usuarios Auth sin verificar, OTP, verificación, refresh, validación de usuario, bootstrap transaccional del tenant inicial y PostgREST.
 - El adaptador distingue las llamadas con access token de usuario (sujetas a RLS) de las llamadas service-role (solo servidor).
 - La función `public.bootstrap_initial_tenant` valida que el usuario exista en `auth.users`, tenga `email_confirmed_at` y use el mismo email; bloquea ejecuciones concurrentes por usuario y crea tenant + membership en una sola transacción.
-- Se verificó que `anon` y `authenticated` no pueden ejecutar el RPC; `service_role` sí. La base sigue vacía.
+- Se verificó que `anon` y `authenticated` no pueden ejecutar los RPC server-only; `service_role` sí. La base sigue vacía.
 - `worker/supabase-auth-session.ts` agrega cookie cifrada AES-GCM y refresh rotativo; el dominio de cookie ahora es configurable para separar staging de producción.
 - `worker/supabase-auth.ts` implementa registro, OTP, verificación, bootstrap del primer tenant, `/api/me`, logout, listado/cambio de tenant, onboarding e invitaciones de equipo/fabricante. Usa KV solo para rate limits y desafíos temporales; no lee ni escribe D1.
 - `worker/index.ts` registra el interceptor Supabase antes de las rutas D1. Solo se activa con `SUPABASE_AUTH_ENABLED=true`; si está apagado, las rutas antiguas siguen funcionando. Si está encendido, las rutas auth aún no migradas fallan cerradas con 503 y no caen en D1.
