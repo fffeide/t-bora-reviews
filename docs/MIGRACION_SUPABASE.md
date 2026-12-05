@@ -83,6 +83,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 13. `20261205011005_replace_cartel_atomic`: reemplazo transaccional de carteles; conserva el short code físico en el nuevo cartel y archiva el anterior.
 14. `20261205011325_fix_replace_cartel_actor_validation`: valida dentro de la RPC la membership explícita del usuario que autorizó el Worker, sin depender de `auth.uid()` dentro de una llamada `service_role`.
 15. `20261205011504_drop_unscoped_replace_cartel`: elimina la sobrecarga de reemplazo sin validación explícita del actor; queda disponible solo la RPC ligada a usuario, rol y tenant.
+16. `20261205013000_business_staff_server_only_mutations`: revoca INSERT/UPDATE/DELETE directos de `business_staff` a `authenticated`; la administración del equipo queda en el Worker.
 16. `20261205012140_business_staff_server_only_mutations`: retira escrituras directas de `authenticated` sobre `business_staff`; las altas, cambios y bajas quedan reservadas al Worker.
 
 Validación posterior:
@@ -127,7 +128,8 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - El reemplazo usa la RPC transaccional `replace_cartel`: conserva el código impreso en el nuevo cartel y mantiene el historial por linaje. La RPC valida membership, usuario, tenant y rol. Fabricantes solo reciben métricas de red agregadas y metadatos de carteles, nunca métricas privadas de comercios individuales.
 - Las rutas se activan por separado con `SUPABASE_REVIEWS_ENABLED=true` y requieren `SUPABASE_AUTH_ENABLED=true`; ambas banderas siguen apagadas en producción. No se tocó DNS, D1 ni el Worker desplegado.
 - Las métricas del fabricante son agregadas por red: no incluyen conteos, tendencias ni detalle de escaneos por comercio; `topCartel` se devuelve vacío para no exponer actividad privada. Las métricas del comercio sí incluyen detalle de sus propios carteles.
-- Todavía faltan reportes históricos, alertas, gestión de staff y tareas de retención/limpieza. No se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva.
+- Se migraron alertas del comercio, gestión de colaboradores, reportes históricos, vista previa semanal y preferencias de envío a Supabase. Los cambios de staff quedan en el Worker y los enlaces de staff siguen atribuyendo escaneos a colaboradores activos.
+- Todavía faltan alertas de fabricante, programación/envío efectivo de reportes, tareas de retención/limpieza, Google OAuth y otras APIs de negocio. No se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva.
 - El flujo sigue inactivo: no se configuraron secretos, SMTP, dominios ni despliegues. El login D1 continúa siendo el único flujo activo.
 
 ## Etapas pendientes
