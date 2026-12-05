@@ -83,7 +83,6 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 13. `20261205011005_replace_cartel_atomic`: reemplazo transaccional de carteles; conserva el short code físico en el nuevo cartel y archiva el anterior.
 14. `20261205011325_fix_replace_cartel_actor_validation`: valida dentro de la RPC la membership explícita del usuario que autorizó el Worker, sin depender de `auth.uid()` dentro de una llamada `service_role`.
 15. `20261205011504_drop_unscoped_replace_cartel`: elimina la sobrecarga de reemplazo sin validación explícita del actor; queda disponible solo la RPC ligada a usuario, rol y tenant.
-16. `20261205013000_business_staff_server_only_mutations`: revoca INSERT/UPDATE/DELETE directos de `business_staff` a `authenticated`; la administración del equipo queda en el Worker.
 16. `20261205012140_business_staff_server_only_mutations`: retira escrituras directas de `authenticated` sobre `business_staff`; las altas, cambios y bajas quedan reservadas al Worker.
 
 Validación posterior:
