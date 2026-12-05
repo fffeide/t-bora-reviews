@@ -83,7 +83,7 @@ assert.ok(supabaseCartelReplacement.includes('for update') && supabaseCartelRepl
 assert.ok(supabaseCartelReplacementHardening.includes('p_actor_user_id') && supabaseCartelReplacementHardening.includes('public.memberships') && !supabaseCartelReplacementHardening.includes('private.has_tenant_role'), 'The service-role replacement RPC must validate the explicit actor membership rather than auth.uid().');
 assert.ok(supabaseCartelScanOperations.includes('record_cartel_scan') && supabaseCartelScanOperations.includes('business_cartel_scan_stats') && supabaseCartelScanOperations.includes('cartel_scan_detail'), 'Scan recording and business analytics must be transactional and server-only.');
 assert.ok(supabaseDropUnscopedReplacement.includes('drop function if exists public.replace_cartel') && supabaseDropUnscopedReplacement.includes('text,text,text,text,text,text,text,text,text'), 'The unused unscoped replacement overload must be removed.');
-assert.ok(supabaseReviewsSource.includes('rpc/record_cartel_scan') && supabaseReviewsSource.includes('first_scan'), 'Real redirects must record real scans and create a deduplicated first-interaction alert.');
+assert.ok(supabaseReviewsSource.includes('rpc/record_cartel_scan') && supabaseCartelScanOperations.includes("'first_scan'") && supabaseCartelScanOperations.includes('first-scan:'), 'Real redirects must call the transactional scan RPC, which creates a deduplicated first-interaction alert.');
 
 
 
