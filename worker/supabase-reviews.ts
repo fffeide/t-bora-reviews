@@ -386,19 +386,23 @@ async function handleBusinessStands(c: any) {
 async function readScans(env: ReviewsEnv, cartelIds: string[], days: number) {
   if (!cartelIds.length) return [];
   const since = new Date(Date.now() - days * 86400000).toISOString();
-  const endpoint = 'scans?select=id,cartel_id,channel,created_at,staff_id&is_test=eq.false&created_at=gte.'
-    + encodeURIComponent(since) + '&cartel_id=in.(' + cartelIds.map(encodeURIComponent).join(',') + ')'
-    + '&order=created_at.desc';
   const all: Array<{ id: string; cartel_id: string; channel: string; created_at: string; staff_id?: string | null }> = [];
   const pageSize = 1000;
-  for (let offset = 0; offset < 20000; offset += pageSize) {
-    const page = await supabaseServiceRest<typeof all>(env, endpoint, {
-      headers: { 'Range-Unit': 'items', Range: offset + '-' + (offset + pageSize - 1) },
-    });
-    all.push(...page);
-    if (page.length < pageSize) break;
+  for (let start = 0; start < cartelIds.length; start += 100) {
+    const chunk = cartelIds.slice(start, start + 100);
+    const endpoint = 'scans?select=id,cartel_id,channel,created_at,staff_id&is_test=eq.false&created_at=gte.'
+      + encodeURIComponent(since) + '&cartel_id=in.(' + chunk.map(encodeURIComponent).join(',') + ')'
+      + '&order=created_at.desc';
+    for (let offset = 0; offset < 20000; offset += pageSize) {
+      const page = await supabaseServiceRest<typeof all>(env, endpoint, {
+        headers: { 'Range-Unit': 'items', Range: offset + '-' + (offset + pageSize - 1) },
+      });
+      all.push(...page);
+      if (page.length < pageSize) break;
+    }
   }
-  return all;
+  all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  return all.slice(0, 20000);
 }
 
 async function handleBusinessSummary(c: any) {
