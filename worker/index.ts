@@ -4,6 +4,7 @@ import { sendSecurityAlert } from './email';
 import { registerGoogleBusinessRoutes, revokeGoogleConnectionsForUser } from './google-business';
 import type { SupabaseBindings } from './supabase';
 import { registerSupabaseAuthRoutes } from './supabase-auth';
+import { registerSupabaseReviewsRoutes } from './supabase-reviews';
 
 type Env = SupabaseBindings & {
   DB: D1Database;
@@ -18,6 +19,7 @@ type Env = SupabaseBindings & {
   GOOGLE_TOKEN_ENCRYPTION_KEY?: string;
   GOOGLE_REDIRECT_URI?: string;
   SUPABASE_AUTH_ENABLED?: string;
+  SUPABASE_REVIEWS_ENABLED?: string;
   SUPABASE_SESSION_SECRET?: string;
   SUPABASE_COOKIE_DOMAIN?: string;
 };
@@ -95,6 +97,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 registerSupabaseAuthRoutes(app);
+registerSupabaseReviewsRoutes(app);
 registerAuthRoutes(app);
 registerGoogleBusinessRoutes(app);
 
