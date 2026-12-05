@@ -1,0 +1,456 @@
+import type { Hono } from 'hono';
+import { supabaseServiceRest, type SupabaseBindings } from './supabase';
+import { resolveSupabaseRouteActor } from './supabase-auth';
+
+interface ReviewsEnv extends SupabaseBindings {
+  SUPABASE_AUTH_ENABLED?: string;
+  SUPABASE_REVIEWS_ENABLED?: string;
+  APP_BASE_URL?: string;
+}
+
+interface CartelRow {
+  id: string;
+  tenant_id: string;
+  business_id: string;
+  manufacturer_id: string | null;
+  short_code: string;
+  name: string;
+  location_description: string | null;
+  target_url: string;
+  status: 'active' | 'inactive' | 'replaced' | 'trash';
+  nfc_enabled: boolean;
+  qr_enabled: boolean;
+  lineage_id: string | null;
+  replaced_by_cartel_id: string | null;
+  replaced_cartel_id: string | null;
+  replacement_reason: string | null;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+function error(c: any, status: number, code: string, message: string) {
+  return c.json({ error: { code, message } }, status, { 'Cache-Control': 'no-store' });
+}
+
+function enabled(env: ReviewsEnv): boolean {
+  return env.SUPABASE_REVIEWS_ENABLED === 'true';
+}
+
+function validGoogleDestination(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+    const host = url.hostname.toLowerCase();
+    const path = url.pathname.toLowerCase();
+    if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
+    if (host === 'search.google.com') return path.startsWith('/local/writereview');
+    if (host === 'maps.google.com' || host === 'maps.google.com.ar') return true;
+    return ['google.com', 'google.com.ar', 'www.google.com', 'www.google.com.ar'].includes(host)
+      && (path === '/maps' || path.startsWith('/maps/'));
+  } catch {
+    return false;
+  }
+}
+
+function makeShortCode(): string {
+  const limit = Math.floor(256 / CODE_ALPHABET.length) * CODE_ALPHABET.length;
+  let code = '';
+  while (code.length < 7) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    for (const byte of bytes) {
+      if (byte >= limit) continue;
+      code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+      if (code.length === 7) break;
+    }
+  }
+  return code;
+}
+
+function mapCartel(row: CartelRow, scansCount = 0, lastScannedAt?: string) {
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    businessId: row.business_id,
+    manufacturerId: row.manufacturer_id || undefined,
+    shortCode: row.short_code,
+    name: row.name,
+    locationDescription: row.location_description || '',
+    targetUrl: row.target_url,
+    nfcEnabled: Boolean(row.nfc_enabled),
+    qrEnabled: Boolean(row.qr_enabled),
+    status: row.status,
+    replacedByCartelId: row.replaced_by_cartel_id || undefined,
+    replacedCartelId: row.replaced_cartel_id || undefined,
+    replacementReason: row.replacement_reason || undefined,
+    deletedAt: row.deleted_at || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastScannedAt,
+    scansCount,
+  };
+}
+
+async function readCartel(env: ReviewsEnv, id: string, businessId: string): Promise<CartelRow | null> {
+  const rows = await supabaseServiceRest<CartelRow[]>(env,
+    'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId)
+      + '&or=(id.eq.' + encodeURIComponent(id) + ',short_code.eq.' + encodeURIComponent(id) + ')&limit=1');
+  return rows[0] || null;
+}
+
+async function listBusinessCartels(env: ReviewsEnv, businessId: string, includeTrash: boolean) {
+  const rows = await supabaseServiceRest<CartelRow[]>(env,
+    'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId)
+      + (includeTrash ? '' : '&status=not.in.(trash,replaced)')
+      + '&order=created_at.desc&limit=500');
+  if (!rows.length) return [];
+  const ids = [...new Set(rows.map((row) => row.id))];
+  const scans = await supabaseServiceRest<Array<{ cartel_id: string; created_at: string }>>(env,
+    'scans?select=cartel_id,created_at&is_test=eq.false&cartel_id=in.('
+      + ids.map((id) => encodeURIComponent(id)).join(',') + ')&order=created_at.desc&limit=10000');
+  const counts = new Map<string, number>();
+  const latest = new Map<string, string>();
+  const lineageById = new Map(rows.map((row) => [row.id, row.lineage_id || row.id]));
+  for (const scan of scans) {
+    const lineage = lineageById.get(scan.cartel_id) || scan.cartel_id;
+    counts.set(lineage, (counts.get(lineage) || 0) + 1);
+    if (!latest.has(lineage)) latest.set(lineage, scan.created_at);
+  }
+  return rows.map((row) => {
+    const lineage = row.lineage_id || row.id;
+    return mapCartel(row, counts.get(lineage) || 0, latest.get(lineage));
+  });
+}
+
+function canReadBusiness(actor: any): boolean {
+  return actor.identity.tenant.type === 'business'
+    && ['business_owner', 'business_staff'].includes(actor.identity.user.role);
+}
+
+function canReadManufacturer(actor: any): boolean {
+  return actor.identity.tenant.type === 'manufacturer'
+    && ['manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer'].includes(actor.identity.user.role);
+}
+
+function canWriteBusiness(actor: any): boolean {
+  return actor.identity.tenant.type === 'business' && actor.identity.user.role === 'business_owner';
+}
+
+function canWriteManufacturer(actor: any): boolean {
+  return actor.identity.tenant.type === 'manufacturer'
+    && ['manufacturer_admin', 'manufacturer_staff'].includes(actor.identity.user.role);
+}
+
+async function requireActor(c: any) {
+  if (c.env.SUPABASE_AUTH_ENABLED !== 'true') {
+    return { response: error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.') };
+  }
+  const actor = await resolveSupabaseRouteActor(c);
+  if (!actor) return { response: error(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.') };
+  return { actor };
+}
+
+async function handleBusinessStands(c: any) {
+  const method = c.req.method;
+  const parts = new URL(c.req.url).pathname.split('/').filter(Boolean);
+  const id = parts[3] ? decodeURIComponent(parts[3]) : '';
+  const suffix = parts[4] || '';
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para acceder a estos carteles.');
+  const businessId = actor.identity.activeTenantId;
+
+  if (!id && method === 'GET') {
+    return c.json(await listBusinessCartels(c.env, businessId, c.req.query('includeTrash') === 'true'), 200, { 'Cache-Control': 'no-store' });
+  }
+
+  if (!id && method === 'POST') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular del comercio puede crear carteles.');
+    const body = await c.req.json().catch(() => null) as any;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : '';
+    const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : '';
+    if (!name || name.length > 100 || location.length > 160 || !validGoogleDestination(targetUrl)) {
+      return error(c, 400, 'INVALID_CARTEL', 'Completá el nombre y usá un enlace HTTPS válido de Google Reseñas.');
+    }
+
+    const tenants = await supabaseServiceRest<Array<{ id: string; type: string; status: string; plan: string; manufacturer_id: string | null }>>(c.env,
+      'tenants?select=id,type,status,plan,manufacturer_id&id=eq.' + encodeURIComponent(businessId) + '&limit=1');
+    const tenant = tenants[0];
+    if (!tenant || tenant.type !== 'business' || tenant.status !== 'active') {
+      return error(c, 404, 'BUSINESS_NOT_FOUND', 'No encontramos el comercio activo.');
+    }
+    const supplied = await supabaseServiceRest<Array<{ id: string }>>(c.env,
+      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId) + '&manufacturer_id=not.is.null&limit=1');
+    if (tenant.manufacturer_id || supplied.length) {
+      return error(c, 403, 'MANUFACTURER_SUPPLIED_CARTELS', 'Los nuevos carteles de tu comercio se gestionan con el fabricante que te los proporciona.');
+    }
+
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const limit = tenant.plan === 'pro' ? 100 : 10;
+    const ownRows = await supabaseServiceRest<Array<{ id: string }>>(c.env,
+      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId)
+        + '&manufacturer_id=is.null&status=neq.trash&replaced_cartel_id=is.null&created_at=gte.' + encodeURIComponent(monthStart)
+        + '&limit=' + String(limit + 1));
+    if (ownRows.length >= limit) {
+      return error(c, 409, 'PLAN_LIMIT_REACHED', 'Tu plan incluye ' + limit + ' carteles nuevos por mes. Los reemplazos físicos no consumen cupo.');
+    }
+
+    let shortCode = '';
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const candidate = makeShortCode();
+      const [cartels, staff] = await Promise.all([
+        supabaseServiceRest<Array<{ id: string }>>(c.env, 'cartels?select=id&short_code=eq.' + candidate + '&limit=1'),
+        supabaseServiceRest<Array<{ id: string }>>(c.env, 'business_staff?select=id&short_code=eq.' + candidate + '&limit=1'),
+      ]);
+      if (!cartels.length && !staff.length) { shortCode = candidate; break; }
+    }
+    if (!shortCode) return error(c, 503, 'CODE_GENERATION_FAILED', 'No pudimos generar un enlace único. Intentá otra vez.');
+
+    const idNew = crypto.randomUUID();
+    const created = await supabaseServiceRest<CartelRow[]>(c.env, 'cartels', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        id: idNew, tenant_id: businessId, business_id: businessId, manufacturer_id: null,
+        short_code: shortCode, name, location_description: location || null, target_url: targetUrl,
+        status: 'active', nfc_enabled: body?.nfcEnabled !== false, qr_enabled: body?.qrEnabled !== false,
+        lineage_id: idNew,
+      }),
+    });
+    if (!created[0]) return error(c, 500, 'CARTEL_CREATE_FAILED', 'No pudimos crear el cartel. Intentá nuevamente.');
+    return c.json(mapCartel(created[0]), 201, { 'Cache-Control': 'no-store' });
+  }
+
+  if (!id) return error(c, 404, 'NOT_FOUND', 'Ruta de carteles no encontrada.');
+
+  if (method === 'POST' && suffix === 'test-scan') {
+    const body = await c.req.json().catch(() => null) as any;
+    const channel = body?.channel === 'nfc' ? 'nfc' : body?.channel === 'qr' ? 'qr' : null;
+    if (!channel) return error(c, 400, 'INVALID_CHANNEL', 'Canal de prueba no válido.');
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel || cartel.status !== 'active' || (channel === 'nfc' && !cartel.nfc_enabled) || (channel === 'qr' && !cartel.qr_enabled)) {
+      return error(c, 404, 'NOT_FOUND', 'Cartel o canal no disponible.');
+    }
+    await supabaseServiceRest(c.env, 'scans', {
+      method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ id: crypto.randomUUID(), cartel_id: cartel.id, channel, is_test: true }),
+    });
+    return c.json({ targetUrl: cartel.target_url, cartel: mapCartel(cartel), test: true }, 200, { 'Cache-Control': 'no-store' });
+  }
+
+  if (method === 'POST' && suffix === 'test-link') {
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
+    const valid = cartel.status === 'active' && validGoogleDestination(cartel.target_url)
+      && (cartel.nfc_enabled || cartel.qr_enabled);
+    return c.json({ valid, httpStatus: valid ? 302 : 404, finalUrl: valid ? cartel.target_url : '' });
+  }
+
+  if (method === 'GET' && suffix === 'qr') {
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel || !cartel.qr_enabled) return error(c, 404, 'NOT_FOUND', 'Cartel o QR no disponible.');
+    return c.json({ qrUrl: 'https://r.tabora.ar/' + cartel.short_code + '?via=qr' });
+  }
+
+  if (method === 'POST' && suffix === 'replace') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede reemplazar carteles independientes.');
+    const body = await c.req.json().catch(() => null) as any;
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel || cartel.status !== 'active' || cartel.manufacturer_id) return error(c, 404, 'NOT_FOUND', 'Cartel independiente activo no encontrado.');
+    const name = typeof body?.name === 'string' ? body.name.trim() : cartel.name;
+    const location = typeof body?.locationDescription === 'string' ? body.locationDescription.trim() : (cartel.location_description || '');
+    const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.trim() : cartel.target_url;
+    const reason = ['broken', 'lost', 'chip_failure', 'design_update'].includes(body?.reason) ? body.reason : 'design_update';
+    if (!name || name.length > 100 || location.length > 160 || !validGoogleDestination(targetUrl)) {
+      return error(c, 400, 'INVALID_REPLACEMENT', 'Revisá el nombre, la ubicación y el enlace de Google.');
+    }
+    const replaced = await supabaseServiceRest<Array<{ replace_cartel: { old: CartelRow; new: CartelRow } }>>(c.env, 'rpc/replace_cartel', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_cartel_id: cartel.id, p_actor_user_id: actor.resolved.user.id,
+        p_actor_tenant_id: businessId, p_actor_role: actor.identity.user.role,
+        p_name: name, p_location_description: location, p_target_url: targetUrl, p_reason: reason,
+      }),
+    });
+    const result = replaced[0]?.replace_cartel;
+    if (!result) return error(c, 409, 'REPLACEMENT_CONFLICT', 'El cartel ya fue reemplazado. Actualizá la lista e intentá nuevamente.');
+    return c.json({ old: mapCartel(result.old), new: mapCartel(result.new) }, 201);
+  }
+
+  if (method === 'GET' && suffix === 'detail') {
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
+    const lineage = cartel.lineage_id || cartel.id;
+    const related = await supabaseServiceRest<Array<{ id: string }>>(c.env,
+      'cartels?select=id&business_id=eq.' + encodeURIComponent(businessId) + '&lineage_id=eq.' + encodeURIComponent(lineage));
+    const relatedIds = related.map((row) => row.id);
+    const scans = relatedIds.length ? await supabaseServiceRest<Array<{ id: string; channel: string; created_at: string }>>(c.env,
+      'scans?select=id,channel,created_at&is_test=eq.false&cartel_id=in.(' + relatedIds.map(encodeURIComponent).join(',') + ')&order=created_at.desc&limit=5000') : [];
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const monthly = scans.filter((scan) => new Date(scan.created_at) >= monthStart);
+    const hours = new Map<string, number>();
+    const days = new Map<number, number>();
+    for (const scan of scans) {
+      const date = new Date(scan.created_at);
+      const hour = String(date.getUTCHours()).padStart(2, '0');
+      hours.set(hour, (hours.get(hour) || 0) + 1);
+      days.set(date.getUTCDay(), (days.get(date.getUTCDay()) || 0) + 1);
+    }
+    const peakHour = [...hours.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const peakDay = [...days.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
+    return c.json({
+      cartel: mapCartel(cartel, scans.length, scans[0]?.created_at),
+      totalScans: scans.length, monthScans: monthly.length,
+      nfcScans: monthly.filter((scan) => scan.channel === 'nfc').length,
+      qrScans: monthly.filter((scan) => scan.channel === 'qr').length,
+      peakHour: peakHour ? peakHour + ':00 h' : 'Sin datos suficientes',
+      peakDay: peakDay !== undefined ? weekdays[peakDay] : 'Sin datos suficientes',
+      privacyMessage: 'No registramos el dispositivo ni la ubicación del visitante. Guardamos el cartel, el canal y la fecha.',
+      timeline: [
+        ...scans.slice(0, 12).map((scan) => ({
+          id: scan.id, cartelId: cartel.id, type: 'scan',
+          title: 'Interacción registrada',
+          description: scan.channel === 'nfc' ? 'Acceso mediante chip NFC' : scan.channel === 'qr' ? 'Acceso mediante código QR' : 'Acceso mediante enlace sin canal identificado',
+          timestamp: scan.created_at,
+        })),
+        { id: 'created-' + cartel.id, cartelId: cartel.id, type: 'created', title: 'Cartel creado', description: 'Enlace permanente de redirección asignado', timestamp: cartel.created_at },
+      ],
+    });
+  }
+
+  if (method === 'GET') {
+    const cartel = await readCartel(c.env, id, businessId);
+    return cartel ? c.json(mapCartel(cartel)) : error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
+  }
+
+  if (method === 'PATCH') {
+    if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular del comercio puede modificar carteles.');
+    const body = await c.req.json().catch(() => null) as any;
+    const cartel = await readCartel(c.env, id, businessId);
+    if (!cartel) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
+    if (cartel.status === 'replaced') return error(c, 409, 'CARTEL_REPLACED', 'Este cartel fue reemplazado y su enlace anterior ya no se puede reactivar.');
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (typeof body?.name === 'string') {
+      const name = body.name.trim();
+      if (!name || name.length > 100) return error(c, 400, 'INVALID_NAME', 'El nombre del cartel no es válido.');
+      patch.name = name;
+    }
+    if (typeof body?.locationDescription === 'string') {
+      const location = body.locationDescription.trim();
+      if (location.length > 160) return error(c, 400, 'INVALID_LOCATION', 'La ubicación es demasiado larga.');
+      patch.location_description = location || null;
+    }
+    if (typeof body?.targetUrl === 'string') {
+      const target = body.targetUrl.trim();
+      if (!validGoogleDestination(target)) return error(c, 400, 'INVALID_URL', 'Solo se permiten enlaces HTTPS oficiales de Google.');
+      patch.target_url = target;
+    }
+    if (typeof body?.nfcEnabled === 'boolean') patch.nfc_enabled = body.nfcEnabled;
+    if (typeof body?.qrEnabled === 'boolean') patch.qr_enabled = body.qrEnabled;
+    if (typeof body?.status === 'string') {
+      const status = ['retirado', 'trash'].includes(body.status) ? 'trash'
+        : ['activo', 'active'].includes(body.status) ? 'active'
+        : body.status === 'inactive' ? 'inactive' : null;
+      if (!status) return error(c, 400, 'INVALID_STATUS', 'Estado de cartel no válido.');
+      patch.status = status;
+      patch.deleted_at = status === 'trash' ? new Date().toISOString() : null;
+    }
+    const rows = await supabaseServiceRest<CartelRow[]>(c.env,
+      'cartels?id=eq.' + encodeURIComponent(cartel.id) + '&business_id=eq.' + encodeURIComponent(businessId) + '&select=*', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(patch),
+      });
+    return rows[0] ? c.json(mapCartel(rows[0])) : error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
+  }
+
+  return error(c, 405, 'METHOD_NOT_ALLOWED', 'Método no permitido para este cartel.');
+}
+
+async function handleManufacturerStands(c: any) {
+  if (c.env.SUPABASE_AUTH_ENABLED !== 'true') return error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.');
+  const actor = await resolveSupabaseRouteActor(c);
+  if (!actor) return error(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
+  if (!canReadManufacturer(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver los carteles de este fabricante.');
+  const rows = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=*&manufacturer_id=eq.' + encodeURIComponent(actor.identity.activeTenantId)
+      + '&status=not.in.(trash,replaced)&order=created_at.desc&limit=1000');
+  // Manufacturer dashboards receive poster metadata only, never business scan analytics.
+  return c.json(rows.map((row) => mapCartel(row)), 200, { 'Cache-Control': 'no-store' });
+}
+
+async function writePublicScan(c: any, cartelId: string, channel: 'nfc' | 'qr' | 'unknown', staffId?: string) {
+  const write = supabaseServiceRest(c.env, 'scans', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      id: crypto.randomUUID(), cartel_id: cartelId, channel, is_test: false,
+      ...(staffId ? { staff_id: staffId } : {}),
+    }),
+  }).catch(() => undefined);
+  if (c.executionCtx?.waitUntil) c.executionCtx.waitUntil(write);
+  else await write;
+}
+
+async function redirectWithSupabase(c: any, shortCode: string) {
+  if (!/^[A-Za-z0-9_-]{4,32}$/.test(shortCode)) return c.text('Cartel no encontrado', 404);
+  const via = new URL(c.req.url).searchParams.get('via');
+  const channel: 'nfc' | 'qr' | 'unknown' = via === 'nfc' ? 'nfc' : via === 'qr' ? 'qr' : 'unknown';
+
+  const staffRows = await supabaseServiceRest<Array<{ id: string; tenant_id: string }>>(c.env,
+    'business_staff?select=id,tenant_id&short_code=eq.' + encodeURIComponent(shortCode) + '&active=eq.true&limit=1');
+  if (staffRows[0]) {
+    const staff = staffRows[0];
+    const cartels = await supabaseServiceRest<CartelRow[]>(c.env,
+      'cartels?select=*&business_id=eq.' + encodeURIComponent(staff.tenant_id)
+        + '&status=eq.active&order=created_at.desc&limit=100');
+    const cartel = cartels.find((row) => (row.qr_enabled || row.nfc_enabled) && validGoogleDestination(row.target_url));
+    if (!cartel) return c.text('Cartel no encontrado', 404);
+    await writePublicScan(c, cartel.id, 'qr', staff.id);
+    return new Response(null, { status: 302, headers: { Location: cartel.target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  }
+
+  const rows = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=*&short_code=eq.' + encodeURIComponent(shortCode) + '&status=eq.active&limit=1');
+  const cartel = rows[0];
+  if (!cartel || !validGoogleDestination(cartel.target_url)
+    || (channel === 'nfc' && !cartel.nfc_enabled)
+    || (channel === 'qr' && !cartel.qr_enabled)
+    || (channel === 'unknown' && !cartel.nfc_enabled && !cartel.qr_enabled)) {
+    return c.text('Cartel no encontrado', 404);
+  }
+  await writePublicScan(c, cartel.id, channel);
+  return new Response(null, { status: 302, headers: { Location: cartel.target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+}
+
+export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ Bindings: T }>) {
+  const businessHandler = async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET' || c.req.method === 'POST' || c.req.method === 'PATCH') return handleBusinessStands(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  };
+  app.use('/api/business/stands', businessHandler);
+  app.use('/api/business/stands/*', businessHandler);
+
+  app.use('/api/manufacturer/stands', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET') return handleManufacturerStands(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
+
+  app.use('/r/:shortCode', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    return redirectWithSupabase(c, c.req.param('shortCode'));
+  });
+
+  app.use('/:shortCode', async (c: any, next: any) => {
+    if (!enabled(c.env) || new URL(c.req.url).hostname !== 'r.tabora.ar') return next();
+    return redirectWithSupabase(c, c.req.param('shortCode'));
+  });
+}
