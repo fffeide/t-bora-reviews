@@ -560,8 +560,8 @@ async function handleBusinessReports(c: any) {
       const channel = ['email','whatsapp','both'].includes(body?.channel) ? body.channel : null;
       const emailRecipient = typeof body?.emailRecipient === 'string' ? body.emailRecipient.trim() : (actor.identity.user.email || '');
       const whatsappPhone = typeof body?.whatsappPhone === 'string' ? body.whatsappPhone.trim() : '';
-      const emailValid = !['email', 'both'].includes(channel || '') || /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailRecipient);
-      const phoneValid = !['whatsapp', 'both'].includes(channel || '') || /^\\+?[0-9 ()-]{8,24}$/.test(whatsappPhone);
+      const emailValid = !['email', 'both'].includes(channel || '') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRecipient);
+      const phoneValid = !['whatsapp', 'both'].includes(channel || '') || /^\+?[0-9 ()-]{8,24}$/.test(whatsappPhone);
       if (!deliveryDay || !deliveryHour || !channel || emailRecipient.length > 254 || whatsappPhone.length > 32 || !emailValid || !phoneValid) {
         return error(c, 400, 'INVALID_REPORT_SETTINGS', 'Revisá el día, horario, correo y teléfono de entrega.');
       }
