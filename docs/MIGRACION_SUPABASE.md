@@ -79,6 +79,7 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 9. `20261204223905_supabase_tenant_invitations`: RPC atómico para consumir invitaciones de equipo y crear membership; bloquea usos repetidos, verifica email y solo es ejecutable por `service_role`.
 10. `20261204230213_accept_manufacturer_business_invitation`: RPC atómico para aceptar invitaciones fabricante→comercio, crear/reutilizar el tenant de negocio, vincularlo y emitir el primer cartel; solo `service_role`.
 11. `20261205000100_cartels_server_only_mutations`: elimina escrituras directas de `authenticated` sobre carteles; las mutaciones quedan exclusivamente en el Worker mediante `service_role`, después de validar identidad, rol y tenant.
+12. `20261205001000_replace_cartel_atomic`: reemplazo transaccional de carteles; conserva el short code físico en el nuevo cartel, archiva el anterior y valida el rol/tenant dentro de la RPC; solo `service_role`.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
@@ -117,7 +118,11 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - `worker/index.ts` registra el interceptor Supabase antes de las rutas D1. Solo se activa con `SUPABASE_AUTH_ENABLED=true`; si está apagado, las rutas antiguas siguen funcionando. Si está encendido, las rutas auth aún no migradas fallan cerradas con 503 y no caen en D1.
 - El frontend conserva el contrato HTTP actual; se amplió el normalizador de roles para aceptar `manufacturer_staff` y `manufacturer_viewer`.
 - Se agregaron comprobaciones estáticas para OTP, sesiones, tenant switching, bandera de activación y ausencia de referencias a D1 en el nuevo módulo.
-- Las rutas de carteles, escaneos y redirecciones todavía dependen de D1: no se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva. El próximo bloque implementa esos endpoints sobre Supabase.
+- Se agregó `worker/supabase-reviews.ts` para listar, crear, consultar, editar, retirar, probar y reemplazar carteles; listar carteles de fabricante sin métricas privadas; registrar escaneos de prueba y redirigir QR/NFC por short code.
+- El módulo mantiene `https://r.tabora.ar/<shortCode>?via=qr|nfc`, valida destinos HTTPS oficiales de Google y registra únicamente interacciones reales en `scans` con `is_test=false`; las pruebas se marcan `is_test=true`. No registra dispositivo ni ubicación ni afirma que se haya publicado una reseña.
+- El reemplazo usa la RPC transaccional `replace_cartel`: conserva el código impreso en el nuevo cartel y mantiene el historial por linaje. Fabricantes solo reciben metadatos de carteles, nunca métricas privadas de los comercios.
+- Las rutas se activan por separado con `SUPABASE_REVIEWS_ENABLED=true` y requieren `SUPABASE_AUTH_ENABLED=true`; ambas banderas siguen apagadas en producción. No se tocó DNS, D1 ni el Worker desplegado.
+- Todavía faltan los endpoints de resumen/métricas, alertas, staff y tareas de retención/limpieza. No se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva.
 - El flujo sigue inactivo: no se configuraron secretos, SMTP, dominios ni despliegues. El login D1 continúa siendo el único flujo activo.
 
 ## Etapas pendientes
