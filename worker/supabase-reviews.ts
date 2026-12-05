@@ -401,6 +401,122 @@ async function handleBusinessStands(c: any) {
   return error(c, 405, 'METHOD_NOT_ALLOWED', 'Método no permitido para este cartel.');
 }
 
+async function readScans(env: ReviewsEnv, cartelIds: string[], days: number) {
+  if (!cartelIds.length) return [];
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  return supabaseServiceRest<Array<{ id: string; cartel_id: string; channel: string; created_at: string; staff_id?: string | null }>>(env,
+    'scans?select=id,cartel_id,channel,created_at,staff_id&is_test=eq.false&created_at=gte.'
+      + encodeURIComponent(since) + '&cartel_id=in.(' + cartelIds.map(encodeURIComponent).join(',') + ')'
+      + '&order=created_at.desc&limit=20000');
+}
+
+async function handleBusinessSummary(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver las métricas de este comercio.');
+  const businessId = actor.identity.activeTenantId;
+  const range = c.req.query('range') === '30d' ? 30 : 7;
+  const allCartels = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId) + '&order=created_at.desc&limit=1000');
+  const scans = await readScans(c.env, allCartels.map((row) => row.id), range);
+  const currentByLineage = new Map<string, CartelRow>();
+  const byId = new Map(allCartels.map((row) => [row.id, row]));
+  for (const row of allCartels) {
+    const lineage = row.lineage_id || row.id;
+    if (row.status === 'active' || !currentByLineage.has(lineage)) currentByLineage.set(lineage, row);
+  }
+
+  const daily = new Map<string, { date: string; nfc: number; qr: number; total: number }>();
+  for (let offset = range - 1; offset >= 0; offset -= 1) {
+    const date = new Date(Date.now() - offset * 86400000);
+    const key = date.toISOString().slice(0, 10);
+    daily.set(key, { date: key.slice(8, 10) + '/' + key.slice(5, 7), nfc: 0, qr: 0, total: 0 });
+  }
+  const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }));
+  const grouped = new Map<string, { cartelId: string; name: string; scans: number; nfc: number; qr: number }>();
+  const recentScans = scans.slice(0, 20).map((scan) => {
+    const source = byId.get(scan.cartel_id);
+    const current = source ? currentByLineage.get(source.lineage_id || source.id) || source : null;
+    return {
+      id: scan.id, cartelId: current?.id || scan.cartel_id,
+      cartelName: current?.name || 'Cartel', channel: scan.channel, timestamp: scan.created_at,
+    };
+  });
+  for (const scan of scans) {
+    const source = byId.get(scan.cartel_id);
+    if (!source) continue;
+    const current = currentByLineage.get(source.lineage_id || source.id) || source;
+    const group = grouped.get(current.id) || { cartelId: current.id, name: current.name, scans: 0, nfc: 0, qr: 0 };
+    group.scans += 1;
+    if (scan.channel === 'nfc') group.nfc += 1;
+    if (scan.channel === 'qr') group.qr += 1;
+    grouped.set(current.id, group);
+
+    const date = new Date(scan.created_at);
+    const key = date.toISOString().slice(0, 10);
+    const bucket = daily.get(key);
+    if (bucket) {
+      bucket.total += 1;
+      if (scan.channel === 'nfc') bucket.nfc += 1;
+      if (scan.channel === 'qr') bucket.qr += 1;
+    }
+    hourly[date.getUTCHours()].count += 1;
+  }
+  const totalScans = scans.length;
+  return c.json({
+    totalScans,
+    nfcScans: scans.filter((scan) => scan.channel === 'nfc').length,
+    qrScans: scans.filter((scan) => scan.channel === 'qr').length,
+    activeCartelesCount: allCartels.filter((row) => row.status === 'active').length,
+    scansByDay: [...daily.values()],
+    scansByHour: hourly,
+    topCarteles: [...grouped.values()].sort((a, b) => b.scans - a.scans).slice(0, 10),
+    recentScans,
+  }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleManufacturerSummary(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadManufacturer(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver las métricas de este fabricante.');
+  const manufacturerId = actor.identity.activeTenantId;
+  const cartels = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=*&manufacturer_id=eq.' + encodeURIComponent(manufacturerId) + '&order=created_at.desc&limit=5000');
+  const activeCartels = cartels.filter((row) => row.status === 'active');
+  const businessIds = [...new Set(cartels.map((row) => row.business_id))];
+  const scans = await readScans(c.env, cartels.map((row) => row.id), 30);
+  const daily = new Map<string, { day: string; scans: number }>();
+  for (let offset = 29; offset >= 0; offset -= 1) {
+    const key = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    daily.set(key, { day: key, scans: 0 });
+  }
+  const latestByBusiness = new Map<string, number>();
+  const cartelById = new Map(cartels.map((row) => [row.id, row]));
+  for (const scan of scans) {
+    const dateKey = new Date(scan.created_at).toISOString().slice(0, 10);
+    const bucket = daily.get(dateKey);
+    if (bucket) bucket.scans += 1;
+    const cartel = cartelById.get(scan.cartel_id);
+    if (cartel) latestByBusiness.set(cartel.business_id, Math.max(latestByBusiness.get(cartel.business_id) || 0, new Date(scan.created_at).getTime()));
+  }
+  const riskThreshold = Date.now() - 14 * 86400000;
+  const atRiskCount = new Set(activeCartels.filter((row) => (latestByBusiness.get(row.business_id) || 0) < riskThreshold).map((row) => row.business_id)).size;
+  // Network totals are aggregate only; no business-by-business scan data is exposed to manufacturers.
+  return c.json({
+    businessesCount: businessIds.length,
+    activeCartelesCount: activeCartels.length,
+    atRiskCount,
+    scans30d: scans.length,
+    qrScans30d: scans.filter((scan) => scan.channel === 'qr').length,
+    nfcScans30d: scans.filter((scan) => scan.channel === 'nfc').length,
+    scansByDay: [...daily.values()],
+    topCartel: null,
+    mrr: null,
+  }, 200, { 'Cache-Control': 'no-store' });
+}
+
 async function handleManufacturerStands(c: any) {
   if (c.env.SUPABASE_AUTH_ENABLED !== 'true') return error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.');
   const actor = await resolveSupabaseRouteActor(c);
@@ -465,6 +581,18 @@ export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ 
   };
   app.use('/api/business/stands', businessHandler);
   app.use('/api/business/stands/*', businessHandler);
+
+  app.use('/api/business/summary', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET') return handleBusinessSummary(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
+
+  app.use('/api/manufacturer/summary', async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    if (c.req.method === 'GET') return handleManufacturerSummary(c);
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
+  });
 
   app.use('/api/manufacturer/stands', async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
