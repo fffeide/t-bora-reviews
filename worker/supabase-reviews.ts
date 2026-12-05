@@ -568,17 +568,6 @@ async function redirectWithSupabase(c: any, shortCode: string) {
 }
 
 export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ Bindings: T }>) {
-  app.use('/api/business/summary', async (c: any, next: any) => {
-    if (!enabled(c.env)) return next();
-    if (c.req.method === 'GET') return handleBusinessSummary(c);
-    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
-  });
-  app.use('/api/manufacturer/summary', async (c: any, next: any) => {
-    if (!enabled(c.env)) return next();
-    if (c.req.method === 'GET') return handleManufacturerSummary(c);
-    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta ruta todavía no está disponible en el nuevo sistema.');
-  });
-
   const businessHandler = async (c: any, next: any) => {
     if (!enabled(c.env)) return next();
     if (c.req.method === 'GET' || c.req.method === 'POST' || c.req.method === 'PATCH') return handleBusinessStands(c);
