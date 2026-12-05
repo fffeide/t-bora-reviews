@@ -865,4 +865,15 @@ export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ 
     if (!enabled(c.env) || new URL(c.req.url).hostname !== 'r.tabora.ar') return next();
     return redirectWithSupabase(c, c.req.param('shortCode'));
   });
+
+  // Once Supabase Reviews is enabled, unknown business/manufacturer APIs must
+  // fail closed instead of silently falling through to the legacy D1 handlers.
+  const failClosed = async (c: any, next: any) => {
+    if (!enabled(c.env)) return next();
+    return error(c, 503, 'SUPABASE_REVIEWS_ROUTE_NOT_READY', 'Esta operación todavía no está migrada a Supabase.');
+  };
+  app.use('/api/business', failClosed);
+  app.use('/api/business/*', failClosed);
+  app.use('/api/manufacturer', failClosed);
+  app.use('/api/manufacturer/*', failClosed);
 }
