@@ -137,13 +137,13 @@ function canWriteManufacturer(actor: any): boolean {
     && ['manufacturer_admin', 'manufacturer_staff'].includes(actor.identity.user.role);
 }
 
-async function requireActor(c: any) {
+async function requireActor(c: any): Promise<{ actor: any; response: Response | null }> {
   if (c.env.SUPABASE_AUTH_ENABLED !== 'true') {
-    return { response: error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.') };
+    return { actor: null, response: error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.') };
   }
   const actor = await resolveSupabaseRouteActor(c);
-  if (!actor) return { response: error(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.') };
-  return { actor };
+  if (!actor) return { actor: null, response: error(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.') };
+  return { actor, response: null };
 }
 
 async function handleBusinessStands(c: any) {
