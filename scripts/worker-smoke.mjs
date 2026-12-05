@@ -25,6 +25,8 @@ const authSource = readFileSync(new URL('../worker/auth.ts', import.meta.url), '
 const supabaseSource = readFileSync(new URL('../worker/supabase.ts', import.meta.url), 'utf8');
 const supabaseSessionSource = readFileSync(new URL('../worker/supabase-auth-session.ts', import.meta.url), 'utf8');
 const supabaseAuthSource = readFileSync(new URL('../worker/supabase-auth.ts', import.meta.url), 'utf8');
+const supabaseReviewsSource = readFileSync(new URL('../worker/supabase-reviews.ts', import.meta.url), 'utf8');
+const supabaseCartelReplacement = readFileSync(new URL('../supabase/migrations/20261205001000_replace_cartel_atomic.sql', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204014828_harden_column_permissions.sql', import.meta.url), 'utf8');
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204015230_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
@@ -62,6 +64,16 @@ assert.ok(supabaseAuthSource.includes('created_user') && supabaseAuthSource.incl
 assert.ok(supabaseAuthSource.includes('handleCreateManufacturerBusinessInvitation') && supabaseAuthSource.includes('handleAcceptManufacturerBusinessInvitation') && supabaseAuthSource.includes('accept_manufacturer_business_invitation'), 'Manufacturer business invitations must create a link and atomically add the first poster for a verified business owner.');
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseAuthSource), false, 'The new Supabase auth layer must not read or write legacy D1.');
 assert.ok(workerSource.indexOf('registerSupabaseAuthRoutes(app)') < workerSource.indexOf('registerAuthRoutes(app)'), 'Supabase auth interception must run before legacy D1 auth routes.');
+assert.ok(workerSource.includes("import { registerSupabaseReviewsRoutes } from './supabase-reviews'") && workerSource.includes('registerSupabaseReviewsRoutes(app)'), 'Supabase cartel and redirect routes must be registered in the Worker.');
+assert.ok(supabaseAuthSource.includes('export async function resolveSupabaseRouteActor'), 'Supabase business routes must share the verified, refreshed Supabase session resolver.');
+assert.ok(supabaseReviewsSource.includes("SUPABASE_REVIEWS_ENABLED === 'true'") && supabaseReviewsSource.includes('SUPABASE_AUTH_ENABLED'), 'Supabase business routes must be separately feature-flagged and require Supabase Auth.');
+assert.ok(supabaseReviewsSource.includes('redirectWithSupabase') && supabaseReviewsSource.includes("app.use('/:shortCode'") && supabaseReviewsSource.includes("app.use('/r/:shortCode'"), 'Permanent QR/NFC redirect paths must resolve through Supabase when the migration flag is enabled.');
+assert.ok(supabaseReviewsSource.includes("body: JSON.stringify({ id: crypto.randomUUID(), cartel_id: cartel.id, channel, is_test: true })") && supabaseReviewsSource.includes('is_test: false'), 'Test scans must be excluded from real public QR/NFC interaction metrics.');
+assert.ok(supabaseReviewsSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && supabaseReviewsSource.includes('canReadManufacturer') && supabaseReviewsSource.includes('cartels?select=*'), 'Cartel routes must enforce manufacturer assignment and support manufacturer metadata without exposing scan analytics.');
+assert.ok(supabaseReviewsSource.includes('https://r.tabora.ar/') && supabaseReviewsSource.includes('validGoogleDestination'), 'QR URLs must keep the permanent r.tabora.ar host and validate Google destinations.');
+assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseReviewsSource), false, 'Supabase cartel, scan and redirect routes must not access D1.');
+assert.ok(supabaseCartelReplacement.includes('for update') && supabaseCartelReplacement.includes('security definer') && supabaseCartelReplacement.includes('replaced_by_cartel_id') && supabaseCartelReplacement.includes('grant execute') && supabaseCartelReplacement.includes('to service_role'), 'Cartel replacement must be atomic, preserve the printed short code and be server-only.');
+
 
 assert.ok(supabaseMigrationPlan.includes('no quiere migrar datos') && supabaseMigrationPlan.includes('No importar ningún registro de D1'), 'The approved Supabase rollout must start empty and never import D1 rows.');
 assert.ok(supabaseSource.includes('supabaseUserRest') && supabaseSource.includes('accessToken'), 'User-scoped PostgREST requests must forward the Supabase access token for RLS.');
