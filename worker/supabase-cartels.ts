@@ -39,7 +39,7 @@ function validGoogleUrl(value:string){try{
 function newShortCode(){const a='abcdefghjkmnpqrstuvwxyz23456789',limit=Math.floor(256/a.length)*a.length;let s='';
   while(s.length<7)for(const b of crypto.getRandomValues(new Uint8Array(16))){if(b<limit)s+=a[b%a.length];if(s.length===7)break;}return s;}
 const getRows=<T>(env:ReviewsEnv,path:string)=>supabaseServiceRest<T[]>(env,path);
-const insertRow=<T>(env:ReviewsEnv,table:string,body:unknown)=>supabaseServiceRest<T>(env,table+'?select=*',{
+const insertRow=<T>(env:ReviewsEnv,table:string,body:unknown)=>supabaseServiceRest<T[]>(env,table+'?select=*',{
   method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(body)});
 const updateRows=<T>(env:ReviewsEnv,path:string,body:unknown)=>supabaseServiceRest<T[]>(env,path,{
   method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(body)});
@@ -71,7 +71,7 @@ async function createStand(c:any){const i=await identity(c);if(!isOwner(i))retur
   const cap=biz.plan==='pro'?100:10;if(own.length>=cap)return fail(c,409,'PLAN_LIMIT_REACHED','Tu plan incluye '+cap+' carteles nuevos por mes. Los reemplazos físicos no consumen cupo.');
   let code='';for(let n=0;n<8;n++){const x=newShortCode(),[a,d]=await Promise.all([getRows<any>(c.env,'cartels?select=id&short_code=eq.'+x+'&limit=1'),getRows<any>(c.env,'business_staff?select=id&short_code=eq.'+x+'&limit=1')]);if(!a.length&&!d.length){code=x;break;}}
   if(!code)return fail(c,503,'CODE_GENERATION_FAILED','No pudimos generar un enlace único. Intentá otra vez.');
-  const id=crypto.randomUUID();try{const row=await insertRow<Cartel>(c.env,'cartels',{id,tenant_id:i.tenant.id,business_id:i.tenant.id,manufacturer_id:null,short_code:code,name,location_description:loc,target_url:url,status:'active',nfc_enabled:b?.nfcEnabled!==false,qr_enabled:b?.qrEnabled!==false,lineage_id:id});return c.json(mapCartel(row),201);}
+  const id=crypto.randomUUID();try{const inserted=await insertRow<Cartel>(c.env,'cartels',{id,tenant_id:i.tenant.id,business_id:i.tenant.id,manufacturer_id:null,short_code:code,name,location_description:loc,target_url:url,status:'active',nfc_enabled:b?.nfcEnabled!==false,qr_enabled:b?.qrEnabled!==false,lineage_id:id});if(!inserted[0])throw new Error('CARTEL_INSERT_EMPTY');return c.json(mapCartel(inserted[0]),201);}
   catch{return fail(c,409,'CODE_GENERATION_CONFLICT','El enlace generado acaba de ocuparse. Volvé a intentarlo.');}}
 async function testScan(c:any){const i=await identity(c);if(!isBusiness(i))return fail(c,403,'FORBIDDEN','No tenés permisos para probar este cartel.');
   const b=await c.req.json().catch(()=>null) as any,ch=b?.channel==='nfc'?'nfc':b?.channel==='qr'?'qr':null;if(!ch)return fail(c,400,'INVALID_CHANNEL','Canal de prueba no válido.');
