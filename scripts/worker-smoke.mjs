@@ -27,6 +27,7 @@ const supabaseSessionSource = readFileSync(new URL('../worker/supabase-auth-sess
 const supabaseAuthSource = readFileSync(new URL('../worker/supabase-auth.ts', import.meta.url), 'utf8');
 const supabaseReviewsSource = readFileSync(new URL('../worker/supabase-reviews.ts', import.meta.url), 'utf8');
 const supabaseCartelReplacement = readFileSync(new URL('../supabase/migrations/20261205001000_replace_cartel_atomic.sql', import.meta.url), 'utf8');
+const supabaseCartelReplacementHardening = readFileSync(new URL('../supabase/migrations/20261205002000_fix_replace_cartel_actor_validation.sql', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204014828_harden_column_permissions.sql', import.meta.url), 'utf8');
 const supabaseSecurity = readFileSync(new URL('../supabase/migrations/20261204015230_secure_auth_trigger_and_index_foreign_keys.sql', import.meta.url), 'utf8');
@@ -73,6 +74,8 @@ assert.ok(supabaseReviewsSource.includes('MANUFACTURER_SUPPLIED_CARTELS') && sup
 assert.ok(supabaseReviewsSource.includes('https://r.tabora.ar/') && supabaseReviewsSource.includes('validGoogleDestination'), 'QR URLs must keep the permanent r.tabora.ar host and validate Google destinations.');
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseReviewsSource), false, 'Supabase cartel, scan and redirect routes must not access D1.');
 assert.ok(supabaseCartelReplacement.includes('for update') && supabaseCartelReplacement.includes('security definer') && supabaseCartelReplacement.includes('replaced_by_cartel_id') && supabaseCartelReplacement.includes('grant execute') && supabaseCartelReplacement.includes('to service_role'), 'Cartel replacement must be atomic, preserve the printed short code and be server-only.');
+assert.ok(supabaseCartelReplacementHardening.includes('p_actor_user_id') && supabaseCartelReplacementHardening.includes('public.memberships') && !supabaseCartelReplacementHardening.includes('private.has_tenant_role'), 'The service-role replacement RPC must validate the explicit actor membership rather than auth.uid().');
+
 
 
 assert.ok(supabaseMigrationPlan.includes('no quiere migrar datos') && supabaseMigrationPlan.includes('No importar ningún registro de D1'), 'The approved Supabase rollout must start empty and never import D1 rows.');
