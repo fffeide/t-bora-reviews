@@ -571,10 +571,11 @@ async function handleBusinessReports(c: any) {
           body: JSON.stringify({ tenant_id: businessId, delivery_day: deliveryDay, delivery_hour: deliveryHour, channel, email_recipient: emailRecipient, whatsapp_phone: whatsappPhone, updated_at: now.toISOString() }),
         });
       const saved = rows[0];
-      return c.json(saved ? {
+      if (!saved) return error(c, 500, 'REPORT_SETTINGS_SAVE_FAILED', 'No pudimos guardar la configuración de reportes.');
+      return c.json({
         deliveryDay: saved.delivery_day, deliveryHour: saved.delivery_hour, channel: saved.channel,
         emailRecipient: saved.email_recipient, whatsappPhone: saved.whatsapp_phone,
-      } : error(c, 500, 'REPORT_SETTINGS_SAVE_FAILED', 'No pudimos guardar la configuración de reportes.'));
+      });
     }
   }
 
