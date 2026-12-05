@@ -512,6 +512,125 @@ async function handleManufacturerSummary(c: any) {
   }, 200, { 'Cache-Control': 'no-store' });
 }
 
+async function handleBusinessSummary(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'No tenés permisos para ver estas métricas.');
+  const businessId = actor.identity.activeTenantId;
+  const range = c.req.query('range') === '30d' ? 30 : 7;
+  const since = new Date(Date.now() - (range - 1) * 86400000);
+  since.setUTCHours(0, 0, 0, 0);
+  const posters = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=id,name,status,lineage_id,created_at&business_id=eq.' + encodeURIComponent(businessId) + '&limit=1000');
+  const posterById = new Map(posters.map((poster) => [poster.id, poster]));
+  const posterIds = posters.map((poster) => poster.id);
+  const filter = posterIds.length
+    ? 'cartel_id=in.(' + posterIds.map(encodeURIComponent).join(',') + ')&'
+    : 'cartel_id=eq.__no_cartel__&';
+  const [rangeScans, recentScans] = await Promise.all([
+    posterIds.length ? supabaseServiceRest<Array<{id:string;cartel_id:string;channel:string;created_at:string}>>(c.env,
+      'scans?select=id,cartel_id,channel,created_at&is_test=eq.false&' + filter
+      + 'created_at=gte.' + encodeURIComponent(since.toISOString()) + '&order=created_at.desc&limit=10000') : [],
+    posterIds.length ? supabaseServiceRest<Array<{id:string;cartel_id:string;channel:string;created_at:string}>>(c.env,
+      'scans?select=id,cartel_id,channel,created_at&is_test=eq.false&' + filter
+      + 'order=created_at.desc&limit=20') : [],
+  ]);
+  const active = posters.filter((poster) => poster.status === 'active');
+  const byDay = new Map<string, {nfc:number;qr:number;total:number}>();
+  const byHour = new Map<number, number>();
+  const byLineage = new Map<string, {scans:number;nfc:number;qr:number}>();
+  for (const scan of rangeScans) {
+    const date = new Date(scan.created_at);
+    const day = date.toISOString().slice(0,10);
+    const daily = byDay.get(day) || {nfc:0,qr:0,total:0};
+    daily.total += 1;
+    if (scan.channel === 'nfc') daily.nfc += 1;
+    if (scan.channel === 'qr') daily.qr += 1;
+    byDay.set(day,daily);
+    const hour = date.getUTCHours();
+    byHour.set(hour,(byHour.get(hour)||0)+1);
+    const poster = posterById.get(scan.cartel_id);
+    const lineage = poster?.lineage_id || poster?.id || scan.cartel_id;
+    const aggregate = byLineage.get(lineage) || {scans:0,nfc:0,qr:0};
+    aggregate.scans += 1;
+    if(scan.channel==='nfc')aggregate.nfc += 1;
+    if(scan.channel==='qr')aggregate.qr += 1;
+    byLineage.set(lineage,aggregate);
+  }
+  const scansByDay = Array.from({length:range},(_,index)=>{
+    const day = new Date(since.getTime()+index*86400000).toISOString().slice(0,10);
+    const value = byDay.get(day) || {nfc:0,qr:0,total:0};
+    return {day,nfc:value.nfc,qr:value.qr,total:value.total};
+  });
+  const topCarteles = active.map((poster)=>{
+    const value=byLineage.get(poster.lineage_id||poster.id)||{scans:0,nfc:0,qr:0};
+    return {cartelId:poster.id,name:poster.name,scans:value.scans,nfc:value.nfc,qr:value.qr};
+  }).sort((a,b)=>b.scans-a.scans).slice(0,10);
+  const totalScans=rangeScans.length;
+  return c.json({
+    totalScans,
+    nfcScans:rangeScans.filter((scan)=>scan.channel==='nfc').length,
+    qrScans:rangeScans.filter((scan)=>scan.channel==='qr').length,
+    activeCartelesCount:active.length,
+    scansByDay,
+    scansByHour:[...byHour.entries()].sort((a,b)=>a[0]-b[0]).map(([hour,count])=>({hour,count})),
+    topCarteles,
+    recentScans:recentScans.map((scan)=>({
+      id:scan.id,cartelId:scan.cartel_id,cartelName:posterById.get(scan.cartel_id)?.name||'Cartel',
+      channel:scan.channel,timestamp:scan.created_at,
+    })),
+  },200,{'Cache-Control':'no-store'});
+}
+
+async function handleManufacturerSummary(c: any) {
+  const auth = await requireActor(c);
+  if (auth.response) return auth.response;
+  const actor = auth.actor;
+  if (!canReadManufacturer(actor)) return error(c, 403, 'FORBIDDEN', 'Solo un fabricante autenticado puede consultar este panel.');
+  const manufacturerId = actor.identity.activeTenantId;
+  const posters = await supabaseServiceRest<CartelRow[]>(c.env,
+    'cartels?select=id,business_id,status&manufacturer_id=eq.' + encodeURIComponent(manufacturerId) + '&limit=1000');
+  const ids = posters.map((poster)=>poster.id);
+  const since30 = new Date(Date.now()-29*86400000);
+  since30.setUTCHours(0,0,0,0);
+  const scans = ids.length ? await supabaseServiceRest<Array<{cartel_id:string;channel:string;created_at:string}>>(c.env,
+    'scans?select=cartel_id,channel,created_at&is_test=eq.false&cartel_id=in.('
+    + ids.map(encodeURIComponent).join(',') + ')&created_at=gte.' + encodeURIComponent(since30.toISOString())
+    + '&order=created_at.desc&limit=10000') : [];
+  const activePosters=posters.filter((poster)=>poster.status==='active');
+  const lastScanByBusiness=new Map<string,number>();
+  const scanByDay=new Map<string,number>();
+  for(const scan of scans){
+    const poster=posters.find((item)=>item.id===scan.cartel_id);
+    if(poster){
+      const time=Date.parse(scan.created_at);
+      lastScanByBusiness.set(poster.business_id,Math.max(lastScanByBusiness.get(poster.business_id)||0,time));
+    }
+    const day=new Date(scan.created_at).toISOString().slice(0,10);
+    scanByDay.set(day,(scanByDay.get(day)||0)+1);
+  }
+  const atRiskCutoff=Date.now()-14*86400000;
+  const businesses=new Set(posters.map((poster)=>poster.business_id));
+  const atRiskCount=[...businesses].filter((id)=>!lastScanByBusiness.has(id)||lastScanByBusiness.get(id)!<atRiskCutoff).length;
+  const scansByDay=Array.from({length:30},(_,index)=>{
+    const day=new Date(since30.getTime()+index*86400000).toISOString().slice(0,10);
+    return {day,scans:scanByDay.get(day)||0};
+  });
+  // Network totals are aggregate only: never expose a business, cartel or staff scan breakdown.
+  return c.json({
+    businessesCount:businesses.size,
+    activeCartelesCount:activePosters.length,
+    atRiskCount,
+    scans30d:scans.length,
+    qrScans30d:scans.filter((scan)=>scan.channel==='qr').length,
+    nfcScans30d:scans.filter((scan)=>scan.channel==='nfc').length,
+    scansByDay,
+    topCartel:null,
+    mrr:null,
+  },200,{'Cache-Control':'no-store'});
+}
+
 async function handleManufacturerStands(c: any) {
   if (c.env.SUPABASE_AUTH_ENABLED !== 'true') return error(c, 503, 'SUPABASE_AUTH_NOT_ENABLED', 'La autenticación nueva todavía no está habilitada.');
   const actor = await resolveSupabaseRouteActor(c);
