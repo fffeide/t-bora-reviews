@@ -29,6 +29,7 @@ const supabaseReviewsSource = readFileSync(new URL('../worker/supabase-reviews.t
 const supabaseCartelReplacement = readFileSync(new URL('../supabase/migrations/20261205011005_replace_cartel_atomic.sql', import.meta.url), 'utf8');
 const supabaseCartelReplacementHardening = readFileSync(new URL('../supabase/migrations/20261205011325_fix_replace_cartel_actor_validation.sql', import.meta.url), 'utf8');
 const supabaseCartelScanOperations = readFileSync(new URL('../supabase/migrations/20261205010953_supabase_cartel_scan_operations.sql', import.meta.url), 'utf8');
+const supabaseStaffServerOnly = readFileSync(new URL('../supabase/migrations/20261205013000_business_staff_server_only_mutations.sql', import.meta.url), 'utf8');
 const supabaseDropUnscopedReplacement = readFileSync(new URL('../supabase/migrations/20261205011504_drop_unscoped_replace_cartel.sql', import.meta.url), 'utf8');
 const supabaseSchema = readFileSync(new URL('../supabase/migrations/20261204014718_initial_reviews_schema.sql', import.meta.url), 'utf8');
 const supabaseHardening = readFileSync(new URL('../supabase/migrations/20261204014828_harden_column_permissions.sql', import.meta.url), 'utf8');
@@ -77,6 +78,11 @@ assert.ok(supabaseReviewsSource.includes('https://r.tabora.ar/') && supabaseRevi
 assert.ok(supabaseReviewsSource.includes('handleBusinessSummary') && supabaseReviewsSource.includes('handleManufacturerSummary') && supabaseReviewsSource.includes("app.use('/api/business/summary'") && supabaseReviewsSource.includes("app.use('/api/manufacturer/summary'"), 'Business and manufacturer scan summaries must be served from Supabase behind the reviews feature flag.');
 assert.ok(supabaseReviewsSource.includes('Network totals are aggregate only') && supabaseReviewsSource.includes('topCartel: null'), 'Manufacturer summaries must not expose individual business scan analytics.');
 assert.ok(supabaseReviewsSource.includes('recentScans') && supabaseReviewsSource.includes('scansByHour') && supabaseReviewsSource.includes('activeCartelesCount'), 'Business summary must preserve the frontend scan analytics contract.');
+assert.ok(supabaseReviewsSource.includes('handleBusinessStaff') && supabaseReviewsSource.includes("app.use('/api/business/staff'") && supabaseReviewsSource.includes('readStaffScans'), 'Business staff management and monthly scan attribution must use Supabase.');
+assert.ok(supabaseReviewsSource.includes('handleBusinessAlerts') && supabaseReviewsSource.includes("app.use('/api/business/alerts'") && supabaseReviewsSource.includes('first_scan'), 'Business alerts must be read and acknowledged through the Supabase data layer.');
+assert.ok(supabaseReviewsSource.includes('handleBusinessReports') && supabaseReviewsSource.includes("app.use('/api/business/reports'") && supabaseReviewsSource.includes('weekly-preview'), 'Business reports, weekly preview and delivery settings must use Supabase.');
+assert.ok(supabaseStaffServerOnly.includes('revoke insert, update, delete on public.business_staff from anon, authenticated') && supabaseStaffServerOnly.includes('grant select on public.business_staff to authenticated'), 'Business staff mutations must be server-only while authorized reads remain available.');
+
 
 assert.equal(/\.env\.DB|DB\.prepare/.test(supabaseReviewsSource), false, 'Supabase cartel, scan and redirect routes must not access D1.');
 assert.ok(supabaseCartelReplacement.includes('for update') && supabaseCartelReplacement.includes('security definer') && supabaseCartelReplacement.includes('replaced_by_cartel_id') && supabaseCartelReplacement.includes('grant execute') && supabaseCartelReplacement.includes('to service_role'), 'Cartel replacement must be atomic, preserve the printed short code and be server-only.');
