@@ -77,15 +77,17 @@ El historial remoto de Supabase y los nombres locales de los archivos deben coin
 7. `20261204015551_merge_profile_select_policy`: combina la lectura de perfiles propios y de plataforma en una sola política.
 8. `20261204204746_bootstrap_verified_initial_tenant`: RPC transaccional para crear el primer tenant y membership solo después de verificar el email; ejecutable únicamente por `service_role`.
 9. `20261204223905_supabase_tenant_invitations`: RPC atómico para consumir invitaciones de equipo y crear membership; bloquea usos repetidos, verifica email y solo es ejecutable por `service_role`.
+10. `20261204230213_accept_manufacturer_business_invitation`: RPC atómico para aceptar invitaciones fabricante→comercio, crear/reutilizar el tenant de negocio, vincularlo y emitir el primer cartel; solo `service_role`.
+11. `20261205000100_cartels_server_only_mutations`: elimina escrituras directas de `authenticated` sobre carteles; las mutaciones quedan exclusivamente en el Worker mediante `service_role`, después de validar identidad, rol y tenant.
 
 Validación posterior:
 - 14/14 tablas con RLS habilitado.
-- 24 políticas RLS instaladas (incluye políticas explícitas para tablas server-only).
+- 22 políticas RLS instaladas después de retirar las dos políticas de escritura directa de carteles; las tablas expuestas mantienen RLS.
 - PostgREST tiene expuestos los esquemas estándar; `private` no está expuesto. Las tablas siguen protegidas por grants mínimos y RLS.
 - `anon` no puede leer carteles ni ejecutar el trigger de perfiles.
 - `authenticated` no puede leer refresh tokens de Google.
 - `authenticated` no puede cambiar planes, códigos cortos ni el estado de verificación de email.
-- El titular es el único que puede cambiar el destino de Google o crear carteles; fabricante solo puede editar campos permitidos durante las primeras 24 horas.
+- Los carteles son de solo lectura para `authenticated`: no puede insertar, actualizar ni borrar; el Worker realiza mutaciones con `service_role` tras autorización explícita. Se verificó `SELECT=true`, `INSERT/UPDATE/DELETE=false` para `authenticated` y `INSERT/UPDATE=true` para `service_role`.
 - Puede editar su propio nombre visible.
 - `authenticated` no puede insertar ni modificar memberships, escribir escaneos, crear auditorías ni acceder a estados OAuth; esas operaciones quedan en el servidor.
 - `business_alerts` permite al cliente solo lectura y marcar `read_at`; las altas quedan en servidor.
@@ -115,6 +117,7 @@ Esto confirma el aislamiento básico entre comercios y que el fabricante puede v
 - `worker/index.ts` registra el interceptor Supabase antes de las rutas D1. Solo se activa con `SUPABASE_AUTH_ENABLED=true`; si está apagado, las rutas antiguas siguen funcionando. Si está encendido, las rutas auth aún no migradas fallan cerradas con 503 y no caen en D1.
 - El frontend conserva el contrato HTTP actual; se amplió el normalizador de roles para aceptar `manufacturer_staff` y `manufacturer_viewer`.
 - Se agregaron comprobaciones estáticas para OTP, sesiones, tenant switching, bandera de activación y ausencia de referencias a D1 en el nuevo módulo.
+- Las rutas de carteles, escaneos y redirecciones todavía dependen de D1: no se habilitó `SUPABASE_REVIEWS_ENABLED` ni se modificó la redirección productiva. El próximo bloque implementa esos endpoints sobre Supabase.
 - El flujo sigue inactivo: no se configuraron secretos, SMTP, dominios ni despliegues. El login D1 continúa siendo el único flujo activo.
 
 ## Etapas pendientes
