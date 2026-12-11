@@ -1,0 +1,48 @@
+name: Supabase SQL tests
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'scripts/supabase-sql-tests.sh'
+      - '.github/workflows/supabase-sql.yml'
+  push:
+    branches: [main, supabase-auth-foundation]
+    paths:
+      - 'supabase/**'
+      - 'scripts/supabase-sql-tests.sh'
+      - '.github/workflows/supabase-sql.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # Same major version as the Supabase project (PostgreSQL 17).
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations and run behaviour tests
+        run: ./scripts/supabase-sql-tests.sh

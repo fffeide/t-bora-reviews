@@ -346,7 +346,7 @@ export const StaffView: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                Puesto o Rol
+                Puesto o Rol (opcional)
               </label>
               <input
                 type="text"

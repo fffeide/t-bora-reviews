@@ -194,7 +194,7 @@ class HttpApiImpl implements ToqueApi {
 
   private normalizeUser(raw: any): User {
     const role = raw?.role || raw?.rol;
-    const allowedRoles = ['platform_admin', 'manufacturer_admin', 'distributor_admin', 'seller_admin', 'business_owner', 'business_staff'];
+    const allowedRoles = ['platform_admin', 'manufacturer_admin', 'manufacturer_staff', 'manufacturer_viewer', 'distributor_admin', 'seller_admin', 'business_owner', 'business_staff'];
     if (
       typeof raw?.id !== 'string' || !raw.id ||
       typeof raw?.tenantId !== 'string' || !raw.tenantId ||

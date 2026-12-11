@@ -81,7 +81,65 @@ async function jsonOrThrow<T>(response: Response): Promise<T> {
     throw new SupabaseRequestError(response.status, code);
   }
   if (response.status === 204) return undefined as T;
-  return await response.json() as T;
+  // PostgREST answers 201 with an empty body for Prefer: return=minimal.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export interface SupabaseSignupMetadata {
+  full_name: string;
+  business_name: string;
+  activity: 'fabricante' | 'negocio';
+  phone?: string;
+}
+
+export interface SupabaseCreatedAuthUser {
+  id: string;
+  email: string;
+  email_confirmed_at?: string | null;
+  user_metadata?: Record<string, unknown>;
+}
+
+/** Create an unverified Auth user server-side before sending its first OTP. */
+export async function createSupabaseAuthUser(
+  env: SupabaseBindings,
+  email: string,
+  metadata: SupabaseSignupMetadata,
+): Promise<SupabaseCreatedAuthUser> {
+  const response = await request(env, 'service', 'auth/v1/admin/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      email_confirm: false,
+      user_metadata: metadata,
+    }),
+  });
+  return jsonOrThrow<SupabaseCreatedAuthUser>(response);
+}
+
+/** Atomically create the first business/manufacturer tenant after email verification. */
+export async function bootstrapSupabaseInitialTenant(
+  env: SupabaseBindings,
+  details: {
+    userId: string;
+    email: string;
+    displayName: string;
+    tenantName: string;
+    tenantType: 'business' | 'manufacturer';
+    phone?: string;
+  },
+): Promise<string> {
+  return supabaseServiceRest<string>(env, 'rpc/bootstrap_initial_tenant', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_user_id: details.userId,
+      p_email: details.email.trim().toLowerCase(),
+      p_display_name: details.displayName.trim(),
+      p_tenant_name: details.tenantName.trim(),
+      p_tenant_type: details.tenantType,
+      p_phone: details.phone?.trim() || null,
+    }),
+  });
 }
 
 /** Ask Supabase Auth to send its configured email OTP template through SMTP. */
@@ -121,6 +179,19 @@ export async function refreshSupabaseSession(
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
   return jsonOrThrow<SupabaseAuthSession>(response);
+}
+
+/** Revoke the current Supabase session server-side. */
+export async function signOutSupabaseSession(env: SupabaseBindings, accessToken: string): Promise<void> {
+  const response = await request(env, 'anon', 'auth/v1/logout', { method: 'POST' }, accessToken);
+  await jsonOrThrow<unknown>(response);
+}
+
+/** Delete an unverified account when the first OTP email could not be sent. */
+export async function deleteSupabaseAuthUser(env: SupabaseBindings, userId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new Error('INVALID_AUTH_USER_ID');
+  const response = await request(env, 'service', `auth/v1/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  await jsonOrThrow<unknown>(response);
 }
 
 /** Resolve and validate a user's access token against Supabase Auth. */

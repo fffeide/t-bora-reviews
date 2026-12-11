@@ -119,7 +119,12 @@ export const InvitationAcceptView: React.FC = () => {
     setSubmitting(true);
     try {
       await verifyEmailCode(email.trim().toLowerCase(), code, token);
-      success('¡Listo!', 'Tu comercio quedó vinculado y el cartel ya está en tu panel.');
+      success(
+        isManufacturerCartelInvite ? '¡Comercio vinculado!' : 'Invitación aceptada',
+        isManufacturerCartelInvite
+          ? 'Tu comercio quedó vinculado y el cartel ya está en tu panel.'
+          : `Ya tenés acceso a ${invitation?.tenantName || 'este espacio'}.`,
+      );
       navigate('/panel', { replace: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Revisá el código o pedí uno nuevo.';
@@ -153,12 +158,14 @@ export const InvitationAcceptView: React.FC = () => {
     <AuthShell>
       <section className="bx" aria-labelledby="invitation-title">
         <div>
-          <h1 id="invitation-title">Activá tu comercio</h1>
-          <p className="sb">Completá tus datos y verificá tu correo para crear tu cuenta y vincular tu comercio con este fabricante.</p>
+          <h1 id="invitation-title">{isManufacturerCartelInvite ? 'Activá tu comercio' : 'Aceptá tu invitación'}</h1>
+          <p className="sb">{isManufacturerCartelInvite
+            ? 'Completá tus datos y verificá tu correo para crear tu cuenta y vincular tu comercio con este fabricante.'
+            : 'Verificá tu correo para sumarte al espacio de trabajo con el rol indicado en esta invitación.'}</p>
         </div>
         {loadingInvitation ? <p className="hp">Verificando enlace…</p> : invitation ? <>
           <div className="auth-notice">
-            <small>Fabricante</small>
+            <small>{invitation.tenantType === 'manufacturer' ? 'Fabricante' : 'Comercio'}</small>
             <h2 className="font-semibold mt-1">{invitation.tenantName}</h2>
             <p className="hp mt-1">{invitation.roleLabel}</p>
             <p className="hp mt-2">Este enlace se puede utilizar una sola vez.</p>
