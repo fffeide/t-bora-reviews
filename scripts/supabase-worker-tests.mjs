@@ -63,6 +63,14 @@ const db = {
     { user_id: U(6), tenant_id: 'mfr-2', role: 'manufacturer_admin', created_at: '2026-01-01T00:00:00Z' },
   ],
   dismissals: [],
+  staff: [
+    { id: 'st-1', tenant_id: 'biz-a', name: 'Lucía', role: 'Atención', short_code: 'lucia01', active: true },
+    { id: 'st-2', tenant_id: 'biz-b', name: 'Sin destino', role: 'Atención', short_code: 'nodest1', active: true },
+  ],
+  cartels: [
+    { id: 'c-a1', tenant_id: 'biz-a', business_id: 'biz-a', manufacturer_id: 'mfr-1', short_code: 'cartela', name: 'Mostrador', location_description: null, target_url: 'https://g.page/cafe-a-cartel', status: 'active', nfc_enabled: true, qr_enabled: true, lineage_id: 'c-a1', replaced_by_cartel_id: null, replaced_cartel_id: null, replacement_reason: null, deleted_at: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' },
+  ],
+  scans: [],
   overview: {
     'mfr-1': [
       { id: 'biz-a', name: 'Café A', slug: 'cafe-a', contact_email: 'a@x.test', phone: null, status: 'active', plan: 'free', created_at: '2026-01-01T00:00:00Z', carteles_count: 2, last_scan_at: null, dismissed_at: null },
@@ -134,6 +142,41 @@ globalThis.fetch = async (input, init = {}) => {
     return json((db.overview[body.p_manufacturer_id] || []).map((row) => ({
       ...row, dismissed_at: db.dismissals.find((d) => d.manufacturer_id === body.p_manufacturer_id && d.business_id === row.id)?.dismissed_at || null,
     })));
+  }
+  if (path === 'rpc/record_staff_scan') {
+    const staff = db.staff.find((row) => row.short_code === body.p_short_code && row.active);
+    if (!staff) return json(null);
+    const tenant = db.tenants.find((row) => row.id === staff.tenant_id);
+    const target = tenant.review_url || db.cartels.find((row) => row.business_id === staff.tenant_id && row.status === 'active')?.target_url;
+    if (!target) return json({ code: 'P0002', message: 'STAFF_DESTINATION_NOT_CONFIGURED' }, 404);
+    db.scans.push({ id: body.p_scan_id, business_id: staff.tenant_id, cartel_id: null, staff_id: staff.id, channel: body.p_channel, is_test: false, created_at: new Date().toISOString() });
+    return json({ target_url: target, staff_id: staff.id, business_id: staff.tenant_id });
+  }
+  if (path === 'rpc/record_cartel_scan') {
+    const cartel = db.cartels.find((row) => row.id === body.p_cartel_id);
+    db.scans.push({ id: body.p_scan_id, business_id: cartel.business_id, cartel_id: cartel.id, staff_id: body.p_staff_id, channel: body.p_channel, is_test: false, created_at: new Date().toISOString() });
+    return json({});
+  }
+  if (path === 'cartels' && method === 'GET') {
+    let rows = db.cartels;
+    if (eq(p, 'short_code')) rows = rows.filter((row) => row.short_code === eq(p, 'short_code'));
+    if (eq(p, 'business_id')) rows = rows.filter((row) => row.business_id === eq(p, 'business_id'));
+    if (eq(p, 'status')) rows = rows.filter((row) => row.status === eq(p, 'status'));
+    return json(rows);
+  }
+  if (path === 'business_staff' && method === 'GET') {
+    let rows = db.staff;
+    if (eq(p, 'short_code')) rows = rows.filter((row) => row.short_code === eq(p, 'short_code'));
+    if (eq(p, 'tenant_id')) rows = rows.filter((row) => row.tenant_id === eq(p, 'tenant_id'));
+    return json(rows);
+  }
+  if (path === 'business_staff' && method === 'POST') {
+    db.staff.push(body);
+    return json([body], 201);
+  }
+  if (path === 'scans' && method === 'GET') {
+    assert.ok(eq(p, 'business_id'), 'business metrics read scans by business');
+    return json(db.scans.filter((row) => row.business_id === eq(p, 'business_id') && !row.is_test));
   }
   if (path === 'tenant_invitations' && method === 'POST') {
     db.invitations = [...(db.invitations || []), body];
@@ -301,6 +344,50 @@ await test('admin removes a viewer from the active manufacturer', async () => {
 await test('team invitations keep their own handler', async () => {
   const res = await call('DELETE', '/api/manufacturer/users/invitations', { as: 3 });
   assert.notEqual(res.data?.error?.code, 'INVALID_MEMBER');
+});
+
+// ---- Staff affiliates (D3) ----------------------------------------------
+async function redirect(path) {
+  calls.length = 0;
+  const response = await app.fetch(new Request('https://reviews.test' + path), env, { waitUntil(promise) { return promise; } });
+  return { status: response.status, location: response.headers.get('Location') };
+}
+await test('a staff QR redirects to the business review URL and credits the staff member', async () => {
+  db.tenants.find((row) => row.id === 'biz-a').review_url = 'https://g.page/cafe-a';
+  const res = await redirect('/r/lucia01');
+  assert.equal(res.status, 302);
+  assert.equal(res.location, 'https://g.page/cafe-a');
+  const scan = db.scans.at(-1);
+  assert.deepEqual([scan.staff_id, scan.cartel_id, scan.business_id, scan.channel], ['st-1', null, 'biz-a', 'qr']);
+  assert.ok(!calls.some((item) => item.path === 'rpc/record_cartel_scan'), 'no cartel is credited');
+});
+await test('a staff code without any destination answers 404', async () => {
+  assert.equal((await redirect('/r/nodest1')).status, 404);
+});
+await test('cartel codes still go through the cartel path', async () => {
+  const res = await redirect('/r/cartela?via=nfc');
+  assert.equal(res.status, 302);
+  assert.equal(res.location, 'https://g.page/cafe-a-cartel');
+  assert.equal(db.scans.at(-1).cartel_id, 'c-a1');
+});
+await test('creating a collaborator only needs a name', async () => {
+  const res = await call('POST', '/api/business/staff', { as: 1, body: { name: 'Sofía' } });
+  assert.equal(res.status, 201);
+  assert.equal(res.data.role, 'Atención');
+  assert.match(res.data.shortCode, /^[a-z2-9]{7}$/);
+  assert.equal(db.staff.at(-1).tenant_id, 'biz-a');
+});
+await test('collaborators cannot create other collaborators', async () => {
+  assert.equal((await call('POST', '/api/business/staff', { as: 2, body: { name: 'Otro' } })).status, 403);
+});
+await test('business metrics include affiliate scans without inflating cartels', async () => {
+  const res = await call('GET', '/api/business/summary?range=7d', { as: 1 });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.totalScans, 2);
+  assert.equal(res.data.staffScans, 1);
+  assert.deepEqual(res.data.topCarteles.map((row) => [row.cartelId, row.scans]), [['c-a1', 1]]);
+  const staffRecent = res.data.recentScans.find((row) => row.staffId === 'st-1');
+  assert.equal(staffRecent.staffName, 'Lucía');
 });
 
 // ---- Invitations (regression: empty 201 bodies from return=minimal) -------

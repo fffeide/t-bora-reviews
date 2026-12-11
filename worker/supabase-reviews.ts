@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { supabaseServiceRest, type SupabaseBindings } from './supabase';
+import { SupabaseRequestError, supabaseServiceRest, type SupabaseBindings } from './supabase';
 import { resolveSupabaseRouteActor } from './supabase-auth';
 import { registerSupabaseNetworkRoutes } from './supabase-network';
 import { validGoogleDestination, validResourceId } from './supabase-validation';
@@ -391,6 +391,30 @@ async function readScans(env: ReviewsEnv, cartelIds: string[], days: number) {
   return all.slice(0, 20000);
 }
 
+type ScanRow = { id: string; cartel_id: string | null; channel: string; created_at: string; staff_id?: string | null };
+
+// Every real scan of a business: cartel scans and affiliate (staff QR) scans.
+async function readBusinessScans(env: ReviewsEnv, businessId: string, days: number): Promise<ScanRow[]> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const endpoint = 'scans?select=id,cartel_id,channel,created_at,staff_id&is_test=eq.false&business_id=eq.'
+    + encodeURIComponent(businessId) + '&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc';
+  const all: ScanRow[] = [];
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const page = await supabaseServiceRest<ScanRow[]>(env, endpoint, {
+      headers: { 'Range-Unit': 'items', Range: offset + '-' + (offset + 999) },
+    });
+    all.push(...page);
+    if (page.length < 1000) break;
+  }
+  return all;
+}
+
+async function readStaffNames(env: ReviewsEnv, businessId: string): Promise<Map<string, string>> {
+  const rows = await supabaseServiceRest<Array<{ id: string; name: string }>>(env,
+    'business_staff?select=id,name&tenant_id=eq.' + encodeURIComponent(businessId) + '&limit=1000');
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 async function readStaffScans(env: ReviewsEnv, staffIds: string[], since: string) {
   const counts = new Map<string, number>();
   for (let start = 0; start < staffIds.length; start += 100) {
@@ -435,9 +459,10 @@ async function handleBusinessStaff(c: any) {
     if (!canWriteBusiness(actor)) return error(c, 403, 'FORBIDDEN', 'Solo el titular puede administrar colaboradores.');
     const body = await c.req.json().catch(() => null) as any;
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
-    const role = typeof body?.role === 'string' ? body.role.trim() : '';
-    if (!name || name.length > 80 || !role || role.length > 60) {
-      return error(c, 400, 'INVALID_STAFF', 'Revisá el nombre y el puesto del colaborador.');
+    // Affiliates only need a name; the role label is optional.
+    const role = typeof body?.role === 'string' && body.role.trim() ? body.role.trim() : 'Atención';
+    if (!name || name.length > 80 || role.length > 60) {
+      return error(c, 400, 'INVALID_STAFF', 'Escribí el nombre del colaborador (hasta 80 caracteres).');
     }
     let shortCode = '';
     for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -467,8 +492,9 @@ async function handleBusinessStaff(c: any) {
         + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&active=eq.true&limit=1');
     if (!current[0]) return error(c, 404, 'NOT_FOUND', 'Colaborador no encontrado o inactivo.');
     const name = body?.name === undefined ? current[0].name : (typeof body.name === 'string' ? body.name.trim() : '');
-    const role = body?.role === undefined ? current[0].role : (typeof body.role === 'string' ? body.role.trim() : '');
-    if (!name || name.length > 80 || !role || role.length > 60) return error(c, 400, 'INVALID_STAFF', 'Revisá el nombre y el puesto del colaborador.');
+    const role = body?.role === undefined || (typeof body.role === 'string' && !body.role.trim())
+      ? current[0].role : (typeof body.role === 'string' ? body.role.trim() : '');
+    if (!name || name.length > 80 || !role || role.length > 60) return error(c, 400, 'INVALID_STAFF', 'Escribí el nombre del colaborador (hasta 80 caracteres).');
     const rows = await supabaseServiceRest<Array<{ id: string; tenant_id: string; name: string; role: string }>>(c.env,
       'business_staff?id=eq.' + encodeURIComponent(staffId) + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&select=*', {
         method: 'PATCH', headers: { Prefer: 'return=representation' },
@@ -568,7 +594,7 @@ async function handleBusinessReports(c: any) {
 
   const cartels = await supabaseServiceRest<CartelRow[]>(c.env,
     'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId) + '&order=created_at.desc&limit=1000');
-  const scans = await readScans(c.env, cartels.map((row) => row.id), path.endsWith('/weekly-preview') ? 14 : 730);
+  const scans = await readBusinessScans(c.env, businessId, path.endsWith('/weekly-preview') ? 14 : 730);
   const cartelById = new Map(cartels.map((row) => [row.id, row]));
   const currentByLineage = new Map<string, CartelRow>();
   for (const row of cartels) {
@@ -583,7 +609,7 @@ async function handleBusinessReports(c: any) {
     });
     const topCounts = new Map<string, number>();
     for (const scan of current) {
-      const source = cartelById.get(scan.cartel_id);
+      const source = scan.cartel_id ? cartelById.get(scan.cartel_id) : undefined;
       if (!source) continue;
       const currentCartel = currentByLineage.get(source.lineage_id || source.id) || source;
       topCounts.set(currentCartel.id, (topCounts.get(currentCartel.id) || 0) + 1);
@@ -592,7 +618,7 @@ async function handleBusinessReports(c: any) {
     const top = topId ? currentByLineage.get([...currentByLineage.keys()].find((key) => currentByLineage.get(key)?.id === topId) || '') : null;
     const quiet = cartels.filter((row) => row.status === 'active').sort((a, b) => {
       const count = (id: string) => current.filter((scan) => {
-        const source = cartelById.get(scan.cartel_id);
+        const source = scan.cartel_id ? cartelById.get(scan.cartel_id) : undefined;
         return source && (source.lineage_id || source.id) === id;
       }).length;
       return count(a.lineage_id || a.id) - count(b.lineage_id || b.id);
@@ -615,7 +641,7 @@ async function handleBusinessReports(c: any) {
     row.total += 1;
     if (scan.channel === 'nfc') row.nfc += 1;
     if (scan.channel === 'qr') row.qr += 1;
-    const source = cartelById.get(scan.cartel_id);
+    const source = scan.cartel_id ? cartelById.get(scan.cartel_id) : undefined;
     if (source) {
       const currentCartel = currentByLineage.get(source.lineage_id || source.id) || source;
       row.top.set(currentCartel.id, (row.top.get(currentCartel.id) || 0) + 1);
@@ -638,7 +664,10 @@ async function handleBusinessSummary(c: any) {
   const range = c.req.query('range') === '30d' ? 30 : 7;
   const allCartels = await supabaseServiceRest<CartelRow[]>(c.env,
     'cartels?select=*&business_id=eq.' + encodeURIComponent(businessId) + '&order=created_at.desc&limit=1000');
-  const scans = await readScans(c.env, allCartels.map((row) => row.id), range);
+  const [scans, staffNames] = await Promise.all([
+    readBusinessScans(c.env, businessId, range),
+    readStaffNames(c.env, businessId),
+  ]);
   const currentByLineage = new Map<string, CartelRow>();
   const byId = new Map(allCartels.map((row) => [row.id, row]));
   for (const row of allCartels) {
@@ -655,22 +684,26 @@ async function handleBusinessSummary(c: any) {
   const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }));
   const grouped = new Map<string, { cartelId: string; name: string; scans: number; nfc: number; qr: number }>();
   const recentScans = scans.slice(0, 20).map((scan) => {
-    const source = byId.get(scan.cartel_id);
+    const source = scan.cartel_id ? byId.get(scan.cartel_id) : undefined;
     const current = source ? currentByLineage.get(source.lineage_id || source.id) || source : null;
+    const staffName = scan.staff_id ? staffNames.get(scan.staff_id) : undefined;
     return {
-      id: scan.id, cartelId: current?.id || scan.cartel_id,
-      cartelName: current?.name || 'Cartel', channel: scan.channel, timestamp: scan.created_at,
+      id: scan.id, cartelId: current?.id || scan.cartel_id || '',
+      cartelName: current?.name || (scan.cartel_id ? 'Cartel' : 'QR de ' + (staffName || 'colaborador')),
+      ...(scan.staff_id ? { staffId: scan.staff_id, staffName: staffName || 'Colaborador' } : {}),
+      channel: scan.channel, timestamp: scan.created_at,
     };
   });
   for (const scan of scans) {
-    const source = byId.get(scan.cartel_id);
-    if (!source) continue;
-    const current = currentByLineage.get(source.lineage_id || source.id) || source;
-    const group = grouped.get(current.id) || { cartelId: current.id, name: current.name, scans: 0, nfc: 0, qr: 0 };
-    group.scans += 1;
-    if (scan.channel === 'nfc') group.nfc += 1;
-    if (scan.channel === 'qr') group.qr += 1;
-    grouped.set(current.id, group);
+    const source = scan.cartel_id ? byId.get(scan.cartel_id) : undefined;
+    if (source) {
+      const current = currentByLineage.get(source.lineage_id || source.id) || source;
+      const group = grouped.get(current.id) || { cartelId: current.id, name: current.name, scans: 0, nfc: 0, qr: 0 };
+      group.scans += 1;
+      if (scan.channel === 'nfc') group.nfc += 1;
+      if (scan.channel === 'qr') group.qr += 1;
+      grouped.set(current.id, group);
+    }
 
     const date = new Date(scan.created_at);
     const key = date.toISOString().slice(0, 10);
@@ -685,6 +718,7 @@ async function handleBusinessSummary(c: any) {
   const totalScans = scans.length;
   return c.json({
     totalScans,
+    staffScans: scans.filter((scan) => !scan.cartel_id).length,
     nfcScans: scans.filter((scan) => scan.channel === 'nfc').length,
     qrScans: scans.filter((scan) => scan.channel === 'qr').length,
     activeCartelesCount: allCartels.filter((row) => row.status === 'active').length,
@@ -765,17 +799,21 @@ async function redirectWithSupabase(c: any, shortCode: string) {
   const via = new URL(c.req.url).searchParams.get('via');
   const channel: 'nfc' | 'qr' | 'unknown' = via === 'nfc' ? 'nfc' : via === 'qr' ? 'qr' : 'unknown';
 
-  const staffRows = await supabaseServiceRest<Array<{ id: string; tenant_id: string }>>(c.env,
-    'business_staff?select=id,tenant_id&short_code=eq.' + encodeURIComponent(shortCode) + '&active=eq.true&limit=1');
-  if (staffRows[0]) {
-    const staff = staffRows[0];
-    const cartels = await supabaseServiceRest<CartelRow[]>(c.env,
-      'cartels?select=*&business_id=eq.' + encodeURIComponent(staff.tenant_id)
-        + '&status=eq.active&order=created_at.desc&limit=100');
-    const cartel = cartels.find((row) => (row.qr_enabled || row.nfc_enabled) && validGoogleDestination(row.target_url));
-    if (!cartel) return c.text('Cartel no encontrado', 404);
-    await writePublicScan(c, cartel.id, 'qr', staff.id);
-    return new Response(null, { status: 302, headers: { Location: cartel.target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  // Staff QR codes are affiliates: the scan is credited to the staff member and the
+  // business (no cartel), and the destination is the business review URL.
+  let staffScan: { target_url: string } | null = null;
+  try {
+    staffScan = await supabaseServiceRest<{ target_url: string } | null>(c.env, 'rpc/record_staff_scan', {
+      method: 'POST',
+      body: JSON.stringify({ p_scan_id: crypto.randomUUID(), p_short_code: shortCode, p_channel: channel === 'nfc' ? 'nfc' : 'qr' }),
+    });
+  } catch (err) {
+    if (err instanceof SupabaseRequestError && err.code === 'P0002') return c.text('Cartel no encontrado', 404);
+    throw err;
+  }
+  if (staffScan) {
+    if (!validGoogleDestination(staffScan.target_url)) return c.text('Cartel no encontrado', 404);
+    return new Response(null, { status: 302, headers: { Location: staffScan.target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
   }
 
   const rows = await supabaseServiceRest<CartelRow[]>(c.env,

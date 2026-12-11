@@ -27,6 +27,15 @@ Leyenda: **Hecho** · **Parcial** · **Pendiente** · **Roto** · **No verificad
 - Aplicada en Supabase `tabora-reviews` (versión `20261211035901`); humo en transacción revertida OK (perfil + sincronización de carteles, overview, descarte, sin grants a clientes); base sigue vacía. El Advisor marca solo un INFO esperado: `manufacturer_risk_dismissals` tiene RLS sin políticas porque es exclusiva del servidor.
 - Nuevas pruebas: `supabase/tests/110_profile_and_network.sql` (18 comprobaciones SQL) y `scripts/supabase-worker-tests.mjs` (30 pruebas del Worker contra un Supabase simulado: permisos por rol, aislamiento entre tenants, parámetros del cliente ignorados, invitaciones). Corren en CI.
 
+
+**2026-12-11 — D3: colaboradores como afiliados** (migración `20261211040542_staff_affiliate_scans.sql`, aplicada en `tabora-reviews`):
+- Cada colaborador tiene su QR propio; para crearlo alcanza con el nombre (el puesto es opcional y por defecto es "Atención").
+- El escaneo de un QR de colaborador se atribuye al colaborador y al comercio, **sin cartel**. Resuelve M5: ya no se acredita al cartel más nuevo.
+- Destino: el enlace de Google del comercio (`review_url`) o, si no hay, el del cartel activo más nuevo. Si no hay ninguno, la redirección responde 404 y no registra nada.
+- `scans.business_id` es obligatorio y se completa con un trigger que valida que cartel, colaborador y comercio coincidan. La RLS de `scans` ahora filtra por `business_id`.
+- Métricas del comercio: el total incluye los escaneos de afiliados (`staffScans` aparte). Las estadísticas por cartel y el panel del fabricante no los cuentan.
+- Humo en Supabase con rollback: OK. Pruebas: `supabase/tests/120_staff_affiliates.sql` y 6 pruebas nuevas del Worker (36 en total).
+
 ---
 
 ## 1. Resumen ejecutivo
@@ -226,7 +235,7 @@ Una vez corregido B2:
 - **M2.** La redirección hace 2 o 3 viajes secuenciales Cloudflare → São Paulo (staff, cartel, RPC). Se puede resolver con una sola RPC `resolve_short_code`.
 - **M3.** Las horas pico, la distribución horaria y los cortes diarios se calculan en UTC. Para Argentina (UTC−3) la hora pico sale corrida 3 h y los escaneos de 21 a 24 h caen en el día siguiente. Usar `America/Argentina/Buenos_Aires` o la zona horaria del tenant.
 - **M4.** Resumen y reportes traen hasta 20 000 filas por request y agregan en JS (los reportes miran 730 días). Conviene pasar a RPC de agregación en SQL.
-- **M5.** Un escaneo por código de colaborador se registra siempre como `qr` y en el cartel activo más nuevo del comercio, no en el cartel físico. Hay que definir el modelo (ver §10).
+- **M5 — RESUELTO (2026-12-11).** Los escaneos de colaboradores se atribuyen al colaborador y al comercio, sin cartel (D3).
 - **M6.** El límite de carteles por plan y el chequeo de cupo no son atómicos (hay carrera) y están hardcodeados.
 
 ---
