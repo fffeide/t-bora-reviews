@@ -81,7 +81,9 @@ async function jsonOrThrow<T>(response: Response): Promise<T> {
     throw new SupabaseRequestError(response.status, code);
   }
   if (response.status === 204) return undefined as T;
-  return await response.json() as T;
+  // PostgREST answers 201 with an empty body for Prefer: return=minimal.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export interface SupabaseSignupMetadata {

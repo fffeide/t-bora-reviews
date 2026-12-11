@@ -16,6 +16,17 @@ Leyenda: **Hecho** · **Parcial** · **Pendiente** · **Roto** · **No verificad
 - S4 mitigado: los IDs de ruta y de cuerpo se validan antes de armar filtros PostgREST.
 - **2026-12-11: migración aplicada en el proyecto Supabase `tabora-reviews`** (estaba pausado; se reactivó). Versión registrada `20261211033707`. Verificado con un test de humo en transacción revertida: edición de destino, reemplazo, invitación de equipo, invitación de fabricante y alerta de primer escaneo OK. Base sigue vacía; Security Advisor sin lints.
 
+
+**2026-12-11 — Rutas 503 migradas a Supabase** (`worker/supabase-network.ts`, migración `20261211035901_profile_brand_and_manufacturer_network.sql`):
+- `PATCH /api/business/profile/:id` (solo titular, solo su comercio; si cambia el destino, los carteles activos se actualizan en la misma transacción con `update_business_profile`).
+- `PATCH /api/manufacturer/brand` (solo `manufacturer_admin`).
+- `GET /api/manufacturer/businesses`, `GET /api/manufacturer/businesses/:id`, `GET /api/manufacturer/businesses/at-risk` (plan pro) y `POST .../:id/dismiss-risk` (descartes en la tabla `manufacturer_risk_dismissals`, ya no en KV). Todo sale de la RPC `manufacturer_business_overview`, siempre con el fabricante de la sesión.
+- `GET /api/manufacturer/users` y `DELETE /api/manufacturer/users/:id` (solo `manufacturer_admin`; no se puede quitar a sí mismo ni a un titular).
+- Siguen en 503 (fail-closed) porque la UI no los usa o dependen de decisiones pendientes: `POST /api/manufacturer/businesses` y `/import` (alta con cuenta creada por el fabricante; el flujo vigente es el enlace de invitación), `PATCH /api/manufacturer/businesses/:id` (pausar comercio) y `POST .../:id/invite`.
+- **Bug corregido en `worker/supabase.ts`:** con `Prefer: return=minimal` PostgREST responde 201 sin cuerpo y el helper intentaba parsearlo como JSON. Rompía con un 500 (después de guardar) la creación de invitaciones de equipo, los enlaces de alta de comercios y "probar enlace".
+- Aplicada en Supabase `tabora-reviews` (versión `20261211035901`); humo en transacción revertida OK (perfil + sincronización de carteles, overview, descarte, sin grants a clientes); base sigue vacía. El Advisor marca solo un INFO esperado: `manufacturer_risk_dismissals` tiene RLS sin políticas porque es exclusiva del servidor.
+- Nuevas pruebas: `supabase/tests/110_profile_and_network.sql` (18 comprobaciones SQL) y `scripts/supabase-worker-tests.mjs` (30 pruebas del Worker contra un Supabase simulado: permisos por rol, aislamiento entre tenants, parámetros del cliente ignorados, invitaciones). Corren en CI.
+
 ---
 
 ## 1. Resumen ejecutivo
@@ -90,7 +101,7 @@ Fabricante: `/fabricante/*`. Admin: `/admin/*`.
 | `/api/business/reports`, `weekly-preview`, `settings` | Hecho | Sin envío real |
 | `/r/:shortCode`, `r.tabora.ar/:shortCode` | Hecho | Códigos de D1 → 404 (decisión D1) |
 | `/api/business/google/*`, `/api/oauth/google/callback`, `/api/business/reviews` | **503 / D1** | Bloqueadas por el fail-closed; el callback queda en D1 |
-| `/api/business/profile/:id`, `/api/manufacturer/brand`, `/api/manufacturer/businesses*`, `/api/manufacturer/stands`(D1 dup), `/api/manufacturer/users` (GET/DELETE), at-risk, dismiss-risk | **503** | Pendiente de migrar |
+| `/api/business/profile/:id`, `/api/manufacturer/brand`, `/api/manufacturer/businesses` (GET, detalle, at-risk, dismiss-risk), `/api/manufacturer/users` (GET/DELETE) | **Supabase** (2026-12-11) | Ver Seguimiento. Alta directa, import, pausa e invite de comercios siguen en 503 |
 | `/api/admin/*` | **D1** | No pasa por el fail-closed; con cookie Supabase responde 401 |
 | `/api/privacy/deletion-request` | **D1** | Ídem: con Supabase no se puede borrar la cuenta |
 | Llamadas de la UI sin backend (ni en D1): `/auth/magic-link`, `/business/reviews/calibration`, `/manufacturer/billing*`, `/manufacturer/businesses/import`, `/manufacturer/kit/:id`, `/manufacturer/restock-requests` | **Pendiente** | Responden 503: hay botones que no hacen nada |
@@ -176,7 +187,7 @@ Una vez corregido B2:
 | S4 | Baja | `id` y `staffId` de la URL se interpolan dentro de `or=(id.eq.X,short_code.eq.X)` de PostgREST. `encodeURIComponent` no escapa `(` ni `)`, y PostgREST decodifica `%2C`. El filtro externo `business_id` sigue limitando el resultado (no hay cruce entre tenants), pero se pueden manipular condiciones. | Validar los IDs con `^[A-Za-z0-9_-]{1,64}$` antes de construir la query. |
 | S5 | Baja | La unicidad del `short_code` entre `cartels` y `business_staff` solo se chequea en la app (hay carrera). Ante una colisión, el colaborador "tapa" al cartel en la redirección. | Tabla `short_codes` única compartida, o un trigger que lo verifique. |
 | S6 | Info | `manufacturer_staff` puede crear invitaciones de alta de comercio, pero la policy RLS equivalente y el mensaje de la UI hablan solo de `manufacturer_admin`. | Definir la regla y alinear Worker, RLS y textos. |
-| S7 | Info | Cualquiera puede registrarse como **fabricante** sin aprobación y obtener `manufacturer_admin`. | Decisión de producto (ver §10). |
+| S7 | Info | Cualquiera puede registrarse como **fabricante** sin aprobación y obtener `manufacturer_admin`. | **Aceptado** (D2, 2026-12-11): es el comportamiento buscado. |
 | S8 | Info | El fabricante puede cambiar el `target_url` de un cartel de su red al reemplazarlo. | Confirmar que es intencional; si no, conservar el destino del comercio. |
 | S9 | Info | `firebase-applet-config.json` incluye una API key de Firebase. Ese tipo de key es pública por diseño, pero el proyecto `rugged-weaver-3pqwl` sigue existiendo. | Borrar el código Firebase y desactivar o borrar ese proyecto si no se usa. |
 | S10 | Info | Dos requests en paralelo con el token por vencer refrescan a la vez y la última cookie gana. Supabase tolera la reutilización 10 s, así que en la práctica no se pierde la sesión. | Monitorear; no es urgente. |
@@ -223,8 +234,8 @@ Una vez corregido B2:
 ## 10. Decisiones que necesitan al responsable del proyecto
 
 - **D1 — RESUELTA (2026-12-11):** los datos de D1 son todos de prueba; no se preserva ningún código. Contexto original: carteles impresos en D1 (hay 3). Al activar Supabase sus códigos darían 404. Opciones: (a) aceptarlo y reimprimir; (b) un fallback **solo de lectura** en la redirección a D1 cuando el código no exista en Supabase; (c) recrear a mano esos 3 códigos en Supabase. Recomiendo (c): son 3 y no implica migrar datos históricos.
-- **D2 — Alta de fabricantes.** ¿Autoservicio o con aprobación de Tábora?
-- **D3 — Atribución por colaborador.** ¿El código del colaborador es un QR propio (su tarjeta) o un parámetro sobre el cartel (`?s=código`)? Define cómo se registra el canal y a qué cartel se atribuye.
+- **D2 — RESUELTA (2026-12-11):** el alta de fabricantes es autoservicio, sin aprobación de Tábora. S7 queda aceptado como comportamiento del producto.
+- **D3 — RESUELTA (2026-12-11):** cada colaborador funciona como un afiliado con su propio QR; para crearlo alcanza con el nombre. Los escaneos de su QR se atribuyen al colaborador (y al comercio), no a un cartel.
 
 ---
 

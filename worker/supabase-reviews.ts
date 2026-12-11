@@ -1,6 +1,8 @@
 import type { Hono } from 'hono';
 import { supabaseServiceRest, type SupabaseBindings } from './supabase';
 import { resolveSupabaseRouteActor } from './supabase-auth';
+import { registerSupabaseNetworkRoutes } from './supabase-network';
+import { validGoogleDestination, validResourceId } from './supabase-validation';
 
 interface ReviewsEnv extends SupabaseBindings {
   SUPABASE_AUTH_ENABLED?: string;
@@ -30,36 +32,12 @@ interface CartelRow {
 }
 
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-// IDs and short codes travel inside PostgREST filters (including or=(...)), so only
-// accept the characters our generators produce: UUIDs, short codes and "old-" archives.
-const RESOURCE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-
-function validResourceId(value: string): boolean {
-  return RESOURCE_ID_RE.test(value);
-}
-
 function error(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status, { 'Cache-Control': 'no-store' });
 }
 
 function enabled(env: ReviewsEnv): boolean {
   return env.SUPABASE_REVIEWS_ENABLED === 'true';
-}
-
-function validGoogleDestination(value: string): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
-    const host = url.hostname.toLowerCase();
-    const path = url.pathname.toLowerCase();
-    if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
-    if (host === 'search.google.com') return path.startsWith('/local/writereview');
-    if (host === 'maps.google.com' || host === 'maps.google.com.ar') return true;
-    return ['google.com', 'google.com.ar', 'www.google.com', 'www.google.com.ar'].includes(host)
-      && (path === '/maps' || path.startsWith('/maps/'));
-  } catch {
-    return false;
-  }
 }
 
 function makeShortCode(): string {
@@ -874,6 +852,8 @@ export function registerSupabaseReviewsRoutes<T extends ReviewsEnv>(app: Hono<{ 
     if (!enabled(c.env) || new URL(c.req.url).hostname !== 'r.tabora.ar') return next();
     return redirectWithSupabase(c, c.req.param('shortCode'));
   });
+
+  registerSupabaseNetworkRoutes(app);
 
   // Once Supabase Reviews is enabled, unknown business/manufacturer APIs must
   // fail closed instead of silently falling through to the legacy D1 handlers.

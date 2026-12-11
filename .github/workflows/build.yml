@@ -37,3 +37,5 @@ jobs:
         run: npx wrangler deploy --dry-run --outdir .wrangler/deploy
       - name: Worker integration smoke tests
         run: npm run test:worker
+      - name: Supabase Worker route tests
+        run: npm run test:supabase-worker
