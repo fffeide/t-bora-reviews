@@ -13,7 +13,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply tabora-reviews-db --remote",
     "lint": "tsc --noEmit",
     "lint:worker": "tsc --noEmit -p tsconfig.worker.json",
-    "test:worker": "node scripts/worker-smoke.mjs"
+    "test:worker": "node scripts/worker-smoke.mjs",
+    "test:sql": "./scripts/supabase-sql-tests.sh"
   },
   "dependencies": {
     "@cloudflare/workers-types": "^5.20261011.1",

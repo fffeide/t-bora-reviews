@@ -8,6 +8,14 @@
 
 Leyenda: **Hecho** · **Parcial** · **Pendiente** · **Roto** · **No verificado**
 
+## Seguimiento
+
+**2026-12-11 — P0 SQL resuelto** (rama `claude/trusting-heisenberg-gl9j6s`):
+- B1, B2 y B3 corregidos en `supabase/migrations/20261211120000_fix_server_writes_and_invitation_rpcs.sql`.
+- Nueva suite de comportamiento `supabase/tests/100_reviews_behaviour.sql` (49 comprobaciones: bootstrap, edición de destino, reemplazo, invitaciones de equipo y de fabricante, escaneos y alertas, aislamiento RLS por rol, RPC bloqueadas para clientes). Se ejecuta con `npm run test:sql` y en CI (`.github/workflows/supabase-sql.yml`, PostgreSQL 17).
+- S4 mitigado: los IDs de ruta y de cuerpo se validan antes de armar filtros PostgREST.
+- **Pendiente aplicar la migración al proyecto Supabase de staging** (no se aplicó desde acá).
+
 ---
 
 ## 1. Resumen ejecutivo

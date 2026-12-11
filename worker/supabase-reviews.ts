@@ -30,6 +30,13 @@ interface CartelRow {
 }
 
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+// IDs and short codes travel inside PostgREST filters (including or=(...)), so only
+// accept the characters our generators produce: UUIDs, short codes and "old-" archives.
+const RESOURCE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function validResourceId(value: string): boolean {
+  return RESOURCE_ID_RE.test(value);
+}
 
 function error(c: any, status: number, code: string, message: string) {
   return c.json({ error: { code, message } }, status, { 'Cache-Control': 'no-store' });
@@ -151,6 +158,7 @@ async function handleBusinessStands(c: any) {
   const parts = new URL(c.req.url).pathname.split('/').filter(Boolean);
   const id = parts[3] ? decodeURIComponent(parts[3]) : '';
   const suffix = parts[4] || '';
+  if (id && !validResourceId(id)) return error(c, 404, 'NOT_FOUND', 'Cartel no encontrado.');
   const auth = await requireActor(c);
   if (auth.response) return auth.response;
   const actor = auth.actor;
@@ -430,6 +438,7 @@ async function handleBusinessStaff(c: any) {
   const businessId = actor.identity.activeTenantId;
   const parts = new URL(c.req.url).pathname.split('/').filter(Boolean);
   const staffId = parts[3] ? decodeURIComponent(parts[3]) : '';
+  if (staffId && !validResourceId(staffId)) return error(c, 404, 'NOT_FOUND', 'Colaborador no encontrado.');
 
   if (c.req.method === 'GET' && !staffId) {
     const rows = await supabaseServiceRest<Array<{ id: string; tenant_id: string; name: string; role: string; short_code: string; active: boolean; created_at: string }>>(c.env,
@@ -521,7 +530,7 @@ async function handleBusinessAlerts(c: any) {
   if (c.req.method === 'PATCH') {
     const body = await c.req.json().catch(() => null) as any;
     const alertId = typeof body?.alertId === 'string' ? body.alertId.trim() : '';
-    if (!alertId || body?.read !== true) return error(c, 400, 'INVALID_ALERT_UPDATE', 'La actualización de alerta no es válida.');
+    if (!validResourceId(alertId) || body?.read !== true) return error(c, 400, 'INVALID_ALERT_UPDATE', 'La actualización de alerta no es válida.');
     const rows = await supabaseServiceRest<Array<{ id: string }>>(c.env,
       'business_alerts?id=eq.' + encodeURIComponent(alertId) + '&tenant_id=eq.' + encodeURIComponent(businessId) + '&select=id', {
         method: 'PATCH', headers: { Prefer: 'return=representation' },

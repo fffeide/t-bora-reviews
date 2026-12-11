@@ -520,7 +520,7 @@ async function handleSwitchTenant(c: any) {
   const resolved = await resolveSupabaseSession(c.req.raw, c.env);
   if (!resolved) return jsonError(c, 401, 'UNAUTHENTICATED', 'Iniciá sesión para continuar.');
   const body = await c.req.json().catch(() => null) as any;
-  const tenantId = typeof body?.tenantId === 'string' ? body.tenantId : '';
+  const tenantId = typeof body?.tenantId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.tenantId) ? body.tenantId : '';
   const identity = await loadIdentity(c.env, resolved.user.id, tenantId);
   if (!identity || identity.activeTenantId !== tenantId) return jsonError(c, 403, 'FORBIDDEN', 'No tenés acceso a ese espacio.');
   c.header('Set-Cookie', await setSupabaseSessionCookie(c.env, {
@@ -756,6 +756,7 @@ async function handleRevokeTenantInvitation(c: any, kind: 'business' | 'manufact
     : actor.identity.tenant.type === 'manufacturer' && actor.identity.user.role === 'manufacturer_admin';
   if (!allowed) return jsonError(c, 403, 'FORBIDDEN', 'No tenés permisos para revocar estas invitaciones.');
   const id = c.req.param('id');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id || '')) return jsonError(c, 404, 'NOT_FOUND', 'La invitación no existe, venció o ya fue utilizada.');
   const rows = await supabaseServiceRest<any[]>(c.env,
     `tenant_invitations?id=eq.${encodeURIComponent(id)}&tenant_id=eq.${encodeURIComponent(actor.identity.activeTenantId)}&used_at=is.null&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id`, {
       method: 'PATCH',
