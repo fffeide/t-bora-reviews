@@ -222,7 +222,7 @@ Una vez corregido B2:
 
 ## 10. Decisiones que necesitan al responsable del proyecto
 
-- **D1 — RESUELTA (2026-12-11):** los datos de D1 son todos de prueba; no se preserva ningún código. ~~Carteles impresos en D1 (hay 3).** Al activar Supabase sus códigos darían 404. Opciones: (a) aceptarlo y reimprimir; (b) un fallback **solo de lectura** en la redirección a D1 cuando el código no exista en Supabase; (c) recrear a mano esos 3 códigos en Supabase. Recomiendo (c): son 3 y no implica migrar datos históricos.
+- **D1 — RESUELTA (2026-12-11):** los datos de D1 son todos de prueba; no se preserva ningún código. Contexto original: carteles impresos en D1 (hay 3). Al activar Supabase sus códigos darían 404. Opciones: (a) aceptarlo y reimprimir; (b) un fallback **solo de lectura** en la redirección a D1 cuando el código no exista en Supabase; (c) recrear a mano esos 3 códigos en Supabase. Recomiendo (c): son 3 y no implica migrar datos históricos.
 - **D2 — Alta de fabricantes.** ¿Autoservicio o con aprobación de Tábora?
 - **D3 — Atribución por colaborador.** ¿El código del colaborador es un QR propio (su tarjeta) o un parámetro sobre el cartel (`?s=código`)? Define cómo se registra el canal y a qué cartel se atribuye.
 
