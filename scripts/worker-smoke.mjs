@@ -60,9 +60,9 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
-assert.ok(registerSource.includes("'/resumen?welcome=1'") || registerSource.includes('"/resumen?welcome=1"'), 'New business registration must open the onboarding flow after account creation.');
-assert.ok(businessDashboardSource.includes("get('welcome')==='1'") && businessDashboardSource.includes('<BusinessOnboardingModal'), 'Business dashboard must mount onboarding for new registrations.');
-assert.ok(businessDashboardSource.includes('user.hasSeenOnboarding===false'), 'New business owners must be shown onboarding even when they enter through an invitation flow.');
+assert.ok(registerSource.includes("'/resumen'") && !registerSource.includes('Sin contraseña'), 'New business registration must go straight to the panel, without extra steps.');
+assert.ok(businessDashboardSource.includes('<StartTodo') && businessDashboardSource.includes('startTodos'), 'Business dashboard must show the "Para empezar" list instead of asking for every detail on entry.');
+assert.ok(businessDashboardSource.includes('markUserOnboarded'), 'Closing the "Para empezar" list must be saved on the account, not only on this device.');
 assert.ok(businessDashboardSource.includes("const isBusinessOwner=user?.role==='business_owner'"), 'Business dashboard must derive owner-only UI from the authenticated role.');
 assert.ok(businessDashboardSource.includes('isProPlan&&isBusinessOwner&&<button className="btn p" onClick={createInvite}'), 'Only business owners may see the team invitation action.');
 assert.ok(businessDashboardSource.includes('Solo el titular puede modificar este destino.'), 'Business staff must see review destinations as read-only.');

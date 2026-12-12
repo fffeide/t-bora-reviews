@@ -1,0 +1,4 @@
+.tw { font-family: var(--font-display); font-style: italic; font-weight: 400; letter-spacing: -.005em; line-height: 1; display: inline-flex; align-items: baseline; gap: .28em; white-space: nowrap; padding-top: .12em; color: var(--fg); }
+.tw-a { position: relative; }
+.tw-stamp { position: absolute; width: .34em; height: .34em; left: .15em; top: .05em; color: var(--star); }
+.tw-sub { font: 500 .34em/1 var(--font-mono); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); transform: translateY(-.15em); }

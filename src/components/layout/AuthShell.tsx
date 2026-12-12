@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star } from 'lucide-react';
 import '../../styles/auth-shell.css';
+import { Wordmark } from '../brand/Wordmark';
 
 export const RatingStars: React.FC<{ className?: string; label?: string }> = ({ className = '', label = 'Calificación' }) => {
   const [selected, setSelected] = useState(0);
@@ -33,7 +34,7 @@ export const AuthShell: React.FC<{ children: React.ReactNode }> = ({ children })
     <div className="au">
       <aside className="brand">
         <Link to="/" className="logo" aria-label="Tábora Reviews, inicio">
-          <i aria-hidden="true" />tábora <span className="brand-mark-sub">reviews</span>
+          <Wordmark />
         </Link>
         <div>
           <RatingStars label="Probá seleccionar una calificación"/>
