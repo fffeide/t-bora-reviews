@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, ExternalLink, LogOut, Plus, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleUserRound, Copy, ExternalLink, LogOut, Plus, QrCode, ScanLine, Star, Trash2, UserRoundCog, X } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { api, Alert, Cartel, GoogleReviewsProfile, Scan, StaffMember, StatsSummary } from '../../api';
 import { useDataQuery } from '../../hooks/useDataQuery';
@@ -9,25 +9,28 @@ import { formatNumber } from '../../lib/formatters';
 import { getQrUrl, getShortUrl } from '../../lib/urls';
 import { QRPreview } from '../../components/ui/QRPreview';
 import { validateGoogleReviewUrl } from '../../lib/urlValidator';
-import { BusinessOnboardingModal } from './BusinessOnboardingModal';
+import { StartTodo, StartTodoItem } from './StartTodo';
 
-type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'cuenta';
+const RUBROS=['Café','Restaurante','Panadería','Peluquería','Barbería','Kiosco','Heladería','Gimnasio','Tienda','Otro'];
+const greeting=()=>{const h=new Date().getHours();return h>=6&&h<13?'Buen día':h>=13&&h<20?'Buenas tardes':'Buenas noches';};
+
+type BusinessTab='resumen'|'resenas'|'carteles'|'equipo'|'comercio'|'cuenta';
 
 export const BusinessDashboard: React.FC = () => {
-  const {tenant,user,updateTenantState,logout}=useAuth();
+  const {tenant,user,updateTenantState,logout,markUserOnboarded}=useAuth();
   const {success,error:toastError}=useToast();
   const location=useLocation();
   const navigate=useNavigate();
-  const [showOnboarding,setShowOnboarding]=useState(()=>new URLSearchParams(location.search).get('welcome')==='1');
-  useEffect(()=>{if(user?.role==='business_owner'&&user.hasSeenOnboarding===false)setShowOnboarding(true);},[user?.id,user?.role,user?.hasSeenOnboarding]);
+  // La bienvenida ya no es una ventana con todos los datos: es la lista "Para empezar" de Inicio.
+  useEffect(()=>{if(new URLSearchParams(location.search).has('welcome'))navigate('/resumen',{replace:true});},[location.search]);
   const businessId=tenant?.type==='business'?tenant.id:'';
   const isProPlan=tenant?.plan==='pro';
   const isBusinessOwner=user?.role==='business_owner';
-  const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/cuenta'?'cuenta':'resumen';
+  const tab:BusinessTab=location.pathname==='/resenas'?'resenas':location.pathname==='/carteles'?'carteles':location.pathname==='/equipo'?'equipo':location.pathname==='/comercio'?'comercio':location.pathname==='/cuenta'?'cuenta':'resumen';
   const [range,setRange]=useState<7|30>(7);
   const [reviewUrl,setReviewUrl]=useState(tenant?.reviewUrl||'');
   const [savingLink,setSavingLink]=useState(false);
-  const [businessName,setBusinessName]=useState(tenant?.name||'');
+  const [profile,setProfile]=useState({name:tenant?.name||'',category:tenant?.category||'',address:tenant?.address||'',city:tenant?.city||'',phone:tenant?.phone||'',website:tenant?.website||''});
   const [savingAccount,setSavingAccount]=useState(false);
   const [confirmLogout,setConfirmLogout]=useState(false);
   const [inviteBusy,setInviteBusy]=useState(false);
@@ -39,7 +42,7 @@ export const BusinessDashboard: React.FC = () => {
   const [cartelError,setCartelError]=useState('');
   const [selectedQrCartel,setSelectedQrCartel]=useState<Cartel|null>(null);
 
-  useEffect(()=>{setReviewUrl(tenant?.reviewUrl||'');setBusinessName(tenant?.name||'')},[tenant?.id,tenant?.reviewUrl,tenant?.name]);
+  useEffect(()=>{setReviewUrl(tenant?.reviewUrl||'');setProfile({name:tenant?.name||'',category:tenant?.category||'',address:tenant?.address||'',city:tenant?.city||'',phone:tenant?.phone||'',website:tenant?.website||''})},[tenant?.id,tenant?.reviewUrl,tenant?.name,tenant?.category,tenant?.address,tenant?.city,tenant?.phone,tenant?.website]);
 
   const statsQuery=useDataQuery<StatsSummary>({queryFn:()=>api.getStats(businessId,range),enabled:!!businessId});
   const cartelesQuery=useDataQuery<Cartel[]>({queryFn:()=>api.listCarteles(businessId),enabled:!!businessId});
@@ -71,10 +74,13 @@ export const BusinessDashboard: React.FC = () => {
   const firstName=user?.name?.trim().split(/\s+/)[0]||'';
   const prominentAlert=useMemo(()=>alerts.find(a=>!a.read)||null,[alerts]);
 
-  const closeOnboarding=()=>{
-    setShowOnboarding(false);
-    if(new URLSearchParams(location.search).has('welcome')) navigate('/resumen',{replace:true});
-  };
+  const startTodos:StartTodoItem[]=[
+    {id:'ficha',label:'Pegá el link de tu ficha de Google',hint:'Es a donde van a llegar tus clientes desde el cartel.',to:'/resenas',done:Boolean(tenant?.reviewUrl)},
+    {id:'datos',label:'Completá el rubro y la dirección',hint:'Lo cargás en Mi comercio cuando quieras.',to:'/comercio',done:Boolean(tenant?.category&&tenant?.address)},
+    {id:'cartel',label:isManufacturerAssociated?'Vinculá tu primer cartel':'Creá tu primer cartel',hint:isManufacturerAssociated?manufacturerDisplayName+' te pasa el enlace.':'Te damos el QR listo para imprimir.',to:'/carteles',done:carteles.length>0},
+    {id:'probar',label:'Probá el cartel con tu celular',hint:'Escaneá el QR: el primer toque aparece acá.',to:'/carteles',done:Boolean((stats?.totalScans||0)>0||carteles.some(c=>(c.scansCount||0)>0))},
+    ...(isProPlan?[{id:'equipo',label:'Sumá a tu equipo',to:'/equipo',done:staff.length>0}]:[]),
+  ];
 
 
   const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);success('Copiado al portapapeles')}catch{toastError('No se pudo copiar','Revisá los permisos del navegador.')}};
@@ -133,10 +139,17 @@ export const BusinessDashboard: React.FC = () => {
     }catch(err){setCartelError(err instanceof Error?err.message:'No pudimos crear el cartel. Intentá nuevamente.');}
     finally{setCreatingCartel(false);}
   };
-  const saveAccount=async()=>{
-    if(!tenant||!businessName.trim())return;
+  const saveAccount=async(event?:React.FormEvent)=>{
+    event?.preventDefault();
+    if(!tenant||profile.name.trim().length<2)return;
+    if(profile.website.trim()&&!/^https?:\/\//i.test(profile.website.trim())){toastError('Revisá la página web','Escribila completa, por ejemplo https://tucomercio.com.ar');return;}
     setSavingAccount(true);
-    try{const updated=await api.updateTenant(tenant.id,{name:businessName.trim()});updateTenantState({name:updated.name});success('Datos actualizados');}
+    try{
+      const patch={name:profile.name.trim(),category:profile.category.trim(),address:profile.address.trim(),city:profile.city.trim(),phone:profile.phone.trim(),website:profile.website.trim()};
+      const updated=await api.updateTenant(tenant.id,patch);
+      updateTenantState({name:updated.name,category:updated.category,address:updated.address,city:updated.city,phone:updated.phone,website:updated.website});
+      success('Guardado');
+    }
     catch(err){toastError('No se pudieron guardar los cambios',err instanceof Error?err.message:'Error');}
     finally{setSavingAccount(false);}
   };
@@ -146,15 +159,16 @@ export const BusinessDashboard: React.FC = () => {
     catch{navigate('/login');}
   };
 
-  const pageTitle={resumen:['¡Buenas, '+(firstName||'')+'!','Así viene '+(tenant?.name||'tu comercio')+' hoy.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],cuenta:['Cuenta','Tus datos y la configuración de tu comercio.']}[tab];
+  const pageTitle={resumen:[greeting()+(tenant?.name?', '+tenant.name:'')+'.','Lo importante de tus carteles, de un vistazo.'],resenas:['Reseñas de Google','El destino de tus carteles y la conexión con tu Perfil de Empresa.'],carteles:['Carteles','Cada cartel tiene un enlace único con QR y NFC.'],equipo:['Equipo','Invitá a las personas que trabajan con vos.'],comercio:['Mi comercio','Los datos de tu local. Los podés cambiar cuando quieras.'],cuenta:['Cuenta','Tus datos, tu plan y tu sesión.']}[tab];
   const heading=<div className="ph"><div><h1>{pageTitle[0]}</h1><p>{pageTitle[1]}</p></div>{tab==='equipo'&&isProPlan&&isBusinessOwner&&<button className="btn p" onClick={createInvite} disabled={inviteBusy}><Plus size={16}/> {inviteBusy?'Creando...':'Invitar persona'}</button>}{tab==='carteles'&&user?.role==='business_owner'&&!isManufacturerAssociated&&<button className="btn p" onClick={()=>{if(canCreateOwnCartel){setCartelError('');setShowCreateCartel(true);}else{navigate('/precios');}}}>{canCreateOwnCartel?<><Plus size={16}/> Crear cartel</>:'Ampliar plan'}</button>}</div>;
 
   if(!businessId)return <section className="cd"><h2>No encontramos un comercio activo</h2><p className="hp">Elegí un espacio de comercio para abrir este panel.</p></section>;
-  if(statsQuery.isLoading||cartelesQuery.isLoading)return <><div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div><BusinessOnboardingModal isOpen={showOnboarding && user?.role==='business_owner'} onClose={closeOnboarding} tenant={tenant}/></>;
-  if(statsQuery.isError||!stats)return <><section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section><BusinessOnboardingModal isOpen={showOnboarding && user?.role==='business_owner'} onClose={closeOnboarding} tenant={tenant}/></>;
+  if(statsQuery.isLoading||cartelesQuery.isLoading)return <><div className="space-y-4"><div className="h-8 w-56 rounded-xl bg-[var(--surface)] animate-pulse"/><div className="kp">{[1,2,3,4].map(n=><div key={n} className="k loading-kpi"/>)}</div><div className="cd loading-panel"/></div></>;
+  if(statsQuery.isError||!stats)return <><section className="cd"><h2>No pudimos cargar tus estadísticas</h2><p className="hp">{statsQuery.error?.message||'Intentá nuevamente.'}</p><button className="btn p" onClick={()=>{void statsQuery.refetch();void cartelesQuery.refetch()}}>Reintentar</button></section></>;
 
   return <>
   <div className="approved-panel-content">
+    {tab==='equipo'&&<button type="button" className="mc-back" onClick={()=>navigate('/comercio')}><ArrowLeft size={15}/>Mi comercio</button>}
     {heading}
     {tab==='resumen'&&<>
       {prominentAlert&&<div className="cd warning-card"><div className="hd"><h2>{prominentAlert.title}</h2><span className="bd am">Aviso</span></div><p className="hp">{prominentAlert.message}</p></div>}
@@ -165,6 +179,7 @@ export const BusinessDashboard: React.FC = () => {
         <div className="k tint-green"><div className="ki"><ScanLine size={18}/></div><span>Promedio diario</span><b>{formatNumber(Math.round(stats.totalScans/range))}</b></div>
         <div className="k tint-lavender"><div className="ki"><QrCode size={18}/></div><span>Carteles activos</span><b>{formatNumber(activeCarteles.length)}</b></div>
       </div>
+      <div className="todo-wrap">{isBusinessOwner&&tenant&&<StartTodo storeKey={'tabora-reviews:start-todo:'+tenant.id} todos={startTodos} onNavigate={to=>navigate(to)} onClose={()=>{if(user?.hasSeenOnboarding===false)void markUserOnboarded(user.id).catch(()=>undefined);}}/>}</div>
       <div className="bk">
         <section className="cd"><div className="hd"><h2>Toques por día</h2></div><div className="ch">{stats.scansByDay.slice(-range).map((day,i)=>{const height=Math.max(2,Math.round(day.total/maxDay*100));return <div className="chart-col" key={day.date+'-'+i} data-v={day.total+' toques'}><svg className="chart-svg" viewBox="0 0 24 100" preserveAspectRatio="none"><rect className="chart-bar" x="2" y={100-height} width="20" height={height} rx="4"/></svg><small>{day.date}</small></div>})}</div></section>
         <section className="cd"><h2>Resumen del período</h2><div className="spaced-list"><div className="row-between"><span className="hp">Interacciones registradas</span><b className="m">{formatNumber(stats.totalScans)}</b></div><div className="row-between"><span className="hp">Días con actividad</span><b className="m">{stats.scansByDay.filter(day=>day.total>0).length} / {range}</b></div><div className="row-between"><span className="hp">Carteles activos</span><b className="m">{activeCarteles.length}</b></div></div><p className="hp">Mostramos interacciones totales sin separar QR y NFC, porque el canal puede no quedar identificado en todos los accesos.</p></section>
@@ -223,29 +238,64 @@ export const BusinessDashboard: React.FC = () => {
         {isBusinessOwner&&<div className="cd"><h2>Invitaciones pendientes</h2>{invites.map(invite=><div className="row" key={invite.id}><div className="t"><b>Colaborador</b><small>Vence {new Date(invite.expiresAt).toLocaleDateString('es-AR')}</small></div><button className="btn s dg" onClick={()=>revokeInvite(invite.id)}>Revocar</button></div>)}{!invites.length&&<div className="empty">No hay invitaciones pendientes.</div>}</div>}
       </>}
     </section>}
-    {tab==='cuenta'&&<><section className="cd section-top">
-      <div className="hd"><h2>Datos del comercio</h2><span className="bd vi">Cuenta activa</span></div>
-      {isBusinessOwner?<div className="auth-field"><label htmlFor="business-name">Nombre del comercio</label><input id="business-name" value={businessName} onChange={e=>setBusinessName(e.target.value)}/></div>:<div className="auth-field"><label>Nombre del comercio</label><div className="field-grow">{tenant?.name}</div><p className="hp">Solo el titular puede modificar los datos del comercio.</p></div>}
-      <div className="row"><div className="t"><b>Usuario principal</b><small>{user?.name||'—'} · {user?.email||tenant?.contactEmail}</small></div></div>
-      <div className="row"><div className="t"><b>Identificador del espacio</b><small className="m">{tenant?.slug||tenant?.id}</small></div></div>
-      <div className="row"><div className="t"><b>Plan</b><small>{tenant?.plan||'Sin plan informado'}</small></div></div>
-      {isBusinessOwner&&<div className="acts actions-spaced"><button className="btn p" onClick={saveAccount} disabled={savingAccount||!businessName.trim()}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>}
-    </section>
-    <section className="cd">
-      <div className="hd"><h2>Sesión</h2></div>
-      <p className="hp">Podés cerrar tu sesión de Tábora en este dispositivo.</p>
-      <div className="acts actions-spaced">
-        {confirmLogout&&<button className="btn s" onClick={()=>setConfirmLogout(false)}>Cancelar</button>}
-        <button className="btn s dg" onClick={handleLogout}><LogOut size={14}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
+    {tab==='comercio'&&<>
+      <div className="mc-links">
+        <button type="button" className="mc-link" onClick={()=>navigate('/equipo')}>
+          <span className="mc-link-ic"><UserRoundCog size={18}/></span>
+          <span className="mc-link-tx"><b>Equipo</b><small>Las personas que atienden y ven los carteles con vos.</small></span>
+          <ChevronRight size={18} className="mc-link-go" aria-hidden="true"/>
+        </button>
+        <button type="button" className="mc-link" onClick={()=>navigate('/cuenta')}>
+          <span className="mc-link-ic"><CircleUserRound size={18}/></span>
+          <span className="mc-link-tx"><b>Cuenta</b><small>Tus datos, tu plan y cerrar sesión.</small></span>
+          <ChevronRight size={18} className="mc-link-go" aria-hidden="true"/>
+        </button>
       </div>
-    </section></>}
+      <section className="cd">
+        <div className="hd"><div><h2>Tu comercio</h2><p className="hp">Así te ven tus clientes y tu fabricante de carteles.</p></div></div>
+        {isBusinessOwner?<form onSubmit={saveAccount}>
+          <div className="mc-grid">
+            <div className="full"><label htmlFor="mc-name">Nombre</label><input id="mc-name" maxLength={120} value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})} placeholder="Café del Parque"/></div>
+            <div className="full"><label htmlFor="mc-category">Rubro</label><input id="mc-category" maxLength={80} value={profile.category} onChange={e=>setProfile({...profile,category:e.target.value})} placeholder="Café, peluquería, kiosco..."/>
+              <div className="chips" role="group" aria-label="Rubros sugeridos">{RUBROS.map(r=><button key={r} type="button" className={profile.category===r?'on':''} aria-pressed={profile.category===r} onClick={()=>setProfile({...profile,category:r})}>{r}</button>)}</div>
+            </div>
+            <div><label htmlFor="mc-address">Dirección</label><input id="mc-address" maxLength={240} value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} placeholder="Ej.: Av. Corrientes 1234"/></div>
+            <div><label htmlFor="mc-city">Localidad</label><input id="mc-city" maxLength={120} value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="Ej.: Villa Martelli"/></div>
+            <div><label htmlFor="mc-phone">Teléfono</label><input id="mc-phone" type="tel" maxLength={32} value={profile.phone} onChange={e=>setProfile({...profile,phone:e.target.value})} placeholder="11 5555 5555"/></div>
+            <div><label htmlFor="mc-web">Página web (opcional)</label><input id="mc-web" type="url" maxLength={240} value={profile.website} onChange={e=>setProfile({...profile,website:e.target.value})} placeholder="https://tucomercio.com.ar"/></div>
+          </div>
+          <div className="acts actions-spaced"><button className="btn p" type="submit" disabled={savingAccount||profile.name.trim().length<2}>{savingAccount?'Guardando...':'Guardar cambios'}</button></div>
+        </form>:<>
+          <div className="acct-row"><span>Nombre</span><b>{tenant?.name}</b></div>
+          {tenant?.category&&<div className="acct-row"><span>Rubro</span><b>{tenant.category}</b></div>}
+          {tenant?.address&&<div className="acct-row"><span>Dirección</span><b>{[tenant.address,tenant.city].filter(Boolean).join(', ')}</b></div>}
+          <p className="hp">Solo el titular puede modificar los datos del comercio.</p>
+        </>}
+      </section>
+    </>}
+    {tab==='cuenta'&&<>
+      <section className="cd section-top">
+        <div className="hd"><h2>Tus datos</h2></div>
+        <div className="acct-row"><span>Nombre</span><b>{user?.name||'—'}</b></div>
+        <div className="acct-row"><span>Correo</span><b>{user?.email||tenant?.contactEmail||'—'}</b></div>
+        <div className="acct-row"><span>Comercio</span><b>{tenant?.name||'—'}</b></div>
+        <div className="acct-row"><span>Rol</span><b>{isBusinessOwner?'Titular':'Colaborador'}</b></div>
+      </section>
+      <section className="cd">
+        <div className="hd"><h2>Tu plan</h2><span className="bd vi">{isProPlan?'Pro':'Inicial'}</span></div>
+        <p className="hp">{isProPlan?'Tenés equipo, conexión con tu Perfil de Empresa en Google y hasta 100 carteles por mes.':'Tenés tus carteles y las estadísticas de toques. Con Pro sumás equipo y la conexión con tu Perfil de Empresa en Google.'}</p>
+        {!isProPlan&&<div className="acts actions-spaced"><button className="btn s" onClick={()=>navigate('/precios')}>Ver planes <ArrowRight size={14}/></button></div>}
+      </section>
+      <section className="cd">
+        <div className="hd"><h2>Sesión</h2></div>
+        <p className="hp">Cerrá tu sesión en este dispositivo.</p>
+        <div className="acts actions-spaced">
+          {confirmLogout&&<button className="btn s" onClick={()=>setConfirmLogout(false)}>Cancelar</button>}
+          <button className="btn s dg" onClick={handleLogout}><LogOut size={14}/>{confirmLogout?'Confirmar cierre de sesión':'Cerrar sesión'}</button>
+        </div>
+      </section>
+    </>}
   </div>
-  <BusinessOnboardingModal
-    isOpen={showOnboarding && user?.role==='business_owner'}
-    onClose={closeOnboarding}
-   
-    tenant={tenant}
-  />
   </>;
 };
 

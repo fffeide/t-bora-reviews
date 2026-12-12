@@ -41,7 +41,8 @@ assert.ok(supabaseSource.includes('SUPABASE_SERVICE_ROLE_KEY') && supabaseSource
 assert.ok(supabaseSchema.includes('enable row level security') && !supabaseSchema.includes('create table public.marketplace_listings'), 'Supabase baseline must enable RLS and exclude the legacy marketplace.');
 assert.ok(supabaseHardening.includes('Only the business can change the Google destination') && supabaseHardening.includes('revoke all on public.google_business_connections from authenticated'), 'Supabase hardening must protect cartel ownership and Google credentials.');
 assert.ok(supabaseSecurity.includes('revoke all on function public.handle_new_auth_user()') && supabaseSecurity.includes('google_connections_server_only'), 'Supabase security migration must block direct trigger RPC and keep Google credentials server-only.');
-assert.ok(supabaseApiExposure.includes("pgrst.db_schemas = 'public, storage, graphql_public'") && !supabaseApiExposure.includes('private'), 'Only the secured public API schema should be exposed; private helpers must remain internal.');
+const exposedApiSchemas = supabaseApiExposure.match(/pgrst\.db_schemas\s*=\s*'([^']+)'/i)?.[1]?.split(',').map((schema) => schema.trim()) || [];
+assert.deepEqual(exposedApiSchemas, ['public', 'storage', 'graphql_public'], 'Only the secured public API schemas should be exposed; private helpers must remain internal.');
 assert.ok(supabaseRoleRls.includes("Only the business owner can change the Google destination") && supabaseRoleRls.includes("has_tenant_role(business_id,array['business_owner'])"), 'Only business owners may create posters or change Google destinations.');
 assert.ok(supabaseRoleRls.includes('profiles_select_platform_admin') && supabaseRoleRls.includes("t.type='manufacturer'"), 'Platform admins may inspect profiles and invitation roles must match tenant type.');
 assert.ok(supabaseServerOnly.includes('REVOKE INSERT, UPDATE, DELETE') && supabaseServerOnly.includes('public.memberships'), 'Sensitive identity and tenant-membership writes must stay server-side.');
@@ -60,9 +61,9 @@ assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
-assert.ok(registerSource.includes("'/resumen?welcome=1'") || registerSource.includes('"/resumen?welcome=1"'), 'New business registration must open the onboarding flow after account creation.');
-assert.ok(businessDashboardSource.includes("get('welcome')==='1'") && businessDashboardSource.includes('<BusinessOnboardingModal'), 'Business dashboard must mount onboarding for new registrations.');
-assert.ok(businessDashboardSource.includes('user.hasSeenOnboarding===false'), 'New business owners must be shown onboarding even when they enter through an invitation flow.');
+assert.ok(registerSource.includes("'/resumen'") && !registerSource.includes('Sin contraseña'), 'New business registration must go straight to the panel, without extra steps.');
+assert.ok(businessDashboardSource.includes('<StartTodo') && businessDashboardSource.includes('startTodos'), 'Business dashboard must show the "Para empezar" list instead of asking for every detail on entry.');
+assert.ok(businessDashboardSource.includes('markUserOnboarded'), 'Closing the "Para empezar" list must be saved on the account, not only on this device.');
 assert.ok(businessDashboardSource.includes("const isBusinessOwner=user?.role==='business_owner'"), 'Business dashboard must derive owner-only UI from the authenticated role.');
 assert.ok(businessDashboardSource.includes('isProPlan&&isBusinessOwner&&<button className="btn p" onClick={createInvite}'), 'Only business owners may see the team invitation action.');
 assert.ok(businessDashboardSource.includes('Solo el titular puede modificar este destino.'), 'Business staff must see review destinations as read-only.');

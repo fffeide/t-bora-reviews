@@ -146,3 +146,8 @@
 .tb-rating-stars .tb-rating-confetti i:nth-child(12){--x:44px;--y:0px}
 @keyframes tb-rating-confetti{from{opacity:1;transform:translate(0,0) rotate(0) scale(1)}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(190deg) scale(.55)}}
 @media(prefers-reduced-motion:reduce){.tb-rating-stars .tb-rating-confetti i{animation:none;opacity:0}}
+/* Enlace secundario (comercio / fabricante) con el mismo aspecto que "Ingresar". */
+.approved-auth .form .alt + .alt{border-top:0;padding-top:0}
+.approved-auth .link-btn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--star);cursor:pointer}
+.approved-auth .link-btn:hover{text-decoration:underline}
+.approved-auth .logo .tw{font-size:31px}
