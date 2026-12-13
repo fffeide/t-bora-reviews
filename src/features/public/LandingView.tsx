@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ExternalLink, MapPin, Plus, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Star, Store } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BarChart3, Check, MapPin, Plus, QrCode, Radio, RefreshCw, ScanLine, ShieldCheck, Star, Store } from 'lucide-react';
 import { RedirectExperience } from '../../components/public/RedirectExperience';
 import { useAuth } from '../../lib/authContext';
 import { useTilt } from '../../lib/useTilt';
@@ -122,7 +122,7 @@ export const LandingView: React.FC = () => {
         </div>
       </div></section>
 
-      <section className="tb-section tb-demo-section" id="demo" aria-label="Ejemplo de Gran Café Tortoni. Tábora no está afiliada a este comercio."><div className="tb-wrap">
+      <section className="tb-section tb-demo-section" id="demo" aria-label="Ejemplo con un comercio inventado."><div className="tb-wrap">
         <div className="tb-section-heading"><span className="tb-kicker">PROBALO VOS</span><h2>Así funciona cuando escanean tu cartel.</h2><p>La pantalla del teléfono replica el flujo actual de Tábora Reviews. El comercio es un ejemplo ilustrativo, no un cliente real.</p></div>
         <div className="tb-demo-grid">
           <div className="tb-demo-phone-wrap">
@@ -133,8 +133,8 @@ export const LandingView: React.FC = () => {
                 <div className="tb-camera-top"><span>Cámara</span><span>●　◉　⚙</span></div>
                 <div className="tb-camera-view tb-camera-view-tortoni">
                   <div className="tb-camera-focus">
-                    <img className="tb-tortoni-logo tb-tortoni-logo-camera" src="https://copperbridge.org/wp-content/uploads/2019/10/logo-rectangular-01.jpg" alt="Logotipo de Café Tortoni" onError={(event)=>{event.currentTarget.style.display='none';}}/>
-                    <b>Gran Café Tortoni</b><small>Mostrador · Cartel QR + NFC</small>
+                    <span className="tb-tortoni-logo tb-tortoni-logo-camera tb-demo-initial" aria-hidden="true">C</span>
+                    <b>Café del Parque</b><small>Mostrador · Cartel QR + NFC</small>
                   </div>
                   <div className="tb-camera-corners"/>
                   <div className="tb-camera-scanline"/>
@@ -144,13 +144,13 @@ export const LandingView: React.FC = () => {
                 <p className="tb-camera-note">Con NFC, el enlace se abre directamente.</p>
               </div> : demoStep === 'redirect' ? <RedirectExperience compact cartelName="Mostrador" actionLabel="Ir a reseñas ahora" onAction={()=>{setOpens((n)=>n+1);setDemoStep('google');}}/> : <div className="tb-google-screen">
                 <div className="tb-google-top"><span className="tb-google-g">G</span><b>Google Maps</b><span>⋮</span></div>
-                <div className="tb-google-map-art"><MapPin size={30}/><span>Av. de Mayo</span></div>
+                <div className="tb-google-map-art"><MapPin size={30}/><span>Tu barrio</span></div>
                 <div className="tb-google-place">
-                  <img className="tb-tortoni-logo" src="https://copperbridge.org/wp-content/uploads/2019/10/logo-rectangular-01.jpg" alt="Logotipo de Café Tortoni" onError={(event)=>{event.currentTarget.style.display='none';}}/>
-                  <div><h3>Gran Café Tortoni</h3><p>Av. de Mayo 825 · Buenos Aires</p><small>Cafetería · Sitio histórico de Buenos Aires</small></div>
+                  <span className="tb-tortoni-logo tb-demo-initial" aria-hidden="true">C</span>
+                  <div><h3>Café del Parque</h3><p>Comercio de ejemplo</p><small>Cafetería · 4,8 ★ en Google</small></div>
                 </div>
                 <div className="tb-google-actions"><span>Cómo llegar</span><span>Guardar</span><span>Compartir</span></div>
-                <a className="tb-google-open" href="https://www.google.com/maps/search/Lunch%2Bat%2BCaf%C3%A9+Tortoni%2C%2BBuenos+Aires%2C%2BArgentina" target="_blank" rel="noreferrer">Ver ficha en Google Maps <ExternalLink size={13}/></a>
+                <p className="tb-google-open">Acá tu cliente toca "Escribir una reseña".</p>
                 <button className="tb-google-retry" onClick={()=>setDemoStep('camera')} type="button">Volver a probar</button>
               </div>}
             </div>

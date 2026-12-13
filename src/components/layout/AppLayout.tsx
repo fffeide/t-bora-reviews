@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, CircleUserRound, CreditCard, ExternalLink, LayoutDashboard, LogOut, QrCode, ScanLine, Shield, Sparkles, Star, Store, WifiOff } from 'lucide-react';
+import { Activity, CircleUserRound, ExternalLink, LayoutDashboard, LogOut, QrCode, ScanLine, Shield, Palette, Sparkles, Star, Store, WifiOff } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useToast } from '../ui/Toast';
 import { Wordmark } from '../brand/Wordmark';
@@ -45,8 +45,8 @@ export const AppLayout: React.FC = () => {
       { id: 'lotes', label: 'Carteles', icon: QrCode, to: '/fabricante?tab=lotes' },
     ] },
     { group: 'Tu taller', items: [
-      { id: 'planes', label: 'Planes', icon: Star, to: '/fabricante?tab=planes' },
-      { id: 'cobros', label: 'Cobros', icon: CreditCard, to: '/fabricante?tab=cobros' },
+      // Planes y Cobros todavía no tienen nada andando: vuelven cuando se puedan contratar.
+      { id: 'marca', label: 'Marca', icon: Palette, to: '/fabricante?tab=marca' },
       { id: 'cuenta', label: 'Cuenta', icon: CircleUserRound, to: '/cuenta' },
     ] },
   ];

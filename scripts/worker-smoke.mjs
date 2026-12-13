@@ -57,7 +57,7 @@ assert.ok(invitationSource.includes('autoComplete="one-time-code"'), 'Team invit
 assert.ok(invitationSource.includes('invitationToken') && invitationSource.includes('verifyEmailCode') && invitationSource.includes('code, token'), 'Invitation acceptance must bind email-code verification to its invitation token.');
 assert.ok(readFileSync(new URL('../worker/auth.ts', import.meta.url), 'utf8').includes('i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL'), 'Invitation OTP lookup must be bound to the unexpired invitation token.');
 assert.ok(manufacturerStaffSource.includes('expiresInHours') && manufacturerStaffSource.includes('createManufacturerInvite'), 'Manufacturer team invites must have a role and explicit expiry.');
-assert.ok(landingSource.includes('Gran Café Tortoni') && landingSource.includes('no está afiliada'), 'Landing demo must use a clearly disclosed real-business example.');
+assert.ok(landingSource.includes('Café del Parque') && landingSource.includes('no un cliente real') && !/Tortoni|copperbridge\.org/.test(landingSource), 'Landing demo must use a made-up business, say so, and load no third-party logo.');
 assert.ok(landingSource.includes('RedirectExperience compact') && landingSource.includes('onAction'), 'Landing demo must reuse the production QR redirect experience.');
 assert.equal(landingSource.includes('recordScan('), false, 'Landing demo must never create real scan telemetry.');
 assert.ok(landingStyles.includes('.tb') && landingStyles.includes('prefers-reduced-motion'), 'Landing styles must be scoped and respect reduced-motion preferences.');
