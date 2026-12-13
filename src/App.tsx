@@ -29,7 +29,7 @@ const StatusPageView = lazy(() => import('./features/status/StatusPageView').the
 
 const ConditionalSiteChrome: React.FC = () => {
   const { pathname } = useLocation();
-  const isWorkspace = /^\/(resumen|resenas|carteles|equipo|cuenta|fabricante|admin|login|ingresar|registro|comenzar|invitacion)(\/|$)/.test(pathname);
+  const isWorkspace = /^\/(resumen|resenas|carteles|equipo|comercio|cuenta|fabricante|admin|login|ingresar|registro|comenzar|invitacion)(\/|$)/.test(pathname);
   if (isWorkspace) return null;
   return <><SiteFooter /><CookieBanner /></>;
 };
@@ -81,6 +81,7 @@ export default function App() {
                   <Route path="/resenas" element={<BusinessDashboard />} />
                   <Route path="/carteles" element={<BusinessDashboard />} />
                   <Route path="/equipo" element={<BusinessDashboard />} />
+                  <Route path="/comercio" element={<BusinessDashboard />} />
                   <Route path="/canales" element={<Navigate to="/resenas" replace />} />
                   <Route path="/reportes" element={<Navigate to="/resumen" replace />} />
                 </Route>

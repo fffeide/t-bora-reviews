@@ -345,3 +345,6 @@
   0% { color:var(--star); text-shadow:0 0 24px rgb(var(--star-rgb) / .3); transform:translateY(-3px); }
   100% { color:inherit; text-shadow:none; transform:none; }
 }
+.tb-demo-initial { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--star); color: var(--star-ink); font: 400 30px/1 var(--font-display); padding: 0; }
+.tb-tortoni-logo-camera.tb-demo-initial { width: 64px; height: 64px; }
+p.tb-google-open { cursor: default; }

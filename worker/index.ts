@@ -579,13 +579,13 @@ app.get('/api/manufacturer/summary', async (c) => {
     `).bind(user.tenant_id).first<any>(),
     c.env.DB.prepare(`
       WITH RECURSIVE days(day, n) AS (
-        SELECT date('now', '-29 days'), 0
+        SELECT date('now', '-3 hours', '-29 days'), 0
         UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 29
       )
       SELECT days.day, COUNT(s.id) AS total
       FROM days
       LEFT JOIN cartels c ON c.manufacturer_id = ? AND c.status NOT IN ('trash','replaced')
-      LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND date(s.created_at) = days.day
+      LEFT JOIN scans s ON s.cartel_id = c.id AND s.is_test = 0 AND date(s.created_at, '-3 hours') = days.day
       GROUP BY days.day ORDER BY days.day ASC
     `).bind(user.tenant_id).all<any>(),
     c.env.DB.prepare(`
@@ -1150,8 +1150,8 @@ app.get('/api/business/stands/:id/detail', async (c) => {
   const [all, month, peakHour, peakDay, recentScans] = await Promise.all([
     c.env.DB.prepare("SELECT COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 AND created_at >= datetime('now', 'start of month')").bind(user.tenant_id, lineageId).first<any>(),
-    c.env.DB.prepare("SELECT strftime('%H', created_at) AS hour, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
-    c.env.DB.prepare("SELECT strftime('%w', created_at) AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%H', created_at, '-3 hours') AS hour, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY hour ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
+    c.env.DB.prepare("SELECT strftime('%w', created_at, '-3 hours') AS weekday, COUNT(*) AS total FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 GROUP BY weekday ORDER BY total DESC LIMIT 1").bind(user.tenant_id, lineageId).first<any>(),
     c.env.DB.prepare("SELECT id, channel, created_at FROM scans WHERE cartel_id IN (SELECT id FROM cartels WHERE business_id = ? AND COALESCE(lineage_id, id) = ?) AND is_test = 0 ORDER BY created_at DESC LIMIT 12").bind(user.tenant_id, lineageId).all<any>(),
   ]);
   const weekdays = ['Domingos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados'];
@@ -1277,12 +1277,32 @@ app.get('/api/business/summary', async (c) => {
   const user = await businessIdentity(c);
   if (!user) return c.json({ error: { code: 'FORBIDDEN', message: 'No tenés permisos para ver estas métricas.' } }, 403);
   const range = c.req.query('range') === '30d' ? '-30 days' : '-7 days';
+  const dayCount = range === '-30 days' ? 30 : 7;
+  // Argentina usa UTC-3 todo el año: días y horas se cuentan en hora local, desde el primer día del gráfico.
+  const since = `-${dayCount - 1} days`;
   const [totals, days, hours, top, recent, active] = await Promise.all([
-    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?)").bind(user.tenant_id, range).first<any>(),
-    c.env.DB.prepare("SELECT date(s.created_at) AS date, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr, COUNT(*) AS total FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY date(s.created_at) ORDER BY date(s.created_at)").bind(user.tenant_id, range).all(),
-    c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND s.created_at >= datetime('now', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, range).all(),
-    c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, COALESCE(SUM(s.channel = 'nfc'), 0) AS nfc, COALESCE(SUM(s.channel = 'qr'), 0) AS qr FROM cartels c LEFT JOIN cartels related ON related.business_id = c.business_id AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id) LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0 AND s.created_at >= datetime('now', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(range, user.tenant_id).all(),
-    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, s.created_at AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
+    c.env.DB.prepare("SELECT COUNT(*) AS total, SUM(channel = 'nfc') AS nfc, SUM(channel = 'qr') AS qr FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND date(s.created_at, '-3 hours') >= date('now', '-3 hours', ?)").bind(user.tenant_id, since).first<any>(),
+    // Días en hora argentina (UTC-3, sin horario de verano), con los días sin escaneos en cero.
+    c.env.DB.prepare(`
+      WITH RECURSIVE days(day, n) AS (
+        SELECT date('now', '-3 hours', ?), 1
+        UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < ?
+      )
+      SELECT days.day AS date,
+             COALESCE(SUM(s.channel = 'nfc'), 0) AS nfc,
+             COALESCE(SUM(s.channel = 'qr'), 0) AS qr,
+             COUNT(s.id) AS total
+      FROM days
+      LEFT JOIN (
+        SELECT s.id, s.channel, date(s.created_at, '-3 hours') AS local_day
+        FROM scans s JOIN cartels c ON c.id = s.cartel_id
+        WHERE c.business_id = ? AND s.is_test = 0
+      ) s ON s.local_day = days.day
+      GROUP BY days.day ORDER BY days.day
+    `).bind(`-${dayCount - 1} days`, dayCount, user.tenant_id).all(),
+    c.env.DB.prepare("SELECT CAST(strftime('%H', s.created_at, '-3 hours') AS INTEGER) AS hour, COUNT(*) AS count FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 AND date(s.created_at, '-3 hours') >= date('now', '-3 hours', ?) GROUP BY hour ORDER BY hour").bind(user.tenant_id, since).all(),
+    c.env.DB.prepare("SELECT c.id AS cartelId, c.name, COUNT(s.id) AS scans, COALESCE(SUM(s.channel = 'nfc'), 0) AS nfc, COALESCE(SUM(s.channel = 'qr'), 0) AS qr FROM cartels c LEFT JOIN cartels related ON related.business_id = c.business_id AND COALESCE(related.lineage_id, related.id) = COALESCE(c.lineage_id, c.id) LEFT JOIN scans s ON s.cartel_id = related.id AND s.is_test = 0 AND date(s.created_at, '-3 hours') >= date('now', '-3 hours', ?) WHERE c.business_id = ? AND c.status = 'active' GROUP BY c.id ORDER BY scans DESC LIMIT 10").bind(since, user.tenant_id).all(),
+    c.env.DB.prepare("SELECT s.id, s.cartel_id AS cartelId, c.name AS cartelName, s.channel, strftime('%Y-%m-%dT%H:%M:%SZ', s.created_at) AS timestamp FROM scans s JOIN cartels c ON c.id = s.cartel_id WHERE c.business_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC LIMIT 20").bind(user.tenant_id).all(),
     c.env.DB.prepare("SELECT COUNT(*) AS count FROM cartels WHERE business_id = ? AND status = 'active'").bind(user.tenant_id).first<any>(),
   ]);
   const total = Number(totals?.total || 0);

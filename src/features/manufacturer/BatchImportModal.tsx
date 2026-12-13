@@ -33,11 +33,9 @@ interface BatchImportModalProps {
 }
 
 const CSV_SAMPLE = `Nombre,Email,Telefono,Rubro,LinkGoogle
-Café Tortoni,tortoni@buenosaires.ar,+5491143424328,Gastronomía,https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4
-Barbería Palermo,contacto@barberiapalermo.com,+5491148312211,Barbería,https://search.google.com/local/writereview?placeid=ChIJo3vK8r_vspUR7eS1Wc96wM4
-Heladería Cadore,info@cadore.com.ar,+5491143746420,Gastronomía,https://maps.app.goo.gl/cadore123
-Veterinaria Patas,turnos@patas.com.ar,+5491155443322,Salud,https://ejemplo-no-valido.com/reviews
-Pizzería Güerrin,pedidos@guerrin.com.ar,+5491143718141,Gastronomía,https://search.google.com/local/writereview?placeid=ChIJt-VfWv_vspURaN_8m7s-zBw`;
+Café del Parque,hola@cafedelparque.example,+5491100000001,Gastronomía,https://maps.app.goo.gl/ejemplo1
+Barbería La Esquina,turnos@laesquina.example,+5491100000002,Barbería,https://maps.app.goo.gl/ejemplo2
+Heladería Norte,info@heladerianorte.example,+5491100000003,Gastronomía,https://maps.app.goo.gl/ejemplo3`;
 
 export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   isOpen,
@@ -237,7 +235,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 setCsvText(e.target.value);
                 parseAndValidateCsv(e.target.value);
               }}
-              placeholder="Pegá las filas de tu CSV acá (ej. Café Tortoni,contacto@tortoni.ar,+5491143424328,Gastronomía,https://search.google.com/...)"
+              placeholder="Pegá las filas de tu CSV acá (ej. Café del Parque,hola@cafedelparque.example,+5491100000001,Gastronomía,https://maps.app.goo.gl/...)"
               className="w-full p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono text-micro text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-focus)]"
             />
           </div>

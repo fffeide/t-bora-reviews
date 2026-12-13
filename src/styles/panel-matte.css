@@ -372,3 +372,64 @@
 .approved-panel .brand-color-swatch.swatch-green { background:var(--accent-green); }
 
 .approved-panel .manufacturer-team-cta { margin-top: 12px; }
+
+/* ── Panel de Tábora (diciembre 2026) ─────────────────────────
+   Misma barra lateral, logo, lista "Para empezar" y Mi comercio que el panel de Tábora.
+   El acento sigue siendo el amarillo de Reviews (--star). */
+.approved-panel aside .logo { font: 400 31px/1 var(--font-display); }
+.approved-panel nav :is(a,button) { width: 100%; border: 0; background: none; text-align: left; }
+.approved-panel nav :is(a,button) svg { color: var(--faint); }
+.approved-panel nav :is(a,button):hover { background: var(--surface); color: var(--fg); }
+.approved-panel nav :is(a,button).on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.approved-panel nav :is(a,button).on svg { color: var(--star); }
+.approved-panel nav :is(a,button).on::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--star); }
+.approved-panel .nav-sep { margin: 14px 12px 4px; font: 500 10px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.approved-panel aside nav { overflow-y: auto; }
+.approved-panel .tenant-switch { margin: 0 16px 10px; }
+.approved-panel .tenant-switch select { min-height: 38px; font-size: 13px; }
+.approved-panel select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a69f8f' stroke-width='2'><path d='M2 4l4 4 4-4'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; }
+.approved-panel input[type=checkbox], .approved-panel input[type=radio] { accent-color: var(--star); }
+.approved-panel main { margin: 0 auto; }
+
+/* Para empezar */
+.approved-panel .start-todo { margin: 0 0 18px; border-color: color-mix(in srgb, var(--star) 45%, var(--line)); }
+.approved-panel .start-todo-bar { display: block; width: 100%; height: 4px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; margin: -4px 0 6px; appearance: none; -webkit-appearance: none; }
+.approved-panel .start-todo-bar::-webkit-progress-bar { background: var(--line); border-radius: 4px; }
+.approved-panel .start-todo-bar::-webkit-progress-value { background: var(--star); border-radius: 4px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.approved-panel .start-todo-bar::-moz-progress-bar { background: var(--star); border-radius: 4px; }
+.approved-panel .start-todo .row { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; }
+.approved-panel .start-todo .row:disabled { cursor: default; }
+.approved-panel .start-todo .row .av { border-radius: 12px; background: var(--fg); color: var(--bg); }
+.approved-panel .start-todo .row .av.is-done { background: var(--ok); color: var(--bg); }
+.approved-panel .start-todo .row .t b.is-done { text-decoration: line-through; opacity: .6; }
+.approved-panel .start-todo .row .t small { display: block; margin-top: 2px; }
+
+/* Mi comercio */
+.approved-panel .mc-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.approved-panel .mc-link { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; transition: border-color .15s ease, transform .15s ease; }
+.approved-panel .mc-link:hover { border-color: var(--star); transform: translateY(-1px); }
+.approved-panel .mc-link-ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-2); color: var(--fg); }
+.approved-panel .mc-link-tx { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.approved-panel .mc-link-tx b { font-size: 16px; font-weight: 600; }
+.approved-panel .mc-link-tx small { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.approved-panel .mc-link-go { color: var(--muted); flex-shrink: 0; }
+.approved-panel .mc-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 0; }
+.approved-panel .mc-back:hover { color: var(--fg); }
+.approved-panel .mc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.approved-panel .mc-grid .full { grid-column: 1 / -1; }
+.approved-panel .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.approved-panel .chips button { padding: 7px 13px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; transition: all .2s; }
+.approved-panel .chips button:hover { color: var(--fg); border-color: var(--faint); }
+.approved-panel .chips button.on { border-color: var(--star); color: var(--fg); background: rgb(var(--star-rgb) / .12); }
+.approved-panel .acct-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.approved-panel .acct-row:last-child { border-bottom: 0; }
+.approved-panel .acct-row span { color: var(--muted); font-size: 13px; }
+.approved-panel .acct-row b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .approved-panel .mc-grid { grid-template-columns: 1fr; }
+  .approved-panel .mb { gap: 2px; }
+  .approved-panel .mb :is(a,button) { flex: 1 1 0; min-width: 0; border: 0; background: none; padding-left: 2px; padding-right: 2px; }
+  .approved-panel .mb :is(a,button) span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.approved-panel .todo-wrap { margin-top: 12px; }
+.approved-panel .todo-wrap:empty { display: none; }
